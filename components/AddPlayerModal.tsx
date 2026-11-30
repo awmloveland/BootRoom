@@ -29,7 +29,9 @@ export function AddPlayerModal({ players, allLeaguePlayers, existingGuests, exis
   const [guestStrength, setGuestStrength] = useState<Strength>('average')
   const [guestIsGoalkeeper, setGuestIsGoalkeeper] = useState(false)
 
-  const selectedPlayerInLineup = players.some((p) => p.name === associatedPlayer)
+  // New players join the roster only when the result is saved, so offer them as hosts here.
+  const newPlayerNames = existingNewPlayers.map((p) => p.name)
+  const selectedPlayerInLineup = players.some((p) => p.name === associatedPlayer) || newPlayerNames.includes(associatedPlayer)
   const showWarning = associatedPlayer && !selectedPlayerInLineup
 
   function handleAddGuest() {
@@ -124,8 +126,8 @@ export function AddPlayerModal({ players, allLeaguePlayers, existingGuests, exis
                     className="w-full h-9 bg-[#0c1728] border border-[#1b2c46] rounded px-3 font-inter-body text-[13px] text-[#f4f9ff] focus:outline-none focus:ring-0 focus:border-[#38bdf8]"
                   >
                     <option value="">Select a player…</option>
-                    {allLeaguePlayers.map((p) => (
-                      <option key={p.name} value={p.name}>{p.name}</option>
+                    {[...allLeaguePlayers.map((p) => p.name), ...newPlayerNames].map((name) => (
+                      <option key={name} value={name}>{name}</option>
                     ))}
                   </select>
                   {associatedPlayer && (
