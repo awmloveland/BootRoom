@@ -16,7 +16,7 @@ function player(name: string): Player {
 
 const ROSTER = [player('Alice'), player('Bob')]
 
-function renderModal(onAdd = jest.fn()) {
+function renderModal(onAdd = jest.fn(), step = /New player/) {
   render(
     <AddPlayerModal
       players={ROSTER}
@@ -27,9 +27,19 @@ function renderModal(onAdd = jest.fn()) {
       onClose={jest.fn()}
     />,
   )
-  fireEvent.click(screen.getByRole('button', { name: /New player/ }))
+  fireEvent.click(screen.getByRole('button', { name: step }))
   return onAdd
 }
+
+describe('AddPlayerModal guest of a new player', () => {
+  it('offers a new player added this week as the host, without the not-attending warning', () => {
+    const onAdd = renderModal(jest.fn(), /Guest/)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Tom' } })
+    expect(screen.queryByText(/isn't attending this game/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add guest' }))
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ type: 'guest', name: 'Tom +1', associatedPlayer: 'Tom' }))
+  })
+})
 
 function submitName(name: string) {
   fireEvent.change(screen.getByPlaceholderText('Full name'), { target: { value: name } })
