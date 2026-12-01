@@ -85,6 +85,22 @@ function rustMultiplier(gamesMissed: number): number {
   return 0.88
 }
 
+/** Games the team-picking algorithm needs before results say enough about a player. */
+export const LEARNING_GAMES = 5
+
+/**
+ * How many games the algorithm has seen most of a squad play, capped at
+ * LEARNING_GAMES. The median, so one guest or newcomer in a settled squad
+ * does not bring the builder's early-days notice back.
+ */
+export function squadGamesKnown(players: Player[]): number {
+  if (players.length === 0) return 0
+  const played = players.map((p) => p.played).sort((a, b) => a - b)
+  const mid = played.length / 2
+  const median = Number.isInteger(mid) ? (played[mid - 1] + played[mid]) / 2 : played[Math.floor(mid)]
+  return Math.min(LEARNING_GAMES, Math.floor(median))
+}
+
 /**
  * For each player name, the number of league games (status 'played' or 'dnf') dated after
  * that player's most recent appearance in a 'played' or 'dnf' week. Players who have never

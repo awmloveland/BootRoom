@@ -29,6 +29,8 @@ export function useLineupBuilder({ allPlayers, weeks }: { allPlayers: Player[]; 
   const [localTeamB, setLocalTeamB] = useState<Player[]>([])
   const [dragOver, setDragOver] = useState<Slot | null>(null)
   const dragSource = useRef<Slot | null>(null)
+  // The player picked by a first tap, waiting for a second tap to swap with.
+  const [picked, setPicked] = useState<Slot | null>(null)
 
   // Players sorted A–Z for selection list
   const sortedPlayers = useMemo(
@@ -54,6 +56,7 @@ export function useLineupBuilder({ allPlayers, weeks }: { allPlayers: Player[]; 
     setAutoPickResult(null)
     setSuggestionIndex(0)
     setIsManuallyEdited(false)
+    setPicked(null)
   }
 
   function togglePlayer(name: string) {
@@ -114,6 +117,7 @@ export function useLineupBuilder({ allPlayers, weeks }: { allPlayers: Player[]; 
     setLocalTeamA(autoPickResult.suggestions[suggestionIndex].teamA)
     setLocalTeamB(autoPickResult.suggestions[suggestionIndex].teamB)
     setIsManuallyEdited(false)
+    setPicked(null)
   }
 
   /** Moves on to the next suggested split, wrapping round at the end. */
@@ -123,6 +127,7 @@ export function useLineupBuilder({ allPlayers, weeks }: { allPlayers: Player[]; 
     setSuggestionIndex(next)
     setLocalTeamA(autoPickResult.suggestions[next].teamA)
     setLocalTeamB(autoPickResult.suggestions[next].teamB)
+    setPicked(null)
   }
 
   function swap(targetTeam: 'A' | 'B', targetIndex: number) {
@@ -148,7 +153,20 @@ export function useLineupBuilder({ allPlayers, weeks }: { allPlayers: Player[]; 
 
   const drag = {
     over: dragOver,
-    start(team: 'A' | 'B', index: number) { dragSource.current = { team, index } },
+    picked,
+    start(team: 'A' | 'B', index: number) { dragSource.current = { team, index }; setPicked(null) },
+    /**
+     * Tap-to-swap, for touch screens (where dragging does not work) and the
+     * keyboard: the first tap picks a player, the second swaps the two.
+     * Tapping the picked player again lets go of them.
+     */
+    tap(team: 'A' | 'B', index: number) {
+      setPicked(null)
+      if (!picked) { setPicked({ team, index }); return }
+      if (picked.team === team && picked.index === index) return
+      dragSource.current = picked
+      swap(team, index)
+    },
     enter(team: 'A' | 'B', index: number) { setDragOver({ team, index }) },
     leave() { setDragOver(null) },
     drop: swap,

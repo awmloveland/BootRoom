@@ -21,7 +21,7 @@ export function StrengthStep({ players, onChange, onSubmit, submitting, error, s
     <StepShell
       eyebrow={<StepEyebrow n={6} offset={stepOffset} />}
       title="Who is above or below average?"
-      sub="A gut call to seed the first lineups. It fades out over each player's first ten games. Members can see it, so keep it fair."
+      sub="A gut call to seed the first lineups. It fades out as each player's results come in. Members can see it, so keep it fair."
       action={
         <>
           <button type="button" className={PRIMARY_BUTTON} disabled={submitting} onClick={onSubmit}>

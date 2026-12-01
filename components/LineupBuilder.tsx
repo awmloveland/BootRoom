@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
-import { X, TriangleAlert } from 'lucide-react'
+import { useState, useSyncExternalStore } from 'react'
+import { X, TriangleAlert, GripVertical, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { ewptScore, winProbability, winCopy, manAdvantage } from '@/lib/utils'
+import { ewptScore, winProbability, winCopy, manAdvantage, squadGamesKnown, LEARNING_GAMES } from '@/lib/utils'
 import type { Player } from '@/lib/types'
 import { FormatLabel } from '@/components/FormatLabel'
 import { FormDots } from '@/components/FormDots'
@@ -213,6 +213,71 @@ function AddedPill({ name, onRemove }: { name: string; onRemove: () => void }) {
   )
 }
 
+const DRAG_TIP_KEY = 'dismissed-drag-tip'
+const noSubscribe = () => () => {}
+
+/** How to move players, shown until dismissed once in this browser (as ClaimOnboardingBanner). */
+function DragTip() {
+  const [dismissed, setDismissed] = useState(false)
+  const stored = useSyncExternalStore(noSubscribe, () => localStorage.getItem(DRAG_TIP_KEY), () => '1')
+  if (stored !== null || dismissed) return null
+  return (
+    <div className="mb-4 flex items-center gap-2.5 rounded-lg border border-[#38bdf8]/50 bg-[#38bdf8]/8 py-2.5 pl-3 pr-2.5">
+      <Info className="size-3.5 shrink-0 text-[#7dd3fc]" aria-hidden />
+      {/* Dragging does not work on touch screens, so they are told about tapping instead. */}
+      <p className="flex-1 font-inter-body text-[12.5px] text-[#dff1ff]">
+        Want to change the teams?{' '}
+        <span className="pointer-coarse:hidden">Drag one player onto another to swap them.</span>
+        <span className="hidden pointer-coarse:inline">Tap a player, then tap another to swap them.</span>
+      </p>
+      <button
+        type="button"
+        aria-label="Dismiss tip"
+        onClick={() => { localStorage.setItem(DRAG_TIP_KEY, '1'); setDismissed(true) }}
+        className="shrink-0 rounded p-1 text-[#38bdf8]/60 transition-colors hover:text-[#7dd3fc]"
+      >
+        <X className="size-3.5" />
+      </button>
+    </div>
+  )
+}
+
+/** One line per game the algorithm has seen the squad play, 0 to LEARNING_GAMES - 1. */
+const LEARNING_LINES = [
+  'No games yet, so the team-picking algorithm is going on who you marked above or below average.',
+  'The team-picking algorithm needs about 5 games to get to know your players.',
+  'The team-picking algorithm is starting to learn who wins, but still leans on your say-so.',
+  'The team-picking algorithm now trusts results more than your say-so.',
+  'One more game and the team-picking algorithm knows your players.',
+]
+
+/**
+ * Stands in for "Even on paper" and the win odds while the squad has fewer
+ * than LEARNING_GAMES games behind it: the ratings are still mostly a guess.
+ */
+function LearningNotice({ games, edited }: { games: number; edited: boolean }) {
+  return (
+    <div className="mt-[18px] rounded-lg border border-[#fbbf24]/30 bg-[#fbbf24]/[.06] px-3.5 py-3">
+      <div className="flex items-center gap-3">
+        <span className="whitespace-nowrap rounded border border-[#fbbf24]/40 bg-[#fbbf24]/12 px-1.5 py-[3px] font-plex text-[9px] font-bold uppercase tracking-[.14em] text-[#fbbf24]">
+          {edited ? 'Too early to call' : 'Algorithm learning'}
+        </span>
+        <div className="grid flex-1 grid-cols-5 gap-[3px]" aria-hidden>
+          {Array.from({ length: LEARNING_GAMES }, (_, i) => (
+            <span key={i} className={cn('h-1.5 rounded-sm', i < games ? 'bg-[#fbbf24]' : 'bg-[#fbbf24]/15')} />
+          ))}
+        </div>
+        <p className="whitespace-nowrap font-plex text-[9.5px] font-bold uppercase tracking-[.12em] tabular-nums text-[#8ba4c4]">
+          {games} of {LEARNING_GAMES} games
+        </p>
+      </div>
+      <p className="mt-2.5 font-inter-body text-[12.5px] leading-relaxed text-[#cfe0f4]">
+        {edited ? 'The team-picking algorithm needs 5 games before it can call a favourite.' : LEARNING_LINES[games]}
+      </p>
+    </div>
+  )
+}
+
 /**
  * The auto-picked split: both teams, draggable to swap, and the live win odds
  * once players have been moved.
@@ -222,20 +287,27 @@ function SplitPreview({ builder }: { builder: LineupBuilderState }) {
   const liveScoreA = ewptScore(teamA)
   const liveScoreB = ewptScore(teamB)
   const shortBy = Math.abs(teamA.length - teamB.length)
+  const gamesKnown = squadGamesKnown([...teamA, ...teamB])
+  const learning = gamesKnown < LEARNING_GAMES
   return (
     <div>
+      <DragTip />
       <div className="grid grid-cols-2 gap-4">
-        <TeamColumn team="A" players={teamA} score={liveScoreA} drag={builder.drag} />
-        <TeamColumn team="B" players={teamB} score={liveScoreB} drag={builder.drag} />
+        <TeamColumn team="A" players={teamA} score={liveScoreA} approximate={learning} drag={builder.drag} />
+        <TeamColumn team="B" players={teamB} score={liveScoreB} approximate={learning} drag={builder.drag} />
       </div>
       {teamA.length !== teamB.length && (
         <p className="mt-3 font-plex text-[9.5px] uppercase tracking-[.12em] text-[#6f88a8]">
-          Uneven teams · {teamA.length < teamB.length ? 'Team A' : 'Team B'} is {shortBy === 1 ? 'a player' : `${shortBy} players`} short, which {isManuallyEdited ? 'the odds below allow' : 'the pick allows'} for
+          Uneven teams · {teamA.length < teamB.length ? 'Team A' : 'Team B'} is {shortBy === 1 ? 'a player' : `${shortBy} players`} short
+          {/* While learning, a moved lineup shows no odds to point at. */}
+          {!(learning && isManuallyEdited) && `, which ${isManuallyEdited ? 'the odds below allow' : 'the pick allows'} for`}
         </p>
       )}
       {/* The picker already made an untouched lineup level, so the bar would
           only restate its target. Show it once players are moved. */}
-      {isManuallyEdited ? (
+      {learning ? (
+        <LearningNotice games={gamesKnown} edited={isManuallyEdited} />
+      ) : isManuallyEdited ? (
         <WinOdds winProbA={winProbability(liveScoreA, liveScoreB, manAdvantage(teamA.length, teamB.length))} />
       ) : (
         <div className="mt-[18px] pt-3.5 border-t border-[#1b2c46]">
@@ -248,10 +320,12 @@ function SplitPreview({ builder }: { builder: LineupBuilderState }) {
   )
 }
 
-function TeamColumn({ team, players, score, drag }: {
+function TeamColumn({ team, players, score, approximate, drag }: {
   team: 'A' | 'B'
   players: Player[]
   score: number
+  /** Round the rating to a whole number: three decimals would overstate what is known. */
+  approximate: boolean
   drag: LineupBuilderState['drag']
 }) {
   return (
@@ -262,15 +336,21 @@ function TeamColumn({ team, players, score, drag }: {
       )}>
         <p className="text-xs font-bold uppercase tracking-[.04em]">{team === 'A' ? 'Team A' : 'Team B'}</p>
         <span className="font-plex text-sm font-bold tabular-nums">
-          {score.toFixed(3)}
+          {approximate ? `≈ ${Math.round(score)}` : score.toFixed(3)}
         </span>
       </div>
       <div className="flex flex-col gap-[5px] mt-2">
         {players.map((p, i) => {
           const isOver = drag.over?.team === team && drag.over?.index === i
+          const isPicked = drag.picked?.team === team && drag.picked?.index === i
           return (
             <div
               key={p.name}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isPicked}
+              onClick={() => drag.tap(team, i)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drag.tap(team, i) } }}
               draggable
               onDragStart={() => drag.start(team, i)}
               onDragOver={(e) => { e.preventDefault(); drag.enter(team, i) }}
@@ -278,16 +358,20 @@ function TeamColumn({ team, players, score, drag }: {
               onDrop={() => drag.drop(team, i)}
               onDragEnd={drag.end}
               className={cn(
-                'flex items-center justify-between gap-2 px-2.5 py-[7px] rounded border-l-2 cursor-grab active:cursor-grabbing transition-colors select-none',
+                'flex items-center justify-between gap-2 px-2.5 py-[7px] rounded border-l-2 cursor-grab active:cursor-grabbing transition-colors select-none outline-none focus-visible:ring-1 focus-visible:ring-[#f4f9ff]/50',
+                isPicked && 'ring-2 ring-[#f4f9ff]/80',
                 team === 'A'
                   ? cn('border-[#38bdf8] text-[#dff1ff]', isOver ? 'bg-[rgba(8,47,73,.95)]' : 'bg-[rgba(8,47,73,.55)]')
                   : cn('border-[#a78bfa] text-[#efeaff]', isOver ? 'bg-[rgba(46,16,101,.85)]' : 'bg-[rgba(46,16,101,.45)]')
               )}
             >
-              <span className="font-inter-body text-xs font-semibold">
+              <span className="flex items-center gap-1.5 font-inter-body text-xs font-semibold">
+                {/* The grip means "drag", which only a mouse or trackpad can do. */}
+                <GripVertical className="hidden size-3 shrink-0 opacity-40 pointer-fine:block" aria-hidden />
                 {p.name}{p.mentality === 'goalkeeper' ? ' 🧤' : ''}
               </span>
-              {p.recentForm && <FormDots form={p.recentForm} team={team} className="gap-1 text-[10px]" />}
+              {/* A guest or new player has no form yet: five empty dots, so every row reads alike. */}
+              <FormDots form={p.recentForm || '-----'} team={team} className="gap-1 text-[10px]" />
             </div>
           )
         })}

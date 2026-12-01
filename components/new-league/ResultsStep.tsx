@@ -23,9 +23,9 @@ interface Props {
 
 const TONES = { muted: 'text-[#8ba4c4] bg-[#8ba4c4]/12 border-[#8ba4c4]/40', sky: 'text-[#38bdf8] bg-[#38bdf8]/12 border-[#38bdf8]/40', lime: 'text-[#bef264] bg-[#bef264]/12 border-[#bef264]/40' }
 const FILLS = { muted: 'bg-[#8ba4c4]', sky: 'bg-[#38bdf8]', lime: 'bg-[#bef264]' }
-const TICKS: [number, string][] = [[0, '0'], [3, '3 · useful'], [6, '6 · good'], [10, '10 · full']]
-// Where each tick sits under the ten-segment bar, as a share of its width.
-const TICK_POSITION: Record<number, string> = { 0: 'left-0', 3: 'left-[30%] -translate-x-1/2', 6: 'left-[60%] -translate-x-1/2', 10: 'right-0' }
+const TICKS: [number, string][] = [[0, '0'], [3, '3 · useful'], [5, '5 · full']]
+// Where each tick sits under the five-segment bar, as a share of its width.
+const TICK_POSITION: Record<number, string> = { 0: 'left-0', 3: 'left-[60%] -translate-x-1/2', 5: 'right-0' }
 
 export function ResultsStep({ leagueId, slug, roster: initialRoster, imported, latestMatchDay, stepOffset }: Props) {
   const router = useRouter()
@@ -97,7 +97,7 @@ export function ResultsStep({ leagueId, slug, roster: initialRoster, imported, l
     <StepShell
       eyebrow={<StepEyebrow n={7} offset={stepOffset} />}
       title="Any past results?"
-      sub="Every game you add makes your first lineups fairer. After five games a player's rating stands on results, not your gut call. Four to six games is the sweet spot."
+      sub="Every game you add makes your first lineups fairer. After five games a player's rating stands on results, not your gut call. Five games is the sweet spot."
       action={
         <>
           {pending === 0 && imported.length > 0 ? (
@@ -125,8 +125,8 @@ export function ResultsStep({ leagueId, slug, roster: initialRoster, imported, l
           </div>
           <span className={cn('flex h-11 min-w-16 items-center justify-center rounded-lg border px-2 font-plex text-xl font-bold', TONES[tone])}>{percent}%</span>
         </div>
-        <div className="mt-4 grid grid-cols-10 gap-[3px]" aria-hidden>
-          {Array.from({ length: 10 }, (_, i) => <span key={i} className={cn('h-2 rounded-sm', i < count ? FILLS[tone] : 'bg-[#1b2c46]')} />)}
+        <div className="mt-4 grid grid-cols-5 gap-[3px]" aria-hidden>
+          {Array.from({ length: 5 }, (_, i) => <span key={i} className={cn('h-2 rounded-sm', i < count ? FILLS[tone] : 'bg-[#1b2c46]')} />)}
         </div>
         <div className="relative mt-1.5 h-3 font-plex text-[9px] font-bold uppercase tracking-[.12em]">
           {TICKS.map(([at, text]) => (

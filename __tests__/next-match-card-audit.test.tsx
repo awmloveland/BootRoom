@@ -9,10 +9,10 @@ import type { Player, ScheduledWeek } from '@/lib/types'
 
 jest.mock('@/lib/leagueApi', () => ({ saveLineup: jest.fn() }))
 
-function player(name: string, points: number): Player {
+function player(name: string, points: number, played = 20): Player {
   return {
     playerId: `roster|${name}`, name,
-    played: 20, won: 0, drew: 0, lost: 0, timesTeamA: 0, timesTeamB: 0,
+    played, won: 0, drew: 0, lost: 0, timesTeamA: 0, timesTeamB: 0,
     winRate: 0, qualified: true, points,
     mentality: 'balanced', strength: 'average', recentForm: '',
   }
@@ -36,10 +36,10 @@ beforeEach(() => {
 })
 afterEach(() => { jest.useRealTimers() })
 
-function buildLineup() {
-  render(<NextMatchCard {...BASE} variant="overview" initialScheduledWeek={null} />)
+function buildLineup(roster = ROSTER) {
+  render(<NextMatchCard {...BASE} allPlayers={roster} variant="overview" initialScheduledWeek={null} />)
   fireEvent.click(screen.getByRole('button', { name: 'Build Teams' }))
-  for (const p of ROSTER) fireEvent.click(screen.getByRole('button', { name: p.name }))
+  for (const p of roster) fireEvent.click(screen.getByRole('button', { name: p.name }))
   fireEvent.click(screen.getByRole('button', { name: 'Build Lineup' }))
 }
 
@@ -81,6 +81,65 @@ describe('win bar honesty', () => {
     drag(0, 5)
     drag(0, 5)
     expect(screen.getByText('Even on paper')).toBeInTheDocument()
+  })
+})
+
+describe('a league still in its first five games', () => {
+  // Two games each, bar one player who missed a week.
+  const NEW_LEAGUE = ROSTER.map((p, i) => player(p.name, 3, i === 0 ? 1 : 2))
+
+  it('says the algorithm is learning instead of "Even on paper", and rounds the ratings', () => {
+    buildLineup(NEW_LEAGUE)
+    expect(screen.getByText('Algorithm learning')).toBeInTheDocument()
+    expect(screen.getByText('2 of 5 games')).toBeInTheDocument()
+    expect(screen.getByText(/starting to learn who wins/)).toBeInTheDocument()
+    expect(screen.queryByText('Even on paper')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/^≈ \d+$/)).toHaveLength(2)
+  })
+
+  it('withholds the win odds after a manual swap', () => {
+    buildLineup(NEW_LEAGUE)
+    swapFirstPlayers()
+    expect(screen.getByText('Too early to call')).toBeInTheDocument()
+    expect(screen.queryByText(/^\d+%$/)).not.toBeInTheDocument()
+  })
+
+  it('leaves a settled squad alone when one newcomer joins it', () => {
+    buildLineup([...ROSTER.slice(0, 9), player('Newcomer', 0, 0)])
+    expect(screen.getByText('Even on paper')).toBeInTheDocument()
+    expect(screen.queryByText('Algorithm learning')).not.toBeInTheDocument()
+  })
+})
+
+describe('tap to swap', () => {
+  const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[draggable]'))
+
+  it('swaps two players with two taps', () => {
+    buildLineup()
+    const [first, other] = [rows()[0].textContent, rows()[5].textContent]
+    fireEvent.click(rows()[0])
+    expect(rows()[0]).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(rows()[5])
+    expect(rows()[0].textContent).toBe(other)
+    expect(rows()[5].textContent).toBe(first)
+    expect(screen.queryByText('Even on paper')).not.toBeInTheDocument()
+  })
+
+  it('lets go of a player tapped twice', () => {
+    buildLineup()
+    fireEvent.click(rows()[0])
+    fireEvent.click(rows()[0])
+    expect(rows()[0]).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Even on paper')).toBeInTheDocument()
+  })
+})
+
+describe('drag tip', () => {
+  it('goes for good once dismissed', () => {
+    buildLineup()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss tip' }))
+    expect(screen.queryByText(/Drag one player onto another/)).not.toBeInTheDocument()
+    expect(localStorage.getItem('dismissed-drag-tip')).toBe('1')
   })
 })
 

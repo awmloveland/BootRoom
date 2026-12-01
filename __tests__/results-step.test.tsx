@@ -3,13 +3,10 @@ import { latestPlayedMatchDay, lineupConfidence, nextDraftDate, shiftWeeks, side
 describe('lineupConfidence', () => {
   it.each([
     [0, 0, 'muted', 'Optional. Every past result makes your first lineups fairer.'],
-    [2, 20, 'muted', 'Every game you add makes your first lineups fairer.'],
-    [3, 30, 'muted', 'Good start. More games, fairer lineups.'],
-    [4, 40, 'muted', 'Good start. More games, fairer lineups.'],
-    [5, 50, 'sky', 'Good start. More games, fairer lineups.'],
-    [6, 60, 'sky', 'Plenty to start with. Add more if you have them.'],
-    [9, 90, 'sky', 'Plenty to start with. Add more if you have them.'],
-    [10, 100, 'lime', 'Full confidence. Lineups run on real results.'],
+    [2, 40, 'muted', 'Every game you add makes your first lineups fairer.'],
+    [3, 60, 'sky', 'Good start. More games, fairer lineups.'],
+    [4, 80, 'sky', 'Good start. More games, fairer lineups.'],
+    [5, 100, 'lime', 'Full confidence. Lineups run on real results.'],
     [12, 100, 'lime', 'Full confidence. Lineups run on real results.'],
   ])('%i games → %i%% %s', (games, percent, tone, line) => {
     expect(lineupConfidence(games)).toEqual({ percent, tone, line })
