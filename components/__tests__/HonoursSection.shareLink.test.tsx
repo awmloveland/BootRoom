@@ -21,6 +21,7 @@ const DATA: HonoursYear[] = [{
     entries: [{ name: 'Marcus', played: 6, won: 5, drew: 1, lost: 0, points: 16, goalDiff: 9 }],
     awards: [], gamesPlayed: 6,
   }],
+  annual: { year: 2026, status: 'in_progress', entries: [], gamesPlayed: 6, gamesLeft: 0, quarterChampions: [{ q: 2, name: 'Marcus' }] },
 }]
 
 it('shares the signed quarter link from a completed quarter', async () => {

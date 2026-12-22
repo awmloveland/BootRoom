@@ -12,7 +12,7 @@ import { PublicResultsSection } from '@/components/PublicResultsSection'
 import { ResultsSection } from '@/components/ResultsSection'
 import { BfcacheRefresh } from '@/components/BfcacheRefresh'
 import { ClaimOnboardingBanner } from '@/components/ClaimOnboardingBanner'
-import { getCelebratedQuarters, type ResultsCelebration } from '@/lib/sidebar-stats'
+import { celebratedFrom, computeAllQuarters, crownedYearsFrom, type ResultsCelebration } from '@/lib/sidebar-stats'
 import type { Week, ScheduledWeek } from '@/lib/types'
 
 interface Props {
@@ -64,11 +64,14 @@ export default async function LeagueResultsPage({ params }: Props) {
 
   // Champion card for every completed quarter. The match lists render each
   // above that quarter's first result, so the latest sits below the next match.
-  const celebratedQuarters = getCelebratedQuarters(weeks)
+  // A finished year adds its Champion of the Year above its last quarter's card.
+  const honours = computeAllQuarters(weeks)
+  const celebratedQuarters = celebratedFrom(honours)
   const celebration: ResultsCelebration | null =
     celebratedQuarters.length > 0
       ? {
           quarters: celebratedQuarters,
+          years: crownedYearsFrom(honours),
           leagueName: game.name,
           leagueSlug: slug,
           shareUrls: quarterShareUrls(slug, leagueId, celebratedQuarters),

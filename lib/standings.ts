@@ -34,6 +34,15 @@ export function formatPointsPerGame(entry: Pick<QuarterlyEntry, 'points' | 'play
   return pointsPerGame(entry).toFixed(2)
 }
 
+/** A champion's record for the celebration cards, e.g. '16 pts · 5 wins · 1 draw'. Draws are left off at 0. */
+export function formatChampionRecord(entry: Pick<QuarterlyEntry, 'points' | 'won' | 'drew'>): string {
+  return [
+    `${entry.points} pts`,
+    `${entry.won} ${entry.won === 1 ? 'win' : 'wins'}`,
+    entry.drew > 0 ? `${entry.drew} ${entry.drew === 1 ? 'draw' : 'draws'}` : null,
+  ].filter(Boolean).join(' · ')
+}
+
 /**
  * Standings order without the alphabetical last resort: points, then PPG, then
  * GD, then fewer games played, then wins. Negative when `a` ranks above `b`, 0
