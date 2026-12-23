@@ -307,7 +307,7 @@ const NOTES = {
   live: { text: 'Live', spoken: 'live' },
   upcoming: { text: 'To come', spoken: 'to come' },
   /** Nothing was played. */
-  noData: { text: 'NA', spoken: 'no data' },
+  noData: { text: 'N/A', spoken: 'no data' },
   /** Games were played, but not enough of them counted to crown a champion. */
   unfinished: { text: 'DNF', spoken: 'did not finish' },
 }
