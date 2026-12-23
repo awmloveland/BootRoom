@@ -5,6 +5,7 @@ import { Navbar } from '@/components/ui/navbar'
 import { NavbarSession } from '@/components/NavbarSession'
 import { ViewportCookie } from '@/components/ViewportCookie'
 import { SessionKeepAlive } from '@/components/SessionKeepAlive'
+import { VisitorCounts } from '@/components/VisitorCounts'
 import { SITE_TAGLINE } from '@/lib/utils'
 import './globals.css'
 
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NavbarSession />
         </Suspense>
         {children}
+        <VisitorCounts />
       </body>
     </html>
   )

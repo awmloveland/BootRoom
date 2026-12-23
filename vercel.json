@@ -4,6 +4,12 @@
   "regions": ["dub1"],
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "m.craft-football.com" }],
+      "destination": "https://craft-football.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "m.craft-football.com" }],
       "destination": "https://craft-football.com/:path*",

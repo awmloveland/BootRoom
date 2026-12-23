@@ -30,6 +30,7 @@
     "@react-email/render": "^2.0.6",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.102.1",
+    "@vercel/analytics": "^2.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.7.0",
