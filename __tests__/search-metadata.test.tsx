@@ -9,6 +9,7 @@ jest.mock('@/lib/fetchers', () => ({ getGameBySlug: jest.fn(), getWeeks: jest.fn
 jest.mock('@/lib/shareLinksServer', () => ({ loadSharedLeague: jest.fn() }))
 
 import { leaguePageMetadata } from '@/lib/metadata'
+import { metadata as leagueLayoutMetadata } from '@/app/[slug]/layout'
 import { FaqAccordion } from '@/components/landing/FaqAccordion'
 
 beforeEach(() => {
@@ -42,4 +43,10 @@ it('keeps closed FAQ answers in the page, hidden until opened', () => {
   expect(answer).not.toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Can people pay me through it?' }))
   expect(answer).toBeVisible()
+})
+
+it('keeps league pages out of search results on every tab', async () => {
+  expect(leagueLayoutMetadata.robots).toEqual({ index: false })
+  // A tab that set its own robots would replace the layout's.
+  expect(await leaguePageMetadata('the-boot-room', 'results')).not.toHaveProperty('robots')
 })
