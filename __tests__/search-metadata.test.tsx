@@ -6,7 +6,7 @@ import { getGameBySlug, getPendingBadgeCount, getWeeks } from '@/lib/fetchers'
 import { loadSharedLeague } from '@/lib/shareLinksServer'
 
 jest.mock('@/lib/fetchers', () => ({ getGameBySlug: jest.fn(), getWeeks: jest.fn(), getPendingBadgeCount: jest.fn() }))
-jest.mock('@/lib/shareLinksServer', () => ({ loadSharedLeague: jest.fn() }))
+jest.mock('@/lib/shareLinksServer', () => ({ ...jest.requireActual('@/lib/shareLinksServer'), loadSharedLeague: jest.fn() }))
 
 import { leaguePageMetadata } from '@/lib/metadata'
 import { FaqAccordion } from '@/components/landing/FaqAccordion'

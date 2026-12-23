@@ -1,5 +1,5 @@
 import { getGameBySlug, getPendingBadgeCount, getWeeks } from '@/lib/fetchers'
-import { loadSharedAnnual, loadSharedLeague, loadSharedLineup, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
+import { leagueShareTokenFor, loadSharedAnnual, loadSharedLeague, loadSharedLineup, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
 import type { SharedLeague, SharedLineup, SharedResult, SharedTable } from '@/lib/types'
 
 jest.mock('@/lib/fetchers', () => ({
@@ -7,9 +7,9 @@ jest.mock('@/lib/fetchers', () => ({
   getWeeks: jest.fn(),
   getPendingBadgeCount: jest.fn(),
 }))
-jest.mock('@/lib/shareLinksServer', () => ({ loadSharedLineup: jest.fn(), loadSharedResult: jest.fn(), loadSharedQuarter: jest.fn(), loadSharedAnnual: jest.fn(), loadSharedLeague: jest.fn() }))
+jest.mock('@/lib/shareLinksServer', () => ({ ...jest.requireActual('@/lib/shareLinksServer'), leagueShareTokenFor: jest.fn(), loadSharedLineup: jest.fn(), loadSharedResult: jest.fn(), loadSharedQuarter: jest.fn(), loadSharedAnnual: jest.fn(), loadSharedLeague: jest.fn() }))
 
-import { leaguePageMetadata } from '@/lib/metadata'
+import { leaguePageLabel, leaguePageMetadata } from '@/lib/metadata'
 
 const LINEUP: SharedLineup = {
   leagueName: 'The Boot Room',
@@ -28,18 +28,10 @@ beforeEach(() => {
   ;(getGameBySlug as jest.Mock).mockResolvedValue({ id: 'game-1', name: 'The Boot Room', slug: 'the-boot-room', day: null })
   ;(getWeeks as jest.Mock).mockResolvedValue([])
   ;(getPendingBadgeCount as jest.Mock).mockResolvedValue(0)
+  ;(leagueShareTokenFor as jest.Mock).mockReturnValue('own.tok')
 })
 
 describe('leaguePageMetadata with a lineup token', () => {
-  it('is unchanged without a token', async () => {
-    const meta = await leaguePageMetadata('the-boot-room', 'results')
-    expect(meta.openGraph).toBeUndefined()
-    expect(meta.title).toBeDefined()
-    for (const loader of [loadSharedLineup, loadSharedResult, loadSharedQuarter, loadSharedAnnual, loadSharedLeague]) {
-      expect(loader).not.toHaveBeenCalled()
-    }
-  })
-
   it('adds the preview tags for a valid token', async () => {
     const plain = await leaguePageMetadata('the-boot-room', 'results')
     ;(loadSharedLineup as jest.Mock).mockResolvedValue(LINEUP)
@@ -61,18 +53,18 @@ describe('leaguePageMetadata with a lineup token', () => {
   it('ignores a token that does not resolve', async () => {
     ;(loadSharedLineup as jest.Mock).mockResolvedValue(null)
     const meta = await leaguePageMetadata('the-boot-room', 'results', { lineup: 'bad' })
-    expect(meta.openGraph).toBeUndefined()
+    expect(meta.openGraph?.title).toBe('Results · The Boot Room')
   })
 
   it('ignores a token for another league', async () => {
     ;(loadSharedLineup as jest.Mock).mockResolvedValue({ ...LINEUP, slug: 'other-league' })
     const meta = await leaguePageMetadata('the-boot-room', 'results', { lineup: 'tok.sig' })
-    expect(meta.openGraph).toBeUndefined()
+    expect(meta.openGraph?.title).toBe('Results · The Boot Room')
   })
 
   it('ignores tokens on other tabs', async () => {
     const meta = await leaguePageMetadata('the-boot-room', 'players', { lineup: 'tok.sig' })
-    expect(meta.openGraph).toBeUndefined()
+    expect(meta.openGraph?.title).toBe('Players · The Boot Room')
     expect(loadSharedLineup).not.toHaveBeenCalled()
   })
 })
@@ -107,7 +99,7 @@ describe('leaguePageMetadata with other share tokens', () => {
     expect(honours.openGraph?.description).toBe('Jordan Hale wins the Summer quarter with 24 pts')
     expect(honours.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/quarter?t=q.tok' })])
     const results = await leaguePageMetadata('the-boot-room', 'results', { quarter: 'q.tok' })
-    expect(results.openGraph).toBeUndefined()
+    expect(results.openGraph?.title).toBe('Results · The Boot Room')
   })
 
   it('adds a full-year preview on Seasons only', async () => {
@@ -117,7 +109,7 @@ describe('leaguePageMetadata with other share tokens', () => {
     expect(honours.openGraph?.description).toBe('12 games played · 1. Jordan Hale')
     expect(honours.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/annual?t=a.tok' })])
     const results = await leaguePageMetadata('the-boot-room', 'results', { annual: 'a.tok' })
-    expect(results.openGraph).toBeUndefined()
+    expect(results.openGraph?.title).toBe('Results · The Boot Room')
   })
 
   it('adds a league preview on any tab', async () => {
@@ -153,7 +145,45 @@ describe('leaguePageMetadata with other share tokens', () => {
 
   it('ignores tokens for another league and array params', async () => {
     ;(loadSharedLeague as jest.Mock).mockResolvedValue({ ...LEAGUE, slug: 'other' })
-    expect((await leaguePageMetadata('the-boot-room', 'players', { league: 'c' })).openGraph).toBeUndefined()
-    expect((await leaguePageMetadata('the-boot-room', 'players', { league: ['c', 'd'] })).openGraph).toBeUndefined()
+    expect((await leaguePageMetadata('the-boot-room', 'players', { league: 'c' })).openGraph?.title).toBe('Players · The Boot Room')
+    expect((await leaguePageMetadata('the-boot-room', 'players', { league: ['c', 'd'] })).openGraph?.title).toBe('Players · The Boot Room')
+  })
+})
+
+describe('leaguePageMetadata without a share token', () => {
+  it('previews the league and tab with their own image', async () => {
+    const meta = await leaguePageMetadata('the-boot-room', 'honours')
+    expect(meta.openGraph?.title).toBe('Seasons · The Boot Room')
+    expect(meta.openGraph?.description).toBe('0 games played')
+    expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/league?t=own.tok&page=honours' })])
+    expect(meta.twitter).toEqual(expect.objectContaining({ card: 'summary_large_image', title: 'Seasons · The Boot Room' }))
+    for (const loader of [loadSharedLineup, loadSharedResult, loadSharedQuarter, loadSharedAnnual, loadSharedLeague]) {
+      expect(loader).not.toHaveBeenCalled()
+    }
+  })
+
+  it('uses just the league name on Overview', async () => {
+    const meta = await leaguePageMetadata('the-boot-room', 'overview')
+    expect(meta.openGraph?.title).toBe('The Boot Room')
+    expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/league?t=own.tok' })])
+  })
+
+  it('keeps the league name but the default image when signing is not configured', async () => {
+    ;(leagueShareTokenFor as jest.Mock).mockReturnValue(null)
+    const meta = await leaguePageMetadata('the-boot-room', 'results')
+    expect(meta.openGraph?.title).toBe('Results · The Boot Room')
+    expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/default' })])
+  })
+
+  it('adds nothing for an unknown league', async () => {
+    ;(getGameBySlug as jest.Mock).mockResolvedValue(null)
+    expect(await leaguePageMetadata('nope', 'results')).toEqual({})
+  })
+})
+
+describe('leaguePageLabel', () => {
+  it('names league pages and nothing else', () => {
+    expect(leaguePageLabel('honours')).toBe('Seasons')
+    for (const key of [null, '', 'toString', 'Buy now']) expect(leaguePageLabel(key)).toBeUndefined()
   })
 })

@@ -3,12 +3,21 @@ import type { Metadata } from 'next'
 import { buildLeagueTitle, dayNameToIndex, getLeagueTitleStatus, leagueNow } from '@/lib/utils'
 import { getGameBySlug, getWeeks, getPendingBadgeCount } from '@/lib/fetchers'
 import {
+  buildLeaguePageShareMetadata,
   buildLeagueShareMetadata,
   buildLineupShareMetadata,
   buildResultShareMetadata,
   buildTableShareMetadata,
 } from '@/lib/shareLinks'
-import { loadSharedAnnual, loadSharedLeague, loadSharedLineup, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
+import {
+  leagueShareTokenFor,
+  loadSharedAnnual,
+  loadSharedLeague,
+  loadSharedLineup,
+  loadSharedQuarter,
+  loadSharedResult,
+  sharedLeagueFrom,
+} from '@/lib/shareLinksServer'
 
 // Matches the labels in LeagueTabNav (a client module, so not importable here).
 const PAGE_LABELS = {
@@ -34,6 +43,11 @@ const PAGE_DESCRIPTIONS: Partial<Record<keyof typeof PAGE_LABELS, (leagueName: s
 
 export type LeaguePage = keyof typeof PAGE_LABELS
 
+/** The tab's label for a page key from a URL. Undefined for anything that isn't a league page. */
+export function leaguePageLabel(key: string | null): string | undefined {
+  return key && Object.hasOwn(PAGE_LABELS, key) ? PAGE_LABELS[key as LeaguePage] : undefined
+}
+
 export type PageSearchParams = Record<string, string | string[] | undefined>
 
 /**
@@ -43,8 +57,8 @@ export type PageSearchParams = Record<string, string | string[] | undefined>
  * as a leading count.
  *
  * Shares the request-cached fetchers with the page and tabs layout, so it adds
- * no queries. A share token in the query string (see sharePreview) also adds
- * the Open Graph tags that make the shared link unfurl.
+ * no queries. The Open Graph tags preview what a share token in the query
+ * string points at (see sharePreview), or else the league and tab.
  */
 export async function leaguePageMetadata(
   slug: string,
@@ -69,9 +83,18 @@ export async function leaguePageMetadata(
   }
   const description = PAGE_DESCRIPTIONS[page]?.(game.name)
   const base: Metadata = description ? { title, description } : { title }
-  // No canonical beside a preview: Facebook's scraper would follow it to the
-  // plain page and lose the shared image (see shareMetadata in shareLinks.ts).
-  return preview ? { ...base, ...preview } : { ...base, alternates: { canonical: `/${slug}/${page}` } }
+  // No canonical beside a share token's preview: Facebook's scraper would follow
+  // it to the plain page and lose the shared image (see shareMetadata in shareLinks.ts).
+  if (preview) return { ...base, ...preview }
+  return {
+    ...base,
+    alternates: { canonical: `/${slug}/${page}` },
+    ...buildLeaguePageShareMetadata(
+      sharedLeagueFrom({ ...game, slug }, weeks),
+      page === 'overview' ? null : { key: page, label: PAGE_LABELS[page] },
+      leagueShareTokenFor(game.id)
+    ),
+  }
 }
 
 /**

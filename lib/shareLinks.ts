@@ -305,12 +305,34 @@ export function buildTableShareMetadata(table: SharedTable, token: string): Meta
     : shareMetadata(`Q${q} ${year} champion · ${leagueName}`, `${champion.name} wins the ${table.seasonName} quarter with ${champion.points} pts`, imageUrl)
 }
 
-export function buildLeagueShareMetadata(league: SharedLeague, token: string): Metadata {
+function leagueDescription(league: SharedLeague): string {
   const next = league.nextGame
-  const description = next
+  return next
     ? `Next game ${[formatFixtureDate(next.date), next.kickoffTime, next.location].filter(Boolean).join(' · ')}`
     : gamesPlayedLabel(league.gamesPlayed)
-  return shareMetadata(league.leagueName, description, `/api/og/league?t=${encodeURIComponent(token)}`)
+}
+
+export function buildLeagueShareMetadata(league: SharedLeague, token: string): Metadata {
+  return shareMetadata(league.leagueName, leagueDescription(league), `/api/og/league?t=${encodeURIComponent(token)}`)
+}
+
+/**
+ * Tags for an ordinary league link, one without a share token. `page` names
+ * the tab in the title and on the image; null on Overview, the league's front
+ * page. `token` is null when signing is not configured, which leaves the
+ * site's default image.
+ */
+export function buildLeaguePageShareMetadata(
+  league: SharedLeague,
+  page: { key: string; label: string } | null,
+  token: string | null
+): Metadata {
+  const query = new URLSearchParams({ ...(token && { t: token }), ...(page && { page: page.key }) })
+  return shareMetadata(
+    page ? `${page.label} · ${league.leagueName}` : league.leagueName,
+    leagueDescription(league),
+    token ? `/api/og/league?${query}` : '/api/og/default'
+  )
 }
 
 export function buildInviteShareMetadata(invite: SharedInvite, token: string): Metadata {
