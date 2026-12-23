@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState } from 'react'
 import { cn, buildQuarterShareText, buildTableShareText, compareStandings, shareOrCopy, withShareLink, tableShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
-import { getQuarterStanding, liveTableFor, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
+import { getQuarterStanding, tableFor, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
 import type { AnnualSummary, QuarterSummary, HonoursYear, QuarterlyEntry, QuarterlyTableResult, QuarterStanding } from '@/lib/sidebar-stats'
 import {
   buildQuarterTableRows,
@@ -428,7 +428,7 @@ function SeasonCard({
             const isYear = v === 'year'
             const tab = isYear
               ? annualTab(annual)
-              : quarterTab(season.quarters.find(s => s.q === v), liveTableFor(liveTable, year, v))
+              : quarterTab(season.quarters.find(s => s.q === v), tableFor(liveTable, year, v))
             return (
               <Fragment key={v}>
                 {isYear && <span aria-hidden className="my-2 bg-[#223a5c]" />}
@@ -458,7 +458,7 @@ function SeasonCard({
           {/* Keyed by view so See All and Copied never carry over to another table. */}
           {view === 'year' && <AnnualBody key="year" annual={annual} linkedPlayerName={linkedPlayerName} />}
           {quarter?.status === 'in_progress' && (
-            <LiveQuarterBody key={quarter.q} table={liveTableFor(liveTable, year, quarter.q)} standing={standing} />
+            <LiveQuarterBody key={quarter.q} table={tableFor(liveTable, year, quarter.q)} standing={standing} />
           )}
           {quarter?.status === 'completed' && <CompletedQuarterBody key={quarter.q} quarter={quarter} />}
           {table && (
@@ -490,7 +490,7 @@ type OpenViews = Record<number, SeasonView | null>
 function initialViews(data: HonoursYear[], liveTable: QuarterlyTableResult | null): OpenViews {
   const quarters = data.flatMap(y => y.quarters)
   const live = quarters.find(s => s.status === 'in_progress')
-  const liveHasGames = live && (liveTableFor(liveTable, live.year, live.q)?.allEntries.some(e => e.played > 0) ?? false)
+  const liveHasGames = live && (tableFor(liveTable, live.year, live.q)?.allEntries.some(e => e.played > 0) ?? false)
   const latest = quarters
     .filter(s => s.status === 'completed')
     .sort((a, b) => b.year - a.year || b.q - a.q)[0]

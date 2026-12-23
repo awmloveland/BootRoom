@@ -663,7 +663,7 @@ export interface SeasonTable {
  * The live table when it is this quarter's. During holdover the sidebar table
  * shows last quarter, so it is not.
  */
-export function liveTableFor(liveTable: QuarterlyTableResult | null, year: number, q: number): QuarterlyTableResult | null {
+export function tableFor(liveTable: QuarterlyTableResult | null, year: number, q: number): QuarterlyTableResult | null {
   return liveTable && !liveTable.isHoldover && liveTable.displayQ === q && liveTable.displayYear === year
     ? liveTable
     : null
@@ -677,7 +677,7 @@ export function seasonTablesFrom(years: HonoursYear[], liveTable: QuarterlyTable
   return years.flatMap(({ year, quarters, annual }) => [
     ...quarters.map((s): SeasonTable => {
       const live = s.status === 'in_progress'
-      const table = live ? liveTableFor(liveTable, year, s.q) : null
+      const table = live ? tableFor(liveTable, year, s.q) : null
       return {
         year, q: s.q, seasonName: s.seasonName, dateRange: s.dateRange, live, champion: s.champion,
         gamesPlayed: table ? table.gamesTotal - table.gamesLeft : s.gamesPlayed ?? 0,
