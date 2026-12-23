@@ -552,6 +552,57 @@ describe('league reads', () => {
     expect(players[0]).toMatchObject({ name: 'Alice', played: 3, recentForm: 'WLW' })
   })
 
+  // Strength labels are the organiser's private view of each player.
+  describe('strengths are for admins only', () => {
+    const statsRow = { name: 'Alice', played: 3, won: 2, drew: 0, lost: 1, winRate: 66.7, rating: 3, recentForm: 'WLW' }
+    const weekRow = {
+      id: 'w1', season: '2026', week: 1, date: '01 Jan 2026', status: 'scheduled', format: null,
+      team_a: ['Alice'], team_b: ['Bob +1'], winner: null, notes: null, goal_difference: null,
+      team_a_rating: 1.234, team_b_rating: 1.1,
+      lineup_metadata: {
+        guests: [{ name: 'Bob +1', associated_player: 'Bob', strength: 'above' }],
+        new_players: [{ name: 'Cara', mentality: 'balanced', strength: 'below' }],
+        ratings: [{ name: 'Alice', team: 'A', wpr: 1.234, strength: 'above', played: 3, gamesMissed: 0, kind: 'roster' }],
+      },
+    }
+
+    /** A service client that answers the role lookup, the stats function and the weeks read. */
+    function mockLeague(role: string | null) {
+      const weeks: Record<string, jest.Mock> = {}
+      for (const m of ['select', 'eq']) weeks[m] = jest.fn(() => weeks)
+      weeks.in = jest.fn().mockResolvedValue({ data: [weekRow], error: null })
+      ;(createServiceClient as jest.Mock).mockReturnValue({
+        rpc: jest.fn().mockResolvedValue({ data: [statsRow], error: null }),
+        from: jest.fn((table: string) => (table === 'weeks' ? weeks : queryReturning(role ? { role } : null))),
+      })
+    }
+
+    it.each(['creator', 'admin'])('a %s gets strengths', async (role) => {
+      mockAuth(USER)
+      mockLeague(role)
+      expect((await getPlayerStats(LEAGUE))[0].strength).toBe('above')
+      const meta = (await getWeeks(LEAGUE))[0].lineupMetadata
+      expect(meta?.guests[0].strength).toBe('above')
+      expect(meta?.ratings).toHaveLength(1)
+    })
+
+    it.each([
+      ['a member', USER, 'member'],
+      ['a signed-in visitor', USER, null],
+      ['a signed-out visitor', null, null],
+    ])('%s gets none', async (_who, user, role) => {
+      mockAuth(user)
+      mockLeague(role)
+      expect((await getPlayerStats(LEAGUE))[0]).toMatchObject({ name: 'Alice', played: 3, strength: null })
+      const [week] = await getWeeks(LEAGUE)
+      expect(week.lineupMetadata?.guests[0]).toMatchObject({ name: 'Bob +1', strength: 'average' })
+      expect(week.lineupMetadata?.new_players[0]).toMatchObject({ name: 'Cara', strength: 'average' })
+      expect(week.lineupMetadata?.ratings).toBeUndefined()
+      // Team totals are not one player's strength, so they stay.
+      expect(week.team_a_rating).toBe(1.234)
+    })
+  })
+
   it('getPlayerStats throws and logs when the read fails', async () => {
     const rpc = jest.fn().mockResolvedValue({ data: null, error: { message: 'canceling statement due to statement timeout' } })
     ;(createServiceClient as jest.Mock).mockReturnValue({ rpc })
