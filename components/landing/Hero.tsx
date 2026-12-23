@@ -22,10 +22,11 @@ const TEAM_B = [
 const BAR_A: Record<string, string> = { W: 'bg-[#38bdf8]', D: 'bg-[#3d5578]', L: 'bg-[#e2686f]' }
 const BAR_B: Record<string, string> = { W: 'bg-[#a78bfa]', D: 'bg-[#4b4275]', L: 'bg-[#e2686f]' }
 
+/** Rounded down from the database on 23 Dec 2026, test leagues left out. Fixed on purpose: no live query. */
 const HERO_STATS = [
   { value: '60+', line1: 'MATCHES', line2: 'RECORDED' },
-  { value: '60+', line1: 'PLAYERS', line2: 'TRACKED' },
-  { value: '2025', line1: 'KEEPING', line2: 'SCORE SINCE' },
+  { value: '80+', line1: 'PLAYERS', line2: 'TRACKED' },
+  { value: '850+', line1: 'APPEARANCES', line2: 'LOGGED' },
 ]
 
 const QUARTER_BARS = [
