@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { LoginLink } from '@/components/landing/LoginLink'
 import { CONTAINER } from '@/components/landing/ui'
@@ -22,6 +23,7 @@ export function LandingFooter() {
         {LINKS.map((link) => (
           <a key={link.href} href={link.href} className={linkClass}>{link.label}</a>
         ))}
+        <Link href="/team-picker" className={linkClass}>Free team picker</Link>
         <LoginLink className={linkClass}>Log in</LoginLink>
       </div>
     </footer>

@@ -133,6 +133,33 @@ export function splitPastedNames(text: string): string[] {
   return names
 }
 
+export interface PickerPlayer {
+  name: string
+  goalkeeper: boolean
+}
+
+/**
+ * The names in a list copied from a group chat, for the free team picker.
+ * Numbering, bullets and WhatsApp's invisible direction marks are dropped, and
+ * a "(GK)" or trailing "GK" marks a keeper instead of joining the name.
+ */
+export function parsePickerList(text: string): PickerPlayer[] {
+  const cleaned = text.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+  const seen = new Set<string>()
+  return splitPastedNames(cleaned).flatMap((raw) => {
+    const name = raw
+      .replace(/^(?:[-*•·]\s*)?(?:\d+(?:\s*[.):-]\s*|\s+|$))?/, '')
+      .replace(/\s*(?:\(gk\)|\bgk$)\s*/i, ' ')
+      .trim()
+      .slice(0, MAX_PLAYER_NAME)
+      .trim()
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) return []
+    seen.add(key)
+    return [{ name, goalkeeper: /\(gk\)|\bgk$/i.test(raw) }]
+  })
+}
+
 /**
  * Setup-wizard rows that rename a player the league already holds. A row
  * seeded from the server keeps the saved name as its id, so a different

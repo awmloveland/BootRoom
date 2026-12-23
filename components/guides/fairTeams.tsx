@@ -1,8 +1,10 @@
+import Link from 'next/link'
 import type { Guide } from '@/components/guides/types'
 import { SnakePicture, TeamDraft } from '@/components/guides/TeamDraft'
 import { Bullets, OurGame, P, Steps } from '@/components/guides/ui'
 
 const FA_ARTICLE = 'https://www.thefa.com/bootroom/resources/coaching/5-top-tips-to-prevent-mismatched-games'
+const LINK = 'text-[#7dd3fc] underline underline-offset-2 hover:text-white'
 
 export const fairTeams: Guide = {
   slug: 'how-to-pick-fair-teams',
@@ -40,15 +42,21 @@ export const fairTeams: Guide = {
     {
       title: 'Pick the teams in five steps',
       body: (
-        <Steps
-          items={[
-            { title: 'List who is playing tonight.', body: 'Not who usually plays. One late change can tip a small-sided game.' },
-            { title: 'Put a keeper on each side.', body: 'If only one person likes going in goal, give the other side a stronger outfield player and let them rotate.' },
-            { title: 'Rank everyone else.', body: 'Go on how they play now, not two years ago. If an exact order starts an argument, sort people into strong, middle and newer groups instead.' },
-            { title: 'Deal them out in a snake.', body: 'One to Team A, two to Team B, two to Team A, and so on until everyone has a side.' },
-            { title: 'Look for one swap.', body: 'Check the list below, and swap two players of similar standard if something is off.' },
-          ]}
-        />
+        <>
+          <Steps
+            items={[
+              { title: 'List who is playing tonight.', body: 'Not who usually plays. One late change can tip a small-sided game.' },
+              { title: 'Put a keeper on each side.', body: 'If only one person likes going in goal, give the other side a stronger outfield player and let them rotate.' },
+              { title: 'Rank everyone else.', body: 'Go on how they play now, not two years ago. If an exact order starts an argument, sort people into strong, middle and newer groups instead.' },
+              { title: 'Deal them out in a snake.', body: 'One to Team A, two to Team B, two to Team A, and so on until everyone has a side.' },
+              { title: 'Look for one swap.', body: 'Check the list below, and swap two players of similar standard if something is off.' },
+            ]}
+          />
+          <P>
+            In a hurry? Our <Link href="/team-picker" className={LINK}>free team picker</Link> does it for you: paste in the
+            names, mark the keepers and the stronger players, and it finds even teams. No sign-up needed.
+          </P>
+        </>
       ),
     },
     {
@@ -79,7 +87,7 @@ export const fairTeams: Guide = {
         <>
           <P>
             Change the teams. In an{' '}
-            <a href={FA_ARTICLE} className="text-[#7dd3fc] underline underline-offset-2 hover:text-white">FA article on mismatched games</a>,
+            <a href={FA_ARTICLE} className={LINK}>FA article on mismatched games</a>,
             coach Jack Walton describes an under-14s match that was 6-0 at half-time. The coaches mixed up the teams, and the
             second half finished 3-3.
           </P>

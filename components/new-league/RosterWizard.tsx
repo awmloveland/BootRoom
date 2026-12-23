@@ -8,6 +8,7 @@ import { renameSteps, rosterRenames } from '@/lib/playerUtils'
 import { PlayersStep } from './PlayersStep'
 import { MentalityStep } from './MentalityStep'
 import { StrengthStep } from './StrengthStep'
+import { takeSquad } from './squadHandoff'
 import { rosterKey, useSessionState } from './useSessionState'
 
 const STEPS = ['players', 'mentality', 'strength'] as const
@@ -69,6 +70,31 @@ export function RosterWizard({ leagueId, slug, initial, stepOffset }: Props) {
   useEffect(() => {
     if (loaded && named.length < 2 && stepFromPath(pathname) !== 'players') router.replace(`/new/${slug}/players`)
   }, [loaded, pathname, named.length, router, slug])
+
+  // A squad brought over from the free team picker fills a list that so far holds only the creator.
+  const onlyCreator = loaded && named.length < 2 && initial.length < 2
+  useEffect(() => {
+    if (!onlyCreator) return
+    const squad = takeSquad()
+    if (!squad) return
+    setRoster((r) => {
+      const rows = r.players.filter(isNamed)
+      const keyOf = (p: { name: string }) => p.name.trim().toLowerCase()
+      const held = new Set(rows.map(keyOf))
+      return {
+        ...r,
+        players: [
+          // The organiser is often on their own list: keep their row, with what they marked.
+          ...rows.map((row) => {
+            const match = squad.find((p) => keyOf(p) === keyOf(row))
+            return match ? { ...row, strength: match.strength, mentality: match.mentality } : row
+          }),
+          ...squad.filter((p) => !held.has(keyOf(p))).map((p) => ({ ...newPlayer(p.name), strength: p.strength, mentality: p.mentality })),
+          newPlayer(''),
+        ],
+      }
+    })
+  }, [onlyCreator, setRoster])
 
   const go = (next: Step) => window.history.pushState(null, '', `/new/${slug}/${next}`)
   const setPlayers = (change: (ps: RosterPlayer[]) => RosterPlayer[]) => setRoster((r) => ({ ...r, players: change(r.players) }))

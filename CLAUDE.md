@@ -47,6 +47,7 @@ BootRoom/
 │   ├── guides/               # Public guides for organisers (content in components/guides/)
 │   ├── invite/               # Invite accept page (consumes ?token=)
 │   ├── new/                  # League creation wizard: /new, then /new/[slug]/players, results, live (one catch-all page)
+│   ├── team-picker/          # Free team picker, public and indexed; names stay in the browser
 │   ├── platform/             # Platform admin portal: every league, usage, delete (PLATFORM_ADMIN_IDS only)
 │   ├── api/                  # API routes
 │   └── globals.css           # Tailwind import, theme tokens, font utilities
@@ -54,6 +55,7 @@ BootRoom/
 │   ├── ui/                   # Base UI primitives (button, input, navbar…)
 │   ├── guides/               # The guides' words and layout; list new ones in guides.ts
 │   ├── new-league/           # League creation steps and the Live screen
+│   ├── team-picker/          # The free team picker's form and teams
 │   ├── FeaturePanel.tsx      # Feature flag management UI (admin only, hidden when no flags)
 │   ├── AdminMemberTable.tsx  # Member management UI (admin only)
 │   ├── MatchCard.tsx         # Collapsible match result card
@@ -335,4 +337,4 @@ messages; use commas, colons, full stops, or the `·` dot separator.
 - **No player profile pages** — player detail views are not in scope yet.
 - **Max-width `max-w-2xl`** — do not widen the content column.
 - **Single domain** — everything runs on `craft-football.com`. `m.craft-football.com` permanently redirects there via `vercel.json`.
-- **Public leagues** — league pages live at `/[slug]` and every league's results and players are public. Signed-out visitors get a read-only view; only league admins record results.
+- **Public leagues** — league pages live at `/[slug]` and every league's results and players are public. Signed-out visitors get a read-only view; only league admins record results. They are `noindex` (set in `app/[slug]/layout.tsx`) and left out of the sitemap, because they name real players.
