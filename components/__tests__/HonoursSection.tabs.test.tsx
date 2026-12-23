@@ -43,8 +43,8 @@ beforeEach(() => {
 describe('HonoursSection tabs', () => {
   it('opens on the live quarter, with a tab for each quarter and the year', () => {
     renderAt([...Q3, ...Q4.slice(0, 4)], new Date(2026, 9, 28))
-    expect(tab('Q4 2026, live')).toHaveAttribute('aria-pressed', 'true')
-    expect(tab('Q4 2026, live')).toHaveTextContent('Q4Live')
+    expect(tab('Q4 2026, Bob Hay leads')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('Q4 2026, Bob Hay leads')).toHaveTextContent('Q4Bob')
     expect(tab('Q3 2026, Ann Lee won')).toHaveAttribute('aria-pressed', 'false')
     expect(tab('Q1 2026, no data')).toBeDisabled()
     expect(tab('Q1 2026, no data')).toHaveTextContent('N/A')
@@ -62,6 +62,31 @@ describe('HonoursSection tabs', () => {
     expect(tab('Q2 2026, did not finish')).toHaveTextContent('DNF')
     fireEvent.click(tab(/^Q2 2026/))
     expect(screen.getByText(/Only 3 games played/)).toBeInTheDocument()
+  })
+
+  it('shows a Live tag while the quarter has no leader', () => {
+    renderAt(Q3, new Date(2026, 9, 1))
+    expect(tab('Q4 2026, live')).toHaveTextContent('Q4Live')
+  })
+
+  it('marks a year with one crowned quarter DNF, and says what it was short of', () => {
+    renderAt(Q4, new Date(2027, 0, 2))
+    expect(tab('Full year 2026, did not finish')).toHaveTextContent('DNF')
+    fireEvent.click(tab(/^Full year 2026/))
+    expect(screen.getByText('Only 1 quarter had a champion. A year needs 2 quarters with at least 5 games each to crown one.')).toBeInTheDocument()
+  })
+
+  it('says when a year is only waiting on a missing result', () => {
+    const unrecorded: Week = { ...games(2026, 4, 1, 1, 'teamA')[0], id: 'gap', status: 'unrecorded', winner: null }
+    renderAt([unrecorded, ...Q3, ...Q4], new Date(2027, 0, 2))
+    fireEvent.click(tab(/^Full year 2026/))
+    expect(screen.getByText(/^A week is still missing its result/)).toBeInTheDocument()
+  })
+
+  it('has no banner on a crowned year', () => {
+    renderAt([...Q3, ...Q4], new Date(2027, 0, 2))
+    fireEvent.click(tab('Full year 2026, Bob Hay won'))
+    expect(screen.queryByText(/A year needs|missing its result/)).not.toBeInTheDocument()
   })
 
   it('marks a past quarter DNF while one of its weeks has no result', () => {

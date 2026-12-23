@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState } from 'react'
 import { cn, buildQuarterShareText, buildTableShareText, compareStandings, shareOrCopy, withShareLink, tableShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
-import { getQuarterStanding, tableFor, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
+import { getQuarterStanding, tableFor, MIN_CROWNED_QUARTERS, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
 import type { AnnualSummary, QuarterSummary, HonoursYear, QuarterlyEntry, QuarterlyTableResult, QuarterStanding } from '@/lib/sidebar-stats'
 import {
   buildQuarterTableRows,
@@ -182,6 +182,27 @@ function ShareTableButton({ text, crowned }: { text: string; crowned: boolean })
   )
 }
 
+// ── No champion banner ────────────────────────────────────────────────────────
+
+/** Sits above a finished table to say why nobody was crowned. */
+function NoChampionBanner({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="border-b border-dashed border-[#223a5c] px-4 py-2.5 flex items-center gap-3">
+      <div className="w-[3px] h-[26px] rounded-sm bg-[#6f88a8] opacity-50 shrink-0" />
+      <p className="font-inter-body text-xs leading-normal text-[#6f88a8]">{children}</p>
+    </div>
+  )
+}
+
+/** Why a finished year has no champion: too few crowned quarters, or a week still without a result. */
+function annualShortfall({ quarterChampions }: AnnualSummary): string {
+  const crowned = quarterChampions.length
+  if (crowned >= MIN_CROWNED_QUARTERS) {
+    return 'A week is still missing its result. The champion is crowned once every week has one.'
+  }
+  return `${crowned === 0 ? 'No quarter' : `Only ${crowned} quarter`} had a champion. A year needs ${MIN_CROWNED_QUARTERS} quarters with at least ${MIN_QUARTER_GAMES} games each to crown one.`
+}
+
 // ── Quarter body (completed only) ─────────────────────────────────────────────
 
 function CompletedQuarterBody({ quarter }: { quarter: QuarterSummary }) {
@@ -191,12 +212,9 @@ function CompletedQuarterBody({ quarter }: { quarter: QuarterSummary }) {
   return (
     <>
       {quarter.belowMinimum && (
-        <div className="border-b border-dashed border-[#223a5c] px-4 py-2.5 flex items-center gap-3">
-          <div className="w-[3px] h-[26px] rounded-sm bg-[#6f88a8] opacity-50 shrink-0" />
-          <p className="font-inter-body text-xs leading-normal text-[#6f88a8]">
-            {quarter.gamesPlayed === 1 ? 'Only 1 game' : `Only ${quarter.gamesPlayed ?? 0} games`} played. A quarter needs {MIN_QUARTER_GAMES} to crown a champion and hand out awards.
-          </p>
-        </div>
+        <NoChampionBanner>
+          {quarter.gamesPlayed === 1 ? 'Only 1 game' : `Only ${quarter.gamesPlayed ?? 0} games`} played. A quarter needs {MIN_QUARTER_GAMES} to crown a champion and hand out awards.
+        </NoChampionBanner>
       )}
 
       {quarter.awards && quarter.awards.length > 0 && (
@@ -271,7 +289,12 @@ function AnnualBody({ annual, linkedPlayerName }: { annual: AnnualSummary; linke
     return <EmptyTable message="The annual table will appear here once the first game is played" />
   }
   if (annual.status === 'completed') {
-    return <FinalTable entries={entries} crowned={Boolean(annual.champion)} />
+    return (
+      <>
+        {!annual.champion && <NoChampionBanner>{annualShortfall(annual)}</NoChampionBanner>}
+        <FinalTable entries={entries} crowned={Boolean(annual.champion)} />
+      </>
+    )
   }
 
   const standing = getQuarterStanding(entries, linkedPlayerName)
@@ -307,7 +330,7 @@ function leaderOf(entries: QuarterlyEntry[]): string | null {
 }
 
 interface TabState {
-  /** The champion, or the year's leader so far. */
+  /** The champion, or the leader while live. */
   name?: string | null
   /** Shown instead of a name. `spoken` is its screen reader wording. */
   note: { text: string; spoken: string }
@@ -324,9 +347,9 @@ const NOTES = {
   unfinished: { text: 'DNF', spoken: 'did not finish' },
 }
 
-function quarterTab(q: number, { quarters, annual }: HonoursYear): TabState {
+function quarterTab(q: number, { quarters, annual }: HonoursYear, liveTable: QuarterlyTableResult | null): TabState {
   const quarter = quarters.find(s => s.q === q)
-  if (quarter?.status === 'in_progress') return { note: NOTES.live, live: true }
+  if (quarter?.status === 'in_progress') return { name: leaderOf(liveTable?.allEntries ?? []), note: NOTES.live, live: true }
   if (quarter?.status === 'upcoming') return { note: NOTES.upcoming, disabled: true }
   return {
     name: quarter?.champion,
@@ -340,7 +363,7 @@ function annualTab(annual: AnnualSummary): TabState {
   return { name: annual.champion, note: annual.gamesPlayed > 0 ? NOTES.unfinished : NOTES.noData }
 }
 
-/** Flashing Live tag. It inverts on the selected tab, whose background is the accent colour. */
+/** Stands in while there is no leader to name. It inverts on the selected tab, whose background is the accent colour. */
 function LiveTag({ selected }: { selected: boolean }) {
   return (
     <span className={cn(
@@ -456,7 +479,7 @@ function SeasonCard({
             const isYear = v === 'year'
             const tab = isYear
               ? annualTab(annual)
-              : quarterTab(v, season)
+              : quarterTab(v, season, tableFor(liveTable, year, v))
             return (
               <Fragment key={v}>
                 {isYear && <span aria-hidden className="my-2 bg-[#223a5c]" />}
