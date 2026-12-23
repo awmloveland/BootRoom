@@ -197,9 +197,10 @@ export function Navbar({
     return false
   }
 
-  // The landing page at / ships its own header; hide the app navbar for
-  // signed-out visitors (and while the server is still resolving) there.
-  if (pathname === '/' && (pending || !user)) return null
+  // The landing page and the guides ship their own header; hide the app navbar
+  // for signed-out visitors (and while the server is still resolving) there.
+  const isMarketingPage = pathname === '/' || !!pathname?.match(/^\/guides(\/|$)/)
+  if (isMarketingPage && (pending || !user)) return null
   // The league setup flow at /new draws its own centred shell with no header.
   if (pathname === '/new' || pathname.startsWith('/new/')) return null
 
