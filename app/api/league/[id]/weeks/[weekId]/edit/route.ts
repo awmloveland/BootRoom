@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { dbErrorResponse, requireLeagueAdmin, rpcErrorResponse } from '@/lib/apiAuth'
 import { revalidateLeague } from '@/lib/leagueCache'
-import { moveWeekToSeasonOfDate } from '@/lib/recordedWeek'
+import { isSide, MAX_WEEK_NOTES, moveWeekToSeasonOfDate } from '@/lib/recordedWeek'
 import { NextResponse } from 'next/server'
 
 const VALID_STATUSES = ['played', 'cancelled', 'unrecorded', 'dnf'] as const
@@ -27,7 +27,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
   }
 
-  const b = body as Record<string, unknown>
+  const b = (body ?? {}) as Record<string, unknown>
 
   const date = typeof b.date === 'string' ? b.date.trim() : ''
   if (!date || !/^\d{2} [A-Za-z]{3} \d{4}$/.test(date)) {
@@ -50,17 +50,19 @@ export async function PATCH(
     return NextResponse.json({ error: 'winner must be teamA, teamB, or draw for a played week' }, { status: 400 })
   }
   const notes = typeof b.notes === 'string' ? b.notes : null
+  if (notes && notes.length > MAX_WEEK_NOTES) {
+    return NextResponse.json({ error: `notes must be ${MAX_WEEK_NOTES} characters or fewer` }, { status: 400 })
+  }
   const goalDifference = typeof b.goalDifference === 'number' ? b.goalDifference : null
   // Unsigned win margin: the winner is stored separately, so negatives are invalid
-  if (goalDifference !== null && (!Number.isInteger(goalDifference) || goalDifference < 0)) {
+  if (goalDifference !== null && (!Number.isInteger(goalDifference) || goalDifference < 0 || goalDifference > 99)) {
     return NextResponse.json({ error: 'goalDifference must be a non-negative integer' }, { status: 400 })
   }
-  const teamA = Array.isArray(b.teamA) && b.teamA.every((e: unknown) => typeof e === 'string')
-    ? (b.teamA as string[])
-    : null
-  const teamB = Array.isArray(b.teamB) && b.teamB.every((e: unknown) => typeof e === 'string')
-    ? (b.teamB as string[])
-    : null
+  if ((b.teamA != null && !isSide(b.teamA)) || (b.teamB != null && !isSide(b.teamB))) {
+    return NextResponse.json({ error: 'teamA and teamB must be lists of player names' }, { status: 400 })
+  }
+  const teamA = isSide(b.teamA) ? b.teamA : null
+  const teamB = isSide(b.teamB) ? b.teamB : null
 
   const { error } = await supabase.rpc('edit_week', {
     p_week_id: weekId,

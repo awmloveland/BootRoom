@@ -75,6 +75,19 @@ describe('POST lineup', () => {
     setup()
     expect((await saveLineup(json({ ...LINEUP, teamA: 'nope' }), league)).status).toBe(400)
   })
+
+  it.each([
+    ['a date that is not DD Mon YYYY', { date: '2026-10-22' }],
+    ['a season that is not a year', { season: 'x'.repeat(5000) }],
+    ['a fractional week', { week: 3.5 }],
+    ['more than 30 players a side', { teamA: Array.from({ length: 31 }, (_, i) => `P${i}`) }],
+    ['a name over 60 characters', { teamB: ['b'.repeat(61)] }],
+    ['oversized metadata', { lineupMetadata: { guests: ['g'.repeat(20_001)] } }],
+  ])('rejects %s before writing', async (_label, change) => {
+    setup()
+    expect((await saveLineup(json({ ...LINEUP, ...change }), league)).status).toBe(400)
+    expect(rpc).not.toHaveBeenCalledWith('save_lineup', expect.anything())
+  })
 })
 
 describe('DELETE lineup/[weekId]', () => {
@@ -206,6 +219,17 @@ describe('POST weeks/[weekId]/result', () => {
     expect(rpc).toHaveBeenCalledWith('record_result', {
       p_week_id: 'w1', p_dnf: true, p_winner: null, p_notes: 'Tight', p_goal_difference: null, p_team_a_rating: null, p_team_b_rating: null,
     })
+  })
+
+  it.each([
+    ['a rating outside 1 to 3', { newPlayers: [{ name: 'Zed', rating: 99, mentality: 'balanced', goalkeeper: false }] }],
+    ['a new player name over 50 characters', { newPlayers: [{ name: 'z'.repeat(51), rating: 2, mentality: 'balanced', goalkeeper: false }] }],
+    ['notes over 1,000 characters', { notes: 'n'.repeat(1001) }],
+    ['a negative margin', { goalDifference: -1 }],
+  ])('rejects %s before writing', async (_label, change) => {
+    setup()
+    expect((await recordResult(json({ ...RESULT, ...change }), week)).status).toBe(400)
+    expect(rpc).not.toHaveBeenCalledWith('record_result', expect.anything())
   })
 
   it('rejects a malformed guest before writing', async () => {

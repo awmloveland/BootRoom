@@ -1,22 +1,23 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireLeagueAdmin, rpcErrorResponse } from '@/lib/apiAuth'
-import { recordedWeekConflict } from '@/lib/recordedWeek'
+import { isSide, isWeekKey, MAX_LINEUP_METADATA, recordedWeekConflict } from '@/lib/recordedWeek'
 import { revalidateLeague } from '@/lib/leagueCache'
 import type { SaveLineupInput } from '@/lib/types'
 
-const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 const numberOrNull = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
 function parseBody(body: unknown): SaveLineupInput | null {
   const b = body as Record<string, unknown>
   if (!b || typeof b !== 'object') return null
-  if (typeof b.season !== 'string' || typeof b.week !== 'number' || typeof b.date !== 'string') return null
-  if (!isStringArray(b.teamA) || !isStringArray(b.teamB)) return null
+  if (!isWeekKey(b.season, b.week, b.date)) return null
+  if (!isSide(b.teamA) || !isSide(b.teamB)) return null
+  if (typeof b.format === 'string' && b.format.length > 20) return null
+  if (b.lineupMetadata && JSON.stringify(b.lineupMetadata).length > MAX_LINEUP_METADATA) return null
   return {
-    season: b.season,
-    week: b.week,
-    date: b.date,
+    season: b.season as string,
+    week: b.week as number,
+    date: b.date as string,
     format: typeof b.format === 'string' && b.format ? b.format : null,
     teamA: b.teamA,
     teamB: b.teamB,

@@ -110,19 +110,36 @@ describe('notifyAdminsOfJoinRequest', () => {
 })
 
 describe('notifyRequesterOfReview', () => {
+  // The address the account signs in with.
+  const getUserById = jest.fn().mockResolvedValue({ data: { user: { email: 'marcus@test.com' } }, error: null })
+
+  it('sends nothing when the account has no address', async () => {
+    getUserById.mockResolvedValueOnce({ data: { user: null }, error: null })
+    ;(createServiceClient as jest.Mock).mockReturnValue({
+      from: jest.fn(() => makeChain({ user_id: 'uid-gone', email: 'stranger@test.com', display_name: 'Marcus', games: { name: 'Sunday 5s', slug: 'sunday-5s' } })),
+      auth: { admin: { getUserById } },
+    })
+    await expect(notifyRequesterOfReview('request-id', 'approved')).rejects.toThrow('No account email')
+    expect(mockEmailSend).not.toHaveBeenCalled()
+  })
+
   it('sends approved email with correct subject', async () => {
     ;(createServiceClient as jest.Mock).mockReturnValue({
       from: jest.fn(() =>
         makeChain({
-          email: 'marcus@test.com',
+          user_id: 'uid-marcus',
+          // A stored copy the requester or an admin could have edited: never the recipient.
+          email: 'stranger@test.com',
           display_name: 'Marcus',
           games: { name: 'Sunday 5s', slug: 'sunday-5s' },
         })
       ),
+      auth: { admin: { getUserById } },
     })
 
     await notifyRequesterOfReview('request-id', 'approved')
 
+    expect(getUserById).toHaveBeenCalledWith('uid-marcus')
     expect(mockEmailSend).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'marcus@test.com',
@@ -138,11 +155,14 @@ describe('notifyRequesterOfReview', () => {
     ;(createServiceClient as jest.Mock).mockReturnValue({
       from: jest.fn(() =>
         makeChain({
-          email: 'marcus@test.com',
+          user_id: 'uid-marcus',
+          // A stored copy the requester or an admin could have edited: never the recipient.
+          email: 'stranger@test.com',
           display_name: 'Marcus',
           games: { name: 'Sunday 5s', slug: 'sunday-5s' },
         })
       ),
+      auth: { admin: { getUserById } },
     })
 
     await notifyRequesterOfReview('request-id', 'declined')

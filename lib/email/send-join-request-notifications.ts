@@ -84,7 +84,7 @@ export async function notifyRequesterOfReview(
 
   const { data: joinRequest, error } = await db
     .from('game_join_requests')
-    .select('email, display_name, games(name, slug)')
+    .select('user_id, display_name, games(name, slug)')
     .eq('id', requestId)
     .single()
 
@@ -93,7 +93,7 @@ export async function notifyRequesterOfReview(
   // games is a many-to-one embed, so PostgREST returns a single object at
   // runtime. The untyped client infers an array, hence the cast via unknown.
   const req = joinRequest as unknown as {
-    email: string
+    user_id: string
     display_name: string
     games: { name: string; slug: string } | null
   }
@@ -101,6 +101,13 @@ export async function notifyRequesterOfReview(
   const league = req.games
   if (!league) throw new Error(`League not found for request: ${requestId}`)
   if (!league.slug) throw new Error(`League for request ${requestId} has no slug`)
+
+  // The address the account signs in with, never the copy on the request or
+  // the profile: both can be edited through the data API, and this would then
+  // email a stranger.
+  const { data: account, error: accountError } = await db.auth.admin.getUserById(req.user_id)
+  const to = account?.user?.email
+  if (accountError || !to) throw new Error(`No account email for request: ${requestId}`)
 
   const html = await render(
     JoinRequestStatusEmail({
@@ -114,7 +121,7 @@ export async function notifyRequesterOfReview(
   const resend = getResendClient()
   await resend.emails.send({
     from: FROM_ADDRESS,
-    to: req.email,
+    to,
     subject:
       action === 'approved'
         ? `You've been approved to join ${league.name}`
