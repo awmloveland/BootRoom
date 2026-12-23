@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Don't announce the framework in an X-Powered-By header.
+  poweredByHeader: false,
   // The preview images read these TTFs from disk at runtime. File tracing
   // cannot see a path built from process.cwd(), so include them per route.
   outputFileTracingIncludes: {
