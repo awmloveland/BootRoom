@@ -48,6 +48,21 @@ export function buildShareText(params: {
   return lines.join('\n')
 }
 
+/** The free team picker's message: two teams, and a link back to the picker. */
+export function buildPickerShareText(teamA: string[], teamB: string[]): string {
+  return [
+    "⚽ Tonight's teams",
+    '',
+    '🔵 Team A',
+    teamA.join(', '),
+    '',
+    '🟣 Team B',
+    teamB.join(', '),
+    '',
+    '🔗 https://craft-football.com/team-picker',
+  ].join('\n')
+}
+
 /**
  * Builds a formatted plain-text share message for a DNF (Did Not Finish) week.
  *
