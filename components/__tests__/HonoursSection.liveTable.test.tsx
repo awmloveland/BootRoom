@@ -64,7 +64,7 @@ describe('HonoursSection in-progress quarter', () => {
   it('shows a message instead of a table before any game is played', () => {
     // Q3 has started with nothing played; the sidebar holds over Q2.
     renderHonours([played(18, '07 May 2026', TEAM_A, TEAM_B)], new Date(2026, 6, 2))
-    fireEvent.click(screen.getByRole('button', { name: 'Q3 2026' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Q3 2026, live' }))
     expect(screen.getByText('The live table will appear here once the first game is played')).toBeInTheDocument()
   })
 

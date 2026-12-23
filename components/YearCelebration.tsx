@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Trophy } from 'lucide-react'
-import { formatChampionRecord } from '@/lib/utils'
+import { cn, formatChampionRecord } from '@/lib/utils'
 import type { AnnualSummary } from '@/lib/sidebar-stats'
 
 interface YearCelebrationProps {
@@ -52,8 +52,8 @@ export function YearCelebration({ annual, leagueSlug }: YearCelebrationProps) {
           return (
             <li key={q} className="min-w-0 rounded-lg border border-[#1b2c46] bg-[#0a1421] px-1 py-2 text-center">
               <p className="font-plex text-[10px] font-bold text-[#8ba4c4]">Q{q}</p>
-              <p title={name} className="mt-1 truncate text-[13px] font-bold text-[#f4f9ff]">
-                {name ? name.split(' ')[0] : '–'}
+              <p title={name} className={cn('mt-1 truncate text-[13px] font-bold', name ? 'text-[#f4f9ff]' : 'text-[#6f88a8]')}>
+                {name ? name.split(' ')[0] : annual.unfinishedQuarters.includes(q) ? 'DNF' : 'NA'}
               </p>
             </li>
           )

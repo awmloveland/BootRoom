@@ -43,11 +43,31 @@ beforeEach(() => {
 describe('HonoursSection tabs', () => {
   it('opens on the live quarter, with a tab for each quarter and the year', () => {
     renderAt([...Q3, ...Q4.slice(0, 4)], new Date(2026, 9, 28))
-    expect(tab('Q4 2026, Bob Hay leads')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('Q4 2026, live')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('Q4 2026, live')).toHaveTextContent('Q4Live')
     expect(tab('Q3 2026, Ann Lee won')).toHaveAttribute('aria-pressed', 'false')
-    expect(tab('Q1 2026')).toBeDisabled()
+    expect(tab('Q1 2026, no data')).toBeDisabled()
+    expect(tab('Q1 2026, no data')).toHaveTextContent('NA')
     expect(tab('Full year 2026, Ann Lee leads')).toBeEnabled()
     expect(screen.getByText('Autumn quarter')).toBeInTheDocument()
+  })
+
+  it('gives a quarter\'s dates without the year', () => {
+    renderAt([...Q3, ...Q4], new Date(2027, 0, 2))
+    expect(screen.getByText(/^Weeks 37–49 · 02 Oct – 25 Dec$/)).toBeInTheDocument()
+  })
+
+  it('marks a quarter with too few games DNF, and still opens its table', () => {
+    renderAt([...games(2026, 3, 3, 3, 'teamA'), ...Q3, ...Q4.slice(0, 4)], new Date(2026, 9, 28))
+    expect(tab('Q2 2026, did not finish')).toHaveTextContent('DNF')
+    fireEvent.click(tab(/^Q2 2026/))
+    expect(screen.getByText(/Only 3 games played/)).toBeInTheDocument()
+  })
+
+  it('marks a past quarter DNF while one of its weeks has no result', () => {
+    const unrecorded: Week = { ...games(2026, 4, 1, 1, 'teamA')[0], id: 'gap', status: 'unrecorded', winner: null }
+    renderAt([...games(2026, 5, 5, 3, 'teamA'), unrecorded, ...Q3, ...Q4.slice(0, 4)], new Date(2026, 9, 28))
+    expect(tab('Q2 2026, did not finish')).toBeDisabled()
   })
 
   it('shows the annual table so far, marking the viewer, with nothing to share', () => {
@@ -89,7 +109,7 @@ describe('YearCelebration', () => {
     render(<YearCelebration annual={annual} leagueSlug="test-fc" />)
     expect(screen.getByText('Bob Hay')).toBeInTheDocument()
     expect(screen.getByText('39 pts · 13 wins')).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Q1–', 'Q2–', 'Q3Ann', 'Q4Bob'])
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Q1NA', 'Q2NA', 'Q3Ann', 'Q4Bob'])
     expect(screen.getByRole('link')).toHaveAttribute('href', '/test-fc/honours#y-2026')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
