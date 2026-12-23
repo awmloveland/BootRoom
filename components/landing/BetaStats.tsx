@@ -1,8 +1,9 @@
 import { cn } from '@/lib/utils'
 
+/** Keep in step with HERO_STATS in Hero.tsx. */
 const BETA_STATS = [
-  { value: '60+', label: 'PLAYERS TRACKED', accent: true },
-  { value: '100+', label: 'MATCHES RECORDED', accent: false },
+  { value: '80+', label: 'PLAYERS TRACKED', accent: true },
+  { value: '850+', label: 'APPEARANCES LOGGED', accent: false },
   { value: '2025', label: 'KEEPING SCORE SINCE', accent: false },
 ]
 

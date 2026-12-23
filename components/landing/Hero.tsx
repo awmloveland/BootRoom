@@ -22,9 +22,10 @@ const TEAM_B = [
 const BAR_A: Record<string, string> = { W: 'bg-[#38bdf8]', D: 'bg-[#3d5578]', L: 'bg-[#e2686f]' }
 const BAR_B: Record<string, string> = { W: 'bg-[#a78bfa]', D: 'bg-[#4b4275]', L: 'bg-[#e2686f]' }
 
+/** Rounded down from the database on 23 Dec 2026, test leagues left out. Fixed on purpose: no live query. */
 const HERO_STATS = [
-  { value: '100+', line1: 'MATCHES', line2: 'RECORDED' },
-  { value: '60+', line1: 'PLAYERS', line2: 'TRACKED' },
+  { value: '80+', line1: 'PLAYERS', line2: 'TRACKED' },
+  { value: '850+', line1: 'APPEARANCES', line2: 'LOGGED' },
   { value: '2025', line1: 'KEEPING', line2: 'SCORE SINCE' },
 ]
 
@@ -143,7 +144,7 @@ export function Hero() {
         <div>
           <span className="inline-flex items-center gap-[9px] font-plex text-[10px] font-bold tracking-[.2em] text-[#bef264]">
             <span className="w-[22px] h-0.5 bg-[#bef264]" />
-            PRIVATE BETA · 5, 6 &amp; 7-A-SIDE
+            FREE WHILE IN BETA · 5, 6 &amp; 7-A-SIDE
           </span>
           <h1 className="mt-5 text-[34px] min-[421px]:text-[42px] sm:text-[60px] lg:text-[68px] min-[1200px]:text-[82px] leading-[.94] font-bold tracking-[-.035em] text-[#f4f9ff]">
             Results, stats <br className="hidden lg:inline" />and fair teams.
@@ -169,7 +170,7 @@ export function Hero() {
           </div>
           <div className="grid grid-cols-3 items-end gap-3 sm:flex sm:flex-wrap sm:gap-[34px] lg:gap-5 min-[1200px]:gap-[34px] mt-11 pt-[26px] border-t border-[#17263c]">
             {HERO_STATS.map((stat, i) => (
-              <div key={stat.value} className="contents">
+              <div key={stat.line1} className="contents">
                 {i > 0 && <div className="hidden sm:block w-px h-[38px] bg-[#17263c]" />}
                 <div>
                   <p className="font-plex text-[26px] sm:text-[34px] font-bold tracking-[-.03em] text-[#f4f9ff] leading-none">
@@ -264,24 +265,23 @@ export function Hero() {
               </div>
               <div className="px-6 pt-[26px] pb-[22px] grid grid-cols-[1fr_auto_1fr] items-center gap-4">
                 <p className="text-[13px] font-bold tracking-[.02em] text-[#7dd3fc]">TEAM A</p>
-                <div className="flex items-center gap-[22px]">
-                  <p className="font-plex text-[40px] sm:text-[56px] font-bold leading-[.9] tracking-[-.04em] text-[#f4f9ff] tabular-nums">6</p>
-                  <span className="w-px h-12 bg-[#1b2c46]" />
-                  <p className="font-plex text-[40px] sm:text-[56px] font-bold leading-[.9] tracking-[-.04em] text-[#f4f9ff] tabular-nums">4</p>
+                <div className="text-center">
+                  <p className="font-plex text-[40px] sm:text-[56px] font-bold leading-[.9] tracking-[-.04em] text-[#38bdf8] tabular-nums">+2</p>
+                  <p className="mt-2.5 font-plex text-[9px] font-semibold tracking-[.16em] text-[#7f97b5]">TEAM A WON BY 2 GOALS</p>
                 </div>
                 <p className="text-right text-[13px] font-bold tracking-[.02em] text-[#c4b5fd]">TEAM B</p>
               </div>
               <div className="relative mx-6 mb-5 flex-1 lg:flex-none min-h-0 overflow-hidden">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <TeamSheet
-                    rating="4.012"
+                    rating="40.912"
                     ratingClass="text-[#7dd3fc]"
                     players={TEAM_A}
                     palette={BAR_A}
                     chipClass="bg-[rgba(8,47,73,.55)] border-l-2 border-[#38bdf8] text-[#dff1ff]"
                   />
                   <TeamSheet
-                    rating="3.988"
+                    rating="40.888"
                     ratingClass="text-[#c4b5fd]"
                     players={TEAM_B}
                     palette={BAR_B}
@@ -291,8 +291,8 @@ export function Hero() {
                 <div className="block sm:hidden absolute inset-x-0 bottom-0 h-14 bg-[linear-gradient(180deg,rgba(10,20,33,0),#0a1421_82%)] pointer-events-none" />
               </div>
               <div className="flex items-center justify-between px-6 py-[13px] border-t border-[#1b2c46] bg-[#0c1728] font-plex text-[10px] font-semibold tracking-[.14em] text-[#7f97b5]">
-                <span>LINEUP LAB · Δ 0.024 BALANCED</span>
-                <span className="text-[#bef264]">MARGIN +2</span>
+                <span>FAIR TEAMS</span>
+                <span className="text-[#bef264]">EVEN ON PAPER</span>
               </div>
             </div>
             {/* Player badge — floats top-left on desktop, third rail card on mobile */}
@@ -335,8 +335,8 @@ export function Hero() {
                     <span className="font-plex text-xs font-bold text-[#dff1ff]">28 · 4 · 10</span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2.5">
-                    <span className="font-inter-body text-xs text-[#8ba4c4]">Time in goal</span>
-                    <span className="font-plex text-xs font-bold text-[#dff1ff]">61%</span>
+                    <span className="font-inter-body text-xs text-[#8ba4c4]">Points per game</span>
+                    <span className="font-plex text-xs font-bold text-[#dff1ff]">2.1</span>
                   </div>
                   <p className="mt-1 font-plex text-[9px] font-semibold tracking-[.16em] text-[#6f88a8]">EVERY APPEARANCE COUNTED</p>
                 </div>

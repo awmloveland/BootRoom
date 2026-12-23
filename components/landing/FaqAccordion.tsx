@@ -6,19 +6,19 @@ import { cn } from '@/lib/utils'
 const FAQS = [
   {
     q: 'Will it cost anything?',
-    a: 'The beta is free, and groups that register interest early will keep early pricing when we launch.',
+    a: 'No. Craft Football is free while it is in beta.',
   },
   {
-    q: 'When can my group join?',
-    a: 'We are in private beta while we shape the product. Register your interest and we will email you the moment we open up; one person becomes admin and invites the rest with a link.',
+    q: 'How does my group get started?',
+    a: 'Choose Start your league and you can be set up today. You become the admin, add your players and share one link. Anyone who asks to join waits for your approval.',
   },
   {
     q: 'Does the whole group need accounts?',
-    a: 'No, only people who want to log in. Your admin can record everything, and a public league link works without an account.',
+    a: 'No, only people who want to log in. Your admin can record everything, and anyone with the league link can see results and players without an account.',
   },
   {
     q: 'What is public and what is private?',
-    a: 'Private by default. Admins choose, feature by feature, what members and the public can see.',
+    a: 'Results and players are public. Season tables and records are for signed-in members of your league, and pitch fees are only for its admins.',
   },
   {
     q: 'We rotate 5s, 6s and 7s. Is that fine?',

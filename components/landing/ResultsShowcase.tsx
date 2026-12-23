@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils'
 const RESULT_ROWS = [
   {
     week: 'WK14 · 25 MAR',
-    score: ['6', '4'],
+    margin: '+2',
+    marginClass: 'text-[#7dd3fc]',
     badge: 'TEAM A WON',
     badgeClass: 'bg-[rgba(56,189,248,.12)] border-[rgba(56,189,248,.4)] text-[#7dd3fc]',
     cancelled: false,
@@ -11,7 +12,8 @@ const RESULT_ROWS = [
   },
   {
     week: 'WK13 · 18 MAR',
-    score: ['3', '5'],
+    margin: '+2',
+    marginClass: 'text-[#c4b5fd]',
     badge: 'TEAM B WON',
     badgeClass: 'bg-[rgba(167,139,250,.12)] border-[rgba(167,139,250,.4)] text-[#c4b5fd]',
     cancelled: false,
@@ -19,15 +21,17 @@ const RESULT_ROWS = [
   },
   {
     week: 'WK12 · 11 MAR',
-    score: ['4', '4'],
+    margin: null,
+    marginClass: '',
     badge: 'DRAWN',
     badgeClass: 'border-[#223a5c] text-[#8ba4c4]',
     cancelled: false,
-    note: null,
+    note: 'Honours even',
   },
   {
     week: 'WK10 · 25 FEB',
-    score: null,
+    margin: null,
+    marginClass: '',
     badge: 'CANCELLED',
     badgeClass: 'bg-[rgba(226,104,111,.12)] border-[rgba(226,104,111,.4)] text-[#e2686f]',
     cancelled: true,
@@ -52,9 +56,9 @@ export function ResultsShowcase() {
               )}
             >
               <span className="col-span-full sm:col-auto font-plex text-[11px] tracking-[.14em] text-[#6f88a8]">{row.week}</span>
-              {row.score ? (
-                <span className="font-plex text-[26px] font-bold tracking-[-.02em] text-[#f4f9ff] tabular-nums whitespace-nowrap">
-                  {row.score[0]}<span className="text-[#2f4a70]">-</span>{row.score[1]}
+              {row.margin ? (
+                <span className={cn('font-plex text-[26px] font-bold tracking-[-.02em] tabular-nums whitespace-nowrap', row.marginClass)}>
+                  {row.margin}
                 </span>
               ) : (
                 <span className="font-inter-body text-sm italic text-[#8ba4c4]">{row.note}</span>

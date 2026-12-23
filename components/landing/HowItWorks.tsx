@@ -17,7 +17,7 @@ const STEPS = [
     num: '03',
     strokeClass: '[-webkit-text-stroke:1.5px_#38bdf8]',
     title: 'Next week picks itself',
-    body: 'Lineup Lab uses those records to split whoever is playing into two fair sides.',
+    body: 'The team builder uses those records to split whoever is playing into two fair sides.',
   },
 ]
 
