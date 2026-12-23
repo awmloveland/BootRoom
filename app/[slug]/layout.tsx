@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getGameBySlug, getGame, getAuthAndRole } from '@/lib/fetchers'
@@ -8,6 +9,11 @@ interface Props {
   children: React.ReactNode
   params: Promise<{ slug: string }>
 }
+
+// League pages name real players, so they are open to anyone with the link but
+// stay out of search results. Every tab inherits this. Do not block them in
+// robots.ts instead: Google has to read the page to see it.
+export const metadata: Metadata = { robots: { index: false } }
 
 export default async function LeagueLayout({ children, params }: Props) {
   const { slug } = await params

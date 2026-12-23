@@ -333,4 +333,4 @@ messages; use commas, colons, full stops, or the `·` dot separator.
 - **No player profile pages** — player detail views are not in scope yet.
 - **Max-width `max-w-2xl`** — do not widen the content column.
 - **Single domain** — everything runs on `craft-football.com`. `m.craft-football.com` permanently redirects there via `vercel.json`.
-- **Public leagues** — league pages live at `/[slug]` and every league's results and players are public. Signed-out visitors get a read-only view; only league admins record results.
+- **Public leagues** — league pages live at `/[slug]` and every league's results and players are public. Signed-out visitors get a read-only view; only league admins record results. They are `noindex` (set in `app/[slug]/layout.tsx`) and left out of the sitemap, because they name real players.
