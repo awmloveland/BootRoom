@@ -2,5 +2,9 @@ import type { MetadataRoute } from 'next'
 
 /** The site's own public pages. League pages are left out on purpose: they name real players. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: 'https://craft-football.com/' }, { url: 'https://craft-football.com/new' }]
+  return [
+    { url: 'https://craft-football.com/' },
+    { url: 'https://craft-football.com/new' },
+    { url: 'https://craft-football.com/team-picker' },
+  ]
 }

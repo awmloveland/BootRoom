@@ -7,7 +7,8 @@ interface Props {
   value: Strength | null
   onChange: (next: Strength) => void
   disabled?: boolean
-  size?: 'sm' | 'md' | 'lg'
+  /** `touch` keeps 44px tap targets in the narrowest width, for rows on a phone. */
+  size?: 'sm' | 'md' | 'lg' | 'touch'
   ariaLabel?: string
 }
 
@@ -27,7 +28,7 @@ const OPTIONS: Strength[] = ['below', 'average', 'above']
 
 export function StrengthPills({ value, onChange, disabled = false, size = 'md', ariaLabel = 'Strength' }: Props) {
   const isSm = size === 'sm'
-  const isLg = size === 'lg'
+  const isLg = size === 'lg' || size === 'touch'
   const labels = size === 'md' ? LONG_LABELS : SHORT_LABELS
   return (
     <div
@@ -53,7 +54,7 @@ export function StrengthPills({ value, onChange, disabled = false, size = 'md', 
             onClick={() => { if (!disabled) onChange(opt) }}
             className={cn(
               'transition-colors whitespace-nowrap border-[#223a5c]',
-              isLg ? 'w-[58px] h-[38px]' : isSm ? 'px-2 h-6' : 'flex-1 h-8',
+              size === 'touch' ? 'w-[52px] h-11' : isLg ? 'w-[58px] h-[38px]' : isSm ? 'px-2 h-6' : 'flex-1 h-8',
               i < OPTIONS.length - 1 && 'border-r',
               selected
                 ? 'bg-[rgba(8,47,73,.6)] text-[#7dd3fc]'

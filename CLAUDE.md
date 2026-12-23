@@ -46,12 +46,14 @@ BootRoom/
 │   ├── settings/             # Account settings
 │   ├── invite/               # Invite accept page (consumes ?token=)
 │   ├── new/                  # League creation wizard: /new, then /new/[slug]/players, results, live (one catch-all page)
+│   ├── team-picker/          # Free team picker, public and indexed; names stay in the browser
 │   ├── platform/             # Platform admin portal: every league, usage, delete (PLATFORM_ADMIN_IDS only)
 │   ├── api/                  # API routes
 │   └── globals.css           # Tailwind import, theme tokens, font utilities
 ├── components/
 │   ├── ui/                   # Base UI primitives (button, input, navbar…)
 │   ├── new-league/           # League creation steps and the Live screen
+│   ├── team-picker/          # The free team picker's form and teams
 │   ├── FeaturePanel.tsx      # Feature flag management UI (admin only, hidden when no flags)
 │   ├── AdminMemberTable.tsx  # Member management UI (admin only)
 │   ├── MatchCard.tsx         # Collapsible match result card
