@@ -7,6 +7,7 @@ import { leagueShareTokenFor } from '@/lib/shareLinksServer'
 import { LeaguePageHeader } from '@/components/LeaguePageHeader'
 import { LeagueHeaderSkeleton, LeagueSidebarSkeleton } from '@/components/LeagueTabSkeleton'
 import { StatsSidebar } from '@/components/StatsSidebar'
+import { StartLeagueBanner } from '@/components/StartLeagueBanner'
 import { SidebarSticky } from '@/components/SidebarSticky'
 import { LeagueSidebarSwitch, SidebarSlotProvider } from '@/components/SidebarSlot'
 import type { LeagueDetails } from '@/lib/types'
@@ -28,6 +29,8 @@ const TOTAL_WEEKS = 52
  * The header and sidebar each sit in their own Suspense boundary so the tab
  * content can stream in without waiting on them on a full page load.
  *
+ * People outside the league get a Start a league banner below the tab content.
+ *
  * The Admin tab swaps the stats sidebar for its own widgets (see SidebarSlot).
  */
 export default async function LeagueTabsLayout({ children, params }: Props) {
@@ -42,6 +45,9 @@ export default async function LeagueTabsLayout({ children, params }: Props) {
               <LeagueHeader slug={slug} />
             </Suspense>
             {children}
+            <Suspense fallback={null}>
+              <StartLeagueBanner slug={slug} />
+            </Suspense>
           </div>
           <LeagueSidebarSwitch>
             <Suspense fallback={<LeagueSidebarSkeleton />}>
