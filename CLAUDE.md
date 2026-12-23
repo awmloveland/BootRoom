@@ -222,7 +222,7 @@ deploys. `.env.example` lists them with placeholders. Never commit real values.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public | Supabase client key (either name works) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | Service-role client (`lib/supabase/service`) and data scripts |
 | `RESEND_API_KEY` | Server only | Transactional email |
-| `SHARE_SIGNING_SECRET` | Server only | HMAC key for signed share links (line-ups, results, quarters, league) and their preview images (see `docs/superpowers/specs/2026-10-05-lineup-share-preview-image-design.md` and `2026-10-06-share-preview-images-design.md`). Missing → Share falls back to plain links and previews render the generic card. Rotating it invalidates every previously shared preview. |
+| `SHARE_SIGNING_SECRET` | Server only | HMAC key for signed share links (line-ups, results, quarters, full years, league) and their preview images (see `docs/superpowers/specs/2026-10-05-lineup-share-preview-image-design.md` and `2026-10-06-share-preview-images-design.md`). Missing → Share falls back to plain links and previews render the generic card. Rotating it invalidates every previously shared preview. |
 | `PLATFORM_ADMIN_IDS` | Server only | Comma-separated Supabase user ids allowed into the platform admin portal at `/platform`. Missing → the portal is a 404 for everyone. |
 
 Server-only variables must never be prefixed `NEXT_PUBLIC_` or read in client

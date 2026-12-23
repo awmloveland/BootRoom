@@ -1,13 +1,13 @@
 import { getGameBySlug, getPendingBadgeCount, getWeeks } from '@/lib/fetchers'
-import { loadSharedLeague, loadSharedLineup, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
-import type { SharedLeague, SharedLineup, SharedQuarter, SharedResult } from '@/lib/types'
+import { loadSharedAnnual, loadSharedLeague, loadSharedLineup, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
+import type { SharedLeague, SharedLineup, SharedResult, SharedTable } from '@/lib/types'
 
 jest.mock('@/lib/fetchers', () => ({
   getGameBySlug: jest.fn(),
   getWeeks: jest.fn(),
   getPendingBadgeCount: jest.fn(),
 }))
-jest.mock('@/lib/shareLinksServer', () => ({ loadSharedLineup: jest.fn(), loadSharedResult: jest.fn(), loadSharedQuarter: jest.fn(), loadSharedLeague: jest.fn() }))
+jest.mock('@/lib/shareLinksServer', () => ({ loadSharedLineup: jest.fn(), loadSharedResult: jest.fn(), loadSharedQuarter: jest.fn(), loadSharedAnnual: jest.fn(), loadSharedLeague: jest.fn() }))
 
 import { leaguePageMetadata } from '@/lib/metadata'
 
@@ -35,7 +35,7 @@ describe('leaguePageMetadata with a lineup token', () => {
     const meta = await leaguePageMetadata('the-boot-room', 'results')
     expect(meta.openGraph).toBeUndefined()
     expect(meta.title).toBeDefined()
-    for (const loader of [loadSharedLineup, loadSharedResult, loadSharedQuarter, loadSharedLeague]) {
+    for (const loader of [loadSharedLineup, loadSharedResult, loadSharedQuarter, loadSharedAnnual, loadSharedLeague]) {
       expect(loader).not.toHaveBeenCalled()
     }
   })
@@ -81,10 +81,10 @@ const RESULT: SharedResult = {
   leagueName: 'The Boot Room', slug: 'the-boot-room', week: 41, date: '06 Oct 2026',
   winner: 'teamB', goalDifference: 2, teamA: [], teamB: [], highlights: [],
 }
-const QUARTER: SharedQuarter = {
+const QUARTER: SharedTable = {
   leagueName: 'The Boot Room', slug: 'the-boot-room', year: 2026, q: 3, seasonName: 'Summer',
-  dateRange: { from: '07 Jul 2026', to: '29 Sep 2026' }, gamesPlayed: 12,
-  podium: [{ name: 'Jordan Hale', points: 24, won: 8, drew: 0 }],
+  dateRange: { from: '07 Jul 2026', to: '29 Sep 2026' }, gamesPlayed: 12, gamesLeft: 0, live: false, crowned: true,
+  leaders: [{ name: 'Jordan Hale', played: 10, won: 8, drew: 0, lost: 2, goalDiff: 9, points: 24 }],
 }
 const LEAGUE: SharedLeague = { leagueName: 'The Boot Room', slug: 'the-boot-room', gamesPlayed: 142, playerCount: 38, nextGame: null }
 
@@ -107,6 +107,16 @@ describe('leaguePageMetadata with other share tokens', () => {
     expect(honours.openGraph?.description).toBe('Jordan Hale wins the Summer quarter with 24 pts')
     expect(honours.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/quarter?t=q.tok' })])
     const results = await leaguePageMetadata('the-boot-room', 'results', { quarter: 'q.tok' })
+    expect(results.openGraph).toBeUndefined()
+  })
+
+  it('adds a full-year preview on Seasons only', async () => {
+    ;(loadSharedAnnual as jest.Mock).mockResolvedValue({ ...QUARTER, q: null, seasonName: null, dateRange: null, live: true, crowned: false })
+    const honours = await leaguePageMetadata('the-boot-room', 'honours', { annual: 'a.tok' })
+    expect(honours.openGraph?.title).toBe('2026 table so far · The Boot Room')
+    expect(honours.openGraph?.description).toBe('12 games played · 1. Jordan Hale')
+    expect(honours.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/annual?t=a.tok' })])
+    const results = await leaguePageMetadata('the-boot-room', 'results', { annual: 'a.tok' })
     expect(results.openGraph).toBeUndefined()
   })
 

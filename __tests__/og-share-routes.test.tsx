@@ -1,9 +1,9 @@
 import { ImageResponse } from 'next/og'
-import { loadInvitePreview, loadSharedLeague, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
+import { loadInvitePreview, loadSharedAnnual, loadSharedLeague, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
 import { loadOgFonts } from '@/lib/ogFonts'
 import { GenericShareImage } from '@/components/og/frame'
 import { ResultImage } from '@/components/og/ResultShareImage'
-import { QuarterImage } from '@/components/og/QuarterShareImage'
+import { TableImage } from '@/components/og/TableShareImage'
 import { LeagueImage } from '@/components/og/LeagueShareImage'
 import { InviteImage } from '@/components/og/InviteShareImage'
 
@@ -12,12 +12,14 @@ jest.mock('@/lib/ogFonts', () => ({ loadOgFonts: jest.fn() }))
 jest.mock('@/lib/shareLinksServer', () => ({
   loadSharedResult: jest.fn(),
   loadSharedQuarter: jest.fn(),
+  loadSharedAnnual: jest.fn(),
   loadSharedLeague: jest.fn(),
   loadInvitePreview: jest.fn(),
 }))
 
 import { GET as resultGET } from '@/app/api/og/result/route'
 import { GET as quarterGET } from '@/app/api/og/quarter/route'
+import { GET as annualGET } from '@/app/api/og/annual/route'
 import { GET as leagueGET } from '@/app/api/og/league/route'
 import { GET as inviteGET } from '@/app/api/og/invite/route'
 import { GET as defaultGET } from '@/app/api/og/default/route'
@@ -40,7 +42,8 @@ function lastRender() {
 
 const CASES = [
   { name: 'result', GET: resultGET, loader: loadSharedResult, param: 't', component: ResultImage, prop: 'result', cache: 'public, max-age=300, s-maxage=3600' },
-  { name: 'quarter', GET: quarterGET, loader: loadSharedQuarter, param: 't', component: QuarterImage, prop: 'quarter', cache: 'public, max-age=300, s-maxage=3600' },
+  { name: 'quarter', GET: quarterGET, loader: loadSharedQuarter, param: 't', component: TableImage, prop: 'table', cache: 'public, max-age=300, s-maxage=3600' },
+  { name: 'annual', GET: annualGET, loader: loadSharedAnnual, param: 't', component: TableImage, prop: 'table', cache: 'public, max-age=300, s-maxage=3600' },
   { name: 'league', GET: leagueGET, loader: loadSharedLeague, param: 't', component: LeagueImage, prop: 'league', cache: 'public, max-age=300, s-maxage=900' },
   { name: 'invite', GET: inviteGET, loader: loadInvitePreview, param: 'token', component: InviteImage, prop: 'invite', cache: 'public, max-age=300, s-maxage=900' },
 ]
@@ -65,6 +68,12 @@ describe.each(CASES)('GET /api/og/$name', ({ name, GET, loader, param, component
     expect(element.type).toBe(GenericShareImage)
     expect(options.headers).toEqual({ 'Cache-Control': GENERIC_CACHE })
   })
+})
+
+it('caches a live table only briefly', async () => {
+  ;(loadSharedQuarter as jest.Mock).mockResolvedValue({ leagueName: 'The Boot Room', live: true })
+  await quarterGET(new Request('http://localhost/api/og/quarter?t=abc'))
+  expect(lastRender().options.headers).toEqual({ 'Cache-Control': GENERIC_CACHE })
 })
 
 describe('GET /api/og/default', () => {

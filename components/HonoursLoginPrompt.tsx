@@ -27,6 +27,8 @@ const COPY = {
 }
 
 export function HonoursLoginPrompt({ leagueSlug, leagueName, tab = 'honours' }: HonoursLoginPromptProps) {
+  // A shared table's link names it in the fragment, which only the browser sees.
+  const [hash, setHash] = useState('')
   const [signInOpen, setSignInOpen] = useState(false)
   const [signUpOpen, setSignUpOpen] = useState(false)
   // Admin is for existing admins, so there is nothing to join from there.
@@ -43,7 +45,10 @@ export function HonoursLoginPrompt({ leagueSlug, leagueName, tab = 'honours' }: 
       </div>
       <div className="flex items-center gap-3">
         <button
-          onClick={() => setSignInOpen(true)}
+          onClick={() => {
+            setHash(window.location.hash)
+            setSignInOpen(true)
+          }}
           className="bg-[#1b2c46] border border-[#223a5c] hover:bg-[#223a5c] text-[#f4f9ff] text-sm font-medium px-5 py-2 rounded-md transition-colors"
         >
           Log in
@@ -61,7 +66,7 @@ export function HonoursLoginPrompt({ leagueSlug, leagueName, tab = 'honours' }: 
       <AuthDialog
         open={signInOpen}
         onOpenChange={setSignInOpen}
-        redirect={`/${leagueSlug}/${tab}`}
+        redirect={`/${leagueSlug}/${tab}${hash}`}
         signinOnly
       />
 

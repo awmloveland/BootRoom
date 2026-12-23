@@ -12,7 +12,7 @@ const QUARTERS = [1, 2, 3, 4]
 
 /**
  * Champion of the Year card in the results list, above the year's last quarter
- * card. It has no Share button: only quarters are shared.
+ * card. It has no Share button: the full year is shared from the Seasons tab.
  */
 export function YearCelebration({ annual, leagueSlug }: YearCelebrationProps) {
   const champion = annual.entries[0]
