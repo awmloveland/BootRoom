@@ -19,7 +19,7 @@ export function LandingFooter() {
             <span className="text-base font-bold tracking-[-.02em]">Craft Football</span>
           </div>
           <p className="mt-3 font-plex text-[10px] tracking-[.14em] text-[#4f688a]">
-            PRIVATE INVITE-ONLY BETA · BUILT FOR 5, 6 &amp; 7-A-SIDE
+            FREE WHILE IN BETA · BUILT FOR 5, 6 &amp; 7-A-SIDE
           </p>
         </div>
         <div className="flex flex-wrap gap-y-5 gap-x-[clamp(28px,5vw,56px)]">

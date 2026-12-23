@@ -3,14 +3,14 @@ const FEATURES = [
     num: '01',
     accent: '#38bdf8',
     title: 'Player records',
-    body: 'Win rate, last-five form, caps, team splits and time in goal. Sortable every way your group argues about it.',
+    body: 'Win rate, last-five form, caps, team splits and who you win with. Sortable every way your group argues about it.',
     href: '#feature-stats',
   },
   {
     num: '02',
     accent: '#a78bfa',
-    title: 'Lineup Lab',
-    body: "Weighs every record and splits tonight's group into two sides so even it is spooky.",
+    title: 'Fair teams',
+    body: "The team builder weighs every record and splits tonight's group into two sides so even it is spooky.",
     href: '#feature-lineup',
   },
   {

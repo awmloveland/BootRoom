@@ -8,23 +8,20 @@ interface Lineup {
   b: string[]
   ra: string
   rb: string
-  delta: string
 }
 
 const LINEUPS: Lineup[] = [
   {
     a: ['Marcus Reid 🧤', 'Callum Shaw', 'Rav Singh', 'Sofia Marsh', 'Sam Okafor'],
     b: ['Jordan Taylor 🧤', 'Dylan Carter', 'Nathan Wright', 'Priya Nair', 'Leon Brooks'],
-    ra: '4.012',
-    rb: '3.988',
-    delta: '0.024',
+    ra: '40.912',
+    rb: '40.888',
   },
   {
     a: ['Jordan Taylor 🧤', 'Sofia Marsh', 'Sam Okafor', 'Harry Patel', 'Leon Brooks'],
     b: ['Marcus Reid 🧤', 'Callum Shaw', 'Rav Singh', 'Priya Nair', 'Dylan Carter'],
-    ra: '3.941',
-    rb: '3.966',
-    delta: '0.025',
+    ra: '40.941',
+    rb: '40.966',
   },
 ]
 
@@ -163,7 +160,7 @@ export function LineupLabDemo() {
                   dealt ? 'opacity-100' : 'opacity-0'
                 )}
               >
-                Δ {lineup.delta} BALANCED
+                EVEN ON PAPER
               </span>
             </div>
             <div className="grid sm:grid-cols-2 gap-[26px] mt-[22px]">
@@ -215,13 +212,13 @@ export function LineupLabDemo() {
           </div>
         </div>
         <div className="order-1 lg:order-2">
-          <p className="font-plex text-[10px] font-bold tracking-[.2em] text-[#a78bfa]">02 · LINEUP LAB</p>
+          <p className="font-plex text-[10px] font-bold tracking-[.2em] text-[#a78bfa]">02 · FAIR TEAMS</p>
           <h2 className="mt-3.5 text-4xl sm:text-[46px] leading-none font-bold tracking-[-.035em] text-[#f4f9ff]">
             Fair teams,<br />picked by the<br />numbers.
           </h2>
           <p className="mt-4 font-inter-body text-[15px] leading-[1.65] text-[#8ba4c4] text-pretty">
-            Lineup Lab weighs every player&apos;s record, win rate, time in goal and how recently they&apos;ve played,
-            then splits tonight&apos;s group into two sides so even it is spooky.
+            The team builder weighs every player&apos;s results, who can keep goal and how recently they&apos;ve
+            played, then splits tonight&apos;s group into two sides so even it is spooky.
           </p>
         </div>
       </div>
