@@ -13,13 +13,16 @@ const nextConfig = {
     '/api/og/invite': ['./assets/fonts/**/*'],
     '/api/og/default': ['./assets/fonts/**/*'],
   },
-  // No site may frame the app (clickjacking). Vercel adds Strict-Transport-Security itself.
+  // Pages get their full Content-Security-Policy from the proxy, which replaces
+  // this one (lib/csp.ts). This is what API responses and files are left with:
+  // nothing in them may load or run anything, and no site may frame them.
+  // Vercel adds Strict-Transport-Security itself.
   async headers() {
     return [
       {
         source: '/:path*',
         headers: [
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'Content-Security-Policy', value: "default-src 'none'; frame-ancestors 'none'" },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },

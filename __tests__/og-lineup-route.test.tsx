@@ -13,7 +13,7 @@ import { GET } from '@/app/api/og/lineup/route'
 
 const FONTS = [{ name: 'Inter', data: new ArrayBuffer(1), weight: 700, style: 'normal' }]
 const LINEUP = { leagueName: 'The Boot Room', week: 13 } as SharedLineup
-const SENTINEL = { sentinel: true }
+const SENTINEL = { sentinel: true, arrayBuffer: async () => new ArrayBuffer(8) }
 const LINEUP_CACHE = 'public, max-age=300, s-maxage=3600'
 const GENERIC_CACHE = 'public, max-age=60, s-maxage=60'
 
@@ -50,18 +50,15 @@ describe('GET /api/og/lineup', () => {
   it('renders the generic card when the token does not resolve', async () => {
     ;(loadSharedLineup as jest.Mock).mockResolvedValue(null)
     const res = await GET(new Request('http://localhost/api/og/lineup?t=bad'))
-    expect(res).toBe(SENTINEL)
-    const { element, options } = lastRender()
-    expect(element.type).toBe(GenericShareImage)
-    expect(options.headers).toEqual({ 'Cache-Control': GENERIC_CACHE })
+    expect(res.headers.get('Content-Type')).toBe('image/png')
+    expect(res.headers.get('Cache-Control')).toBe(GENERIC_CACHE)
+    expect(lastRender().element.type).toBe(GenericShareImage)
   })
 
   it('renders the generic card with no token', async () => {
     ;(loadSharedLineup as jest.Mock).mockResolvedValue(null)
-    await GET(new Request('http://localhost/api/og/lineup'))
+    const res = await GET(new Request('http://localhost/api/og/lineup'))
     expect(loadSharedLineup).toHaveBeenCalledWith(null)
-    const { element, options } = lastRender()
-    expect(element.type).toBe(GenericShareImage)
-    expect(options.headers).toEqual({ 'Cache-Control': GENERIC_CACHE })
+    expect(res.headers.get('Cache-Control')).toBe(GENERIC_CACHE)
   })
 })
