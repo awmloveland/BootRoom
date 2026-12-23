@@ -2,7 +2,7 @@ import {
   buildInviteShareMetadata,
   buildLeagueShareMetadata,
   buildLineupShareMetadata,
-  buildQuarterShareMetadata,
+  buildTableShareMetadata,
   buildResultShareMetadata,
   getShareSecret,
   lineupShareUrl,
@@ -22,7 +22,7 @@ import {
   verifyQuarterSignature,
   verifyResultSignature,
 } from '../shareLinks'
-import type { SharedLeague, SharedLineup, SharedQuarter, SharedResult } from '../types'
+import type { SharedLeague, SharedLineup, SharedResult, SharedTable } from '../types'
 
 const SECRET = 'test-secret'
 const WEEK = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b'
@@ -292,10 +292,10 @@ describe('share metadata builders', () => {
     leagueName: 'The Boot Room', slug: 'the-boot-room', week: 41, date: '06 Oct 2026',
     winner: 'teamA', goalDifference: 3, teamA: [], teamB: [], highlights: [],
   }
-  const QUARTER: SharedQuarter = {
+  const QUARTER: SharedTable = {
     leagueName: 'The Boot Room', slug: 'the-boot-room', year: 2026, q: 3, seasonName: 'Summer',
-    dateRange: { from: '07 Jul 2026', to: '29 Sep 2026' }, gamesPlayed: 12,
-    podium: [{ name: 'Jordan Hale', points: 24, won: 8, drew: 0 }],
+    dateRange: { from: '07 Jul 2026', to: '29 Sep 2026' }, gamesPlayed: 12, gamesLeft: 0, live: false, crowned: true,
+    leaders: [{ name: 'Jordan Hale', played: 10, won: 8, drew: 0, lost: 2, goalDiff: 9, points: 24 }],
   }
   const LEAGUE: SharedLeague = {
     leagueName: 'The Boot Room', slug: 'the-boot-room', gamesPlayed: 142, playerCount: 38,
@@ -324,7 +324,7 @@ describe('share metadata builders', () => {
   })
 
   it('describes a quarter', () => {
-    const meta = buildQuarterShareMetadata(QUARTER, 'tok')
+    const meta = buildTableShareMetadata(QUARTER, 'tok')
     expect(meta.openGraph?.title).toBe('Q3 2026 champion · The Boot Room')
     expect(meta.openGraph?.description).toBe('Jordan Hale wins the Summer quarter with 24 pts')
     expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: '/api/og/quarter?t=tok' })])

@@ -1,8 +1,8 @@
 'use client'
 
 import { Fragment, useEffect, useState } from 'react'
-import { cn, buildQuarterShareText, compareStandings, shareOrCopy, withShareLink, quarterShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
-import { getQuarterStanding, MIN_QUARTER_GAMES } from '@/lib/sidebar-stats'
+import { cn, buildQuarterShareText, buildTableShareText, compareStandings, shareOrCopy, withShareLink, tableShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
+import { getQuarterStanding, tableFor, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
 import type { AnnualSummary, QuarterSummary, HonoursYear, QuarterlyEntry, QuarterlyTableResult, QuarterStanding } from '@/lib/sidebar-stats'
 import {
   buildQuarterTableRows,
@@ -21,7 +21,7 @@ interface HonoursSectionProps {
   standing?: QuarterStanding | null
   /** The viewer's linked player, highlighted in the annual table while the year is in progress. */
   linkedPlayerName?: string | null
-  /** Signed share links for completed quarters, keyed '2026-3'. */
+  /** Signed share links for tables with games, keyed '2026-3' for a quarter and '2026' for the year. */
   shareUrls?: Record<string, string>
 }
 
@@ -138,31 +138,44 @@ function FinalTable({ entries, crowned }: { entries: QuarterlyEntry[]; crowned: 
   )
 }
 
-// ── Quarter body (completed only) ─────────────────────────────────────────────
+// ── Share ─────────────────────────────────────────────────────────────────────
 
-function CompletedQuarterBody({
-  quarter,
-  leagueName,
-  leagueSlug,
-  shareUrl,
-}: {
-  quarter: QuarterSummary
-  leagueName: string
-  leagueSlug: string
-  shareUrl?: string
-}) {
+/** Shares the open table. A crowned one gets the loud button. */
+function ShareTableButton({ text, crowned }: { text: string; crowned: boolean }) {
   const [copied, setCopied] = useState(false)
-  // A short quarter shows its table but has no champion row to highlight.
-  const crowned = !quarter.belowMinimum
 
   async function handleShare() {
-    const text = withShareLink(buildQuarterShareText({ leagueName, leagueSlug, quarter }), shareUrl)
-    const result = await shareOrCopy(text)
-    if (result === 'copied') {
+    if (await shareOrCopy(text) === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }
   }
+
+  return (
+    <div className="border-t border-[#1b2c46] px-4 py-3.5">
+      <button
+        type="button"
+        onClick={handleShare}
+        className={cn(
+          'w-full h-[38px] rounded text-[13px] font-bold transition-colors',
+          crowned
+            ? 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#05101d]'
+            : 'border border-[#223a5c] text-[#f4f9ff] hover:border-[#38bdf8]',
+        )}
+      >
+        {crowned
+          ? copied ? 'Copied. Go and brag' : 'Share the glory'
+          : copied ? 'Copied' : 'Share this table'}
+      </button>
+    </div>
+  )
+}
+
+// ── Quarter body (completed only) ─────────────────────────────────────────────
+
+function CompletedQuarterBody({ quarter }: { quarter: QuarterSummary }) {
+  // A short quarter shows its table but has no champion row to highlight.
+  const crowned = !quarter.belowMinimum
 
   return (
     <>
@@ -193,18 +206,6 @@ function CompletedQuarterBody({
       )}
 
       <FinalTable entries={quarter.entries ?? []} crowned={crowned} />
-
-      {crowned && (
-        <div className="border-t border-[#1b2c46] px-4 py-3.5">
-          <button
-            type="button"
-            onClick={handleShare}
-            className="w-full h-[38px] rounded bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#05101d] text-[13px] font-bold transition-colors"
-          >
-            {copied ? 'Copied. Go and brag' : 'Share the glory'}
-          </button>
-        </div>
-      )}
     </>
   )
 }
@@ -416,6 +417,8 @@ function SeasonCard({
 }) {
   const { year, annual } = season
   const quarter = season.quarters.find(s => s.q === view)
+  // Null while the open table has no games to share.
+  const table = view && seasonTablesFrom([season], liveTable).find(t => t.q === (view === 'year' ? null : view))
   const heading = view === 'year'
     ? {
         title: annual.status === 'in_progress' ? 'Full year so far' : 'Full year',
@@ -476,29 +479,23 @@ function SeasonCard({
           {quarter?.status === 'in_progress' && (
             <LiveQuarterBody key={quarter.q} table={tableFor(liveTable, year, quarter.q)} standing={standing} />
           )}
-          {quarter?.status === 'completed' && (
-            <CompletedQuarterBody
-              key={quarter.q}
-              quarter={quarter}
-              leagueName={leagueName}
-              leagueSlug={leagueSlug}
-              shareUrl={shareUrls[quarterShareKey(quarter)]}
+          {quarter?.status === 'completed' && <CompletedQuarterBody key={quarter.q} quarter={quarter} />}
+          {table && (
+            <ShareTableButton
+              key={`share-${view}`}
+              text={withShareLink(
+                quarter?.champion
+                  ? buildQuarterShareText({ leagueName, leagueSlug, quarter })
+                  : buildTableShareText({ leagueName, leagueSlug, table }),
+                shareUrls[tableShareKey(table)],
+              )}
+              crowned={Boolean(table.champion)}
             />
           )}
         </>
       )}
     </section>
   )
-}
-
-/**
- * The live table when it is this quarter's. During holdover the sidebar table
- * shows last quarter, so it is not.
- */
-function tableFor(liveTable: QuarterlyTableResult | null, year: number, q: number): QuarterlyTableResult | null {
-  return liveTable && !liveTable.isHoldover && liveTable.displayQ === q && liveTable.displayYear === year
-    ? liveTable
-    : null
 }
 
 // ── Section ───────────────────────────────────────────────────────────────────

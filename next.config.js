@@ -6,6 +6,7 @@ const nextConfig = {
     '/api/og/lineup': ['./assets/fonts/**/*'],
     '/api/og/result': ['./assets/fonts/**/*'],
     '/api/og/quarter': ['./assets/fonts/**/*'],
+    '/api/og/annual': ['./assets/fonts/**/*'],
     '/api/og/league': ['./assets/fonts/**/*'],
     '/api/og/invite': ['./assets/fonts/**/*'],
     '/api/og/default': ['./assets/fonts/**/*'],
