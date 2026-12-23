@@ -44,6 +44,7 @@ BootRoom/
 │   ├── app/league/[id]/      # Legacy UUID URLs, redirect to /[slug]
 │   ├── results/[id]/         # Legacy UUID URLs, redirect to /[slug]
 │   ├── settings/             # Account settings
+│   ├── guides/               # Public guides for organisers (content in components/guides/)
 │   ├── invite/               # Invite accept page (consumes ?token=)
 │   ├── new/                  # League creation wizard: /new, then /new/[slug]/players, results, live (one catch-all page)
 │   ├── platform/             # Platform admin portal: every league, usage, delete (PLATFORM_ADMIN_IDS only)
@@ -51,6 +52,7 @@ BootRoom/
 │   └── globals.css           # Tailwind import, theme tokens, font utilities
 ├── components/
 │   ├── ui/                   # Base UI primitives (button, input, navbar…)
+│   ├── guides/               # The guides' words and layout; list new ones in guides.ts
 │   ├── new-league/           # League creation steps and the Live screen
 │   ├── FeaturePanel.tsx      # Feature flag management UI (admin only, hidden when no flags)
 │   ├── AdminMemberTable.tsx  # Member management UI (admin only)

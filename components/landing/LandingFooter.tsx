@@ -3,9 +3,10 @@ import { LoginLink } from '@/components/landing/LoginLink'
 import { CONTAINER } from '@/components/landing/ui'
 
 const LINKS = [
-  { href: '#features', label: 'Features' },
-  { href: '#setup', label: 'Get started' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '/#features', label: 'Features' },
+  { href: '/#setup', label: 'Get started' },
+  { href: '/guides', label: 'Guides' },
+  { href: '/#faq', label: 'FAQ' },
 ]
 
 const linkClass = 'inline-flex h-11 cursor-pointer items-center hover:text-[#eaf2ff]'
