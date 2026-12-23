@@ -43,7 +43,10 @@ export function VerifyStep({
     // Leave the button on "Signing in…" and the dialog up until the browser
     // unloads the page, so nothing underneath changes while the next page loads.
     onVerified()
+    const { pathname, search } = window.location
     window.location.href = redirect
+    // Only the #fragment differs, so the browser stays on this page: reload it signed in.
+    if (redirect.includes('#') && redirect.split('#')[0] === pathname + search) window.location.reload()
   }
 
   async function handleResend() {

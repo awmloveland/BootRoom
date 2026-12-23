@@ -7,8 +7,8 @@ import { leaguePageMetadata } from '@/lib/metadata'
 import { resolveVisibilityTier } from '@/lib/roles'
 import { getGameBySlug, getAuthAndRole, getWeeks, getMyClaimInfo } from '@/lib/fetchers'
 import { dayNameToIndex, leagueNow } from '@/lib/utils'
-import { celebratedFrom, computeAllQuarters, computeQuarterlyTable, getQuarterStanding } from '@/lib/sidebar-stats'
-import { quarterShareUrls } from '@/lib/shareLinksServer'
+import { computeAllQuarters, computeQuarterlyTable, getQuarterStanding, seasonTablesFrom } from '@/lib/sidebar-stats'
+import { annualShareUrls, quarterShareUrls } from '@/lib/shareLinksServer'
 import { HonoursSection } from '@/components/HonoursSection'
 import { HonoursLoginPrompt } from '@/components/HonoursLoginPrompt'
 import { ClaimOnboardingBanner } from '@/components/ClaimOnboardingBanner'
@@ -49,6 +49,11 @@ export default async function HonoursPage({ params }: Props) {
   const standing = getQuarterStanding(liveTable.allEntries, claim.playerName)
 
   const data = computeAllQuarters(weeks, now, leagueDay)
+  const tables = seasonTablesFrom(data, liveTable)
+  const shareUrls = {
+    ...quarterShareUrls(slug, leagueId, tables.flatMap(({ year, q }) => (q === null ? [] : [{ year, q }]))),
+    ...annualShareUrls(slug, leagueId, tables.filter(t => t.q === null).map(t => t.year)),
+  }
 
   return (
     <>
@@ -63,7 +68,7 @@ export default async function HonoursPage({ params }: Props) {
           linkedPlayerName={claim.playerName}
           leagueName={game.name}
           leagueSlug={slug}
-          shareUrls={quarterShareUrls(slug, leagueId, celebratedFrom(data))}
+          shareUrls={shareUrls}
         />
       )}
     </>

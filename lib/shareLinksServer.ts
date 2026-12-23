@@ -1,26 +1,34 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { getGame, getWeeks } from '@/lib/fetchers'
-import { getCelebratedQuarters } from '@/lib/sidebar-stats'
+import { computeAllQuarters, computeQuarterlyTable, seasonTablesFrom } from '@/lib/sidebar-stats'
 import {
   computeResultHighlights,
+  dayNameToIndex,
+  leagueNow,
   nextLeagueGame,
   playerStatsAsOf,
   quarterShareKey,
   resultImageHighlights,
+  tableShareKey,
   weeksUpTo,
 } from '@/lib/utils'
 import {
+  annualShareUrl,
   getShareSecret,
   isValidQuarter,
+  isValidYear,
+  parseAnnualToken,
   parseLeagueToken,
   parseLineupToken,
   parseQuarterToken,
   parseResultToken,
   quarterShareUrl,
   resultShareUrl,
+  signAnnualToken,
   signLeagueToken,
   signQuarterToken,
   signResultToken,
+  verifyAnnualSignature,
   verifyLeagueSignature,
   verifyLineupSignature,
   verifyQuarterSignature,
@@ -28,7 +36,7 @@ import {
   resultFieldsOf,
   UUID_RE,
 } from '@/lib/shareLinks'
-import type { SharedInvite, SharedLeague, SharedLineup, SharedQuarter, SharedResult, Week } from '@/lib/types'
+import type { SharedInvite, SharedLeague, SharedLineup, SharedResult, SharedTable, Week } from '@/lib/types'
 
 // Loaders resolve a share token to the data its preview shows. Each returns
 // null when the token is malformed, signing is not configured, the data is
@@ -129,28 +137,37 @@ export async function loadSharedResult(token: string | null | undefined): Promis
   }
 }
 
-/** Resolves a quarter token to a completed quarter with a champion. */
-export async function loadSharedQuarter(token: string | null | undefined): Promise<SharedQuarter | null> {
+/** Resolves a quarter token to that quarter's table, live or finished. */
+export async function loadSharedQuarter(token: string | null | undefined): Promise<SharedTable | null> {
   const secret = getShareSecret()
   const parsed = token ? parseQuarterToken(token) : null
   if (!secret || !parsed || !verifyQuarterSignature(secret, parsed)) return null
+  return loadTable(parsed.gameId, parsed.year, parsed.q)
+}
 
+/** Resolves an annual token to that year's table, live or finished. */
+export async function loadSharedAnnual(token: string | null | undefined): Promise<SharedTable | null> {
+  const secret = getShareSecret()
+  const parsed = token ? parseAnnualToken(token) : null
+  if (!secret || !parsed || !verifyAnnualSignature(secret, parsed)) return null
+  return loadTable(parsed.gameId, parsed.year, null)
+}
+
+/** The table as the Seasons tab shows it now, or null when it has no games. */
+async function loadTable(gameId: string, year: number, q: number | null): Promise<SharedTable | null> {
   try {
-    const [game, weeks] = await Promise.all([getGame(parsed.gameId), getWeeks(parsed.gameId)])
-    const quarter = getCelebratedQuarters(weeks).find((s) => s.year === parsed.year && s.q === parsed.q)
-    const podium = (quarter?.entries ?? []).slice(0, 3).map((e) => ({ name: e.name, points: e.points, won: e.won, drew: e.drew }))
-    if (!game?.slug || !quarter || podium.length === 0) return null
+    const [game, weeks] = await Promise.all([getGame(gameId), getWeeks(gameId)])
+    if (!game?.slug) return null
+    const now = leagueNow()
+    const leagueDay = dayNameToIndex(game.day ?? null) ?? undefined
+    const table = seasonTablesFrom(
+      computeAllQuarters(weeks, now, leagueDay),
+      computeQuarterlyTable(weeks, now, leagueDay)
+    ).find((t) => t.year === year && t.q === q)
+    if (!table) return null
 
-    return {
-      leagueName: game.name,
-      slug: game.slug,
-      year: quarter.year,
-      q: quarter.q,
-      seasonName: quarter.seasonName,
-      dateRange: quarter.dateRange,
-      gamesPlayed: quarter.gamesPlayed ?? 0,
-      podium,
-    }
+    const { entries, champion, ...rest } = table
+    return { leagueName: game.name, slug: game.slug, ...rest, crowned: Boolean(champion), leaders: entries.slice(0, 5) }
   } catch {
     return null
   }
@@ -208,7 +225,7 @@ export function resultShareUrlFor(slug: string, week: Week | null | undefined): 
   return fields ? resultShareUrl(slug, signResultToken(secret, week.id, fields)) : null
 }
 
-/** Signed links for completed quarters, keyed by quarterShareKey. Empty when not configured. Never throws. */
+/** Signed links for quarters, keyed by quarterShareKey. Empty when not configured. Never throws. */
 export function quarterShareUrls(
   slug: string,
   gameId: string,
@@ -220,6 +237,17 @@ export function quarterShareUrls(
     quarters
       .filter(({ year, q }) => isValidQuarter(year, q))
       .map((q) => [quarterShareKey(q), quarterShareUrl(slug, signQuarterToken(secret, gameId, q.year, q.q), q.year, q.q)])
+  )
+}
+
+/** Signed links for full years, keyed by tableShareKey. Empty when not configured. Never throws. */
+export function annualShareUrls(slug: string, gameId: string, years: number[]): Record<string, string> {
+  const secret = getShareSecret()
+  if (!secret || !UUID_RE.test(gameId)) return {}
+  return Object.fromEntries(
+    years
+      .filter(isValidYear)
+      .map((year) => [tableShareKey({ year, q: null }), annualShareUrl(slug, signAnnualToken(secret, gameId, year), year)])
   )
 }
 

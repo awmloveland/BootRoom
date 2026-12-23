@@ -643,6 +643,55 @@ export function crownedYearsFrom(years: HonoursYear[]): AnnualSummary[] {
     .sort((a, b) => b.year - a.year)
 }
 
+/** One shareable table from the Seasons tab: a quarter's, or the full year's. */
+export interface SeasonTable {
+  year: number
+  /** null for the full year. */
+  q: number | null
+  seasonName: string | null
+  dateRange: { from: string; to: string } | null
+  live: boolean
+  champion?: string
+  gamesPlayed: number
+  /** Game days still to come; 0 once finished. */
+  gamesLeft: number
+  /** The full sorted table. Never empty. */
+  entries: QuarterlyEntry[]
+}
+
+/**
+ * The live table when it is this quarter's. During holdover the sidebar table
+ * shows last quarter, so it is not.
+ */
+export function liveTableFor(liveTable: QuarterlyTableResult | null, year: number, q: number): QuarterlyTableResult | null {
+  return liveTable && !liveTable.isHoldover && liveTable.displayQ === q && liveTable.displayYear === year
+    ? liveTable
+    : null
+}
+
+/**
+ * Every table on the Seasons tab with a game played: finished quarters, the
+ * live one (whose standings come from `liveTable`) and each full year.
+ */
+export function seasonTablesFrom(years: HonoursYear[], liveTable: QuarterlyTableResult | null): SeasonTable[] {
+  return years.flatMap(({ year, quarters, annual }) => [
+    ...quarters.map((s): SeasonTable => {
+      const live = s.status === 'in_progress'
+      const table = live ? liveTableFor(liveTable, year, s.q) : null
+      return {
+        year, q: s.q, seasonName: s.seasonName, dateRange: s.dateRange, live, champion: s.champion,
+        gamesPlayed: table ? table.gamesTotal - table.gamesLeft : s.gamesPlayed ?? 0,
+        gamesLeft: table?.gamesLeft ?? 0,
+        entries: table?.allEntries ?? s.entries ?? [],
+      }
+    }),
+    {
+      year, q: null, seasonName: null, dateRange: null, live: annual.status === 'in_progress', champion: annual.champion,
+      gamesPlayed: annual.gamesPlayed, gamesLeft: annual.gamesLeft, entries: annual.entries,
+    },
+  ]).filter(t => t.gamesPlayed > 0 && t.entries.length > 0)
+}
+
 /** Everything the results lists need to render the celebration cards. */
 export interface ResultsCelebration {
   quarters: QuarterSummary[]

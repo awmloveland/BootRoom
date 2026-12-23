@@ -6,21 +6,23 @@
 //   lineup, result: <week id as base64url (22 chars)>.<signature (16 chars)>
 //   league:         <game id as base64url (22 chars)>.<signature (16 chars)>
 //   quarter:        <game id as base64url (22 chars)>.<year><q>.<signature (16 chars)>
+//   annual:         <game id as base64url (22 chars)>.<year>.<signature (16 chars)>
 //
 // Lineup and result signatures cover the teams (and the result), so editing
-// them produces a new link and an old link stops verifying. League and
-// quarter signatures never change; their images are drawn from live data.
+// them produces a new link and an old link stops verifying. League, quarter
+// and annual signatures never change; their images are drawn from live data.
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'crypto'
 import type { Metadata } from 'next'
-import { formatFixtureDate, gamesPlayedLabel, SITE_TAGLINE } from '@/lib/utils'
-import type { SharedInvite, SharedLeague, SharedLineup, SharedQuarter, SharedResult, Week, Winner } from '@/lib/types'
+import { formatFixtureDate, gamesPlayedLabel, SITE_TAGLINE, tableProgress, tableTitle } from '@/lib/utils'
+import type { SharedInvite, SharedLeague, SharedLineup, SharedResult, SharedTable, Week, Winner } from '@/lib/types'
 
 const SIG_BYTES = 12
 const ENCODED_ID_RE = /^[A-Za-z0-9_-]{22}$/
 const ENCODED_SIG_RE = /^[A-Za-z0-9_-]{16}$/
 const UUID_HEX_RE = /^[0-9a-f]{32}$/
 const QUARTER_RE = /^(\d{4})([1-4])$/
+const YEAR_RE = /^[1-9]\d{3}$/
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // Every link the app hands out uses this, never a request header, which a caller can forge.
 export const SITE = 'https://craft-football.com'
@@ -63,6 +65,12 @@ export interface ParsedQuarterToken {
   gameId: string
   year: number
   q: number
+  signature: Buffer
+}
+
+export interface ParsedAnnualToken {
+  gameId: string
+  year: number
   signature: Buffer
 }
 
@@ -179,16 +187,20 @@ function quarterPayload(gameId: string, year: number, q: number): unknown[] {
   return ['quarter:v1', gameId.toLowerCase(), year, q]
 }
 
+export function isValidYear(year: number): boolean {
+  return Number.isInteger(year) && year >= 1000 && year <= 9999
+}
+
 /** A four-digit integer year and a quarter from 1 to 4. */
 export function isValidQuarter(year: number, q: number): boolean {
-  return Number.isInteger(year) && year >= 1000 && year <= 9999 && Number.isInteger(q) && q >= 1 && q <= 4
+  return isValidYear(year) && Number.isInteger(q) && q >= 1 && q <= 4
 }
 
 export function signQuarterToken(secret: string, gameId: string, year: number, q: number): string {
   requireUuid('signQuarterToken', 'gameId', gameId)
   if (!isValidQuarter(year, q)) {
     throw new Error(
-      Number.isInteger(year) && year >= 1000 && year <= 9999
+      isValidYear(year)
         ? 'signQuarterToken: q must be 1 to 4'
         : 'signQuarterToken: year must be four digits'
     )
@@ -214,6 +226,35 @@ export function verifyQuarterSignature(secret: string, parsed: ParsedQuarterToke
 /** Keeps the Seasons deep link (#q-<year>-<q>) so the card opens on arrival. */
 export function quarterShareUrl(slug: string, token: string, year: number, q: number): string {
   return `${SITE}/${slug}/honours?quarter=${token}#q-${year}-${q}`
+}
+
+// ── Annual ────────────────────────────────────────────────────────────────────
+
+function annualPayload(gameId: string, year: number): unknown[] {
+  return ['annual:v1', gameId.toLowerCase(), year]
+}
+
+export function signAnnualToken(secret: string, gameId: string, year: number): string {
+  requireUuid('signAnnualToken', 'gameId', gameId)
+  if (!isValidYear(year)) throw new Error('signAnnualToken: year must be four digits')
+  return `${encodeId(gameId)}.${year}.${sign(secret, annualPayload(gameId, year)).toString('base64url')}`
+}
+
+export function parseAnnualToken(token: unknown): ParsedAnnualToken | null {
+  if (typeof token !== 'string') return null
+  const parts = token.split('.')
+  if (parts.length !== 3 || !YEAR_RE.test(parts[1]) || !ENCODED_SIG_RE.test(parts[2])) return null
+  const gameId = decodeId(parts[0])
+  return gameId ? { gameId, year: Number(parts[1]), signature: Buffer.from(parts[2], 'base64url') } : null
+}
+
+export function verifyAnnualSignature(secret: string, parsed: ParsedAnnualToken): boolean {
+  return matches(parsed.signature, sign(secret, annualPayload(parsed.gameId, parsed.year)))
+}
+
+/** Keeps the Seasons deep link (#y-<year>) so the full-year table opens on arrival. */
+export function annualShareUrl(slug: string, token: string, year: number): string {
+  return `${SITE}/${slug}/honours?annual=${token}#y-${year}`
 }
 
 // ── Metadata ──────────────────────────────────────────────────────────────────
@@ -250,13 +291,18 @@ export function buildResultShareMetadata(result: SharedResult, token: string): M
   )
 }
 
-export function buildQuarterShareMetadata(quarter: SharedQuarter, token: string): Metadata {
-  const champion = quarter.podium[0]
-  return shareMetadata(
-    `Q${quarter.q} ${quarter.year} champion · ${quarter.leagueName}`,
-    `${champion.name} wins the ${quarter.seasonName} quarter with ${champion.points} pts`,
-    `/api/og/quarter?t=${encodeURIComponent(token)}`
-  )
+/** Tags for a quarter's table, or a full year's (`q` is null). */
+export function buildTableShareMetadata(table: SharedTable, token: string): Metadata {
+  const { q, year, leaders, leagueName } = table
+  const imageUrl = `/api/og/${q === null ? 'annual' : 'quarter'}?t=${encodeURIComponent(token)}`
+  if (!table.crowned) {
+    const top = leaders.slice(0, 3).map((e, i) => `${i + 1}. ${e.name}`).join(', ')
+    return shareMetadata(`${tableTitle(table)} · ${leagueName}`, `${tableProgress(table)} · ${top}`, imageUrl)
+  }
+  const [champion] = leaders
+  return q === null
+    ? shareMetadata(`${year} champion · ${leagueName}`, `${champion.name} is Champion of the Year with ${champion.points} pts`, imageUrl)
+    : shareMetadata(`Q${q} ${year} champion · ${leagueName}`, `${champion.name} wins the ${table.seasonName} quarter with ${champion.points} pts`, imageUrl)
 }
 
 export function buildLeagueShareMetadata(league: SharedLeague, token: string): Metadata {

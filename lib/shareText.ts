@@ -2,7 +2,7 @@
 // Share messages, signed share links and the sizes the preview images use.
 
 import type { HighlightPlayer, Player, ResultHighlightItem, ResultHighlights, ResultImageHighlight, ShareLinkRequest, Week, Winner } from './types'
-import type { QuarterSummary } from './sidebar-stats'
+import type { QuarterSummary, QuarterlyEntry, SeasonTable } from './sidebar-stats'
 import { DAY_SHORT, dayNameToIndex, formatWeekDate, getNextMatchDate, isPastDeadline, parseWeekDate } from './dates'
 import { winCopy, winProbability } from './rating'
 import { computeStandings, ordinalSuffix } from './standings'
@@ -483,7 +483,7 @@ export function withShareLink(text: string, url: string | null | undefined): str
 /** The page being viewed, carrying a signed league token instead of any other share token. */
 export function leagueShareHref(href: string, token: string): string {
   const url = new URL(href)
-  for (const key of ['lineup', 'result', 'quarter', 'league', 'open_join']) url.searchParams.delete(key)
+  for (const key of ['lineup', 'result', 'quarter', 'annual', 'league', 'open_join']) url.searchParams.delete(key)
   url.searchParams.set('league', token)
   url.hash = ''
   return url.toString()
@@ -502,6 +502,22 @@ export function fitFontSize(length: number, width: number, max: number, min: num
 /** Key for a quarter in share URL maps: '2026-3'. Matches the Seasons card keys. */
 export function quarterShareKey(quarter: { year: number; q: number }): string {
   return `${quarter.year}-${quarter.q}`
+}
+
+/** Key for a Seasons table in share URL maps: '2026-3' for a quarter, '2026' for the full year. */
+export function tableShareKey({ year, q }: { year: number; q: number | null }): string {
+  return q === null ? String(year) : quarterShareKey({ year, q })
+}
+
+/** 'Q3 2026 table so far', or '2026 final table' for a finished full year. */
+export function tableTitle({ year, q, live }: { year: number; q: number | null; live: boolean }): string {
+  return `${q === null ? year : `Q${q} ${year}`} ${live ? 'table so far' : 'final table'}`
+}
+
+/** '8 of 11 games played' while there are games to come, otherwise '11 games played'. */
+export function tableProgress({ gamesPlayed, gamesLeft }: { gamesPlayed: number; gamesLeft: number }): string {
+  if (gamesLeft > 0) return `${gamesPlayed} of ${gamesPlayed + gamesLeft} games played`
+  return `${gamesPlayed} ${gamesPlayed === 1 ? 'game' : 'games'} played`
 }
 
 /** '07 Jul – 29 Sep · 12 games': the quarter's dates without the year. */
@@ -562,6 +578,34 @@ export function buildFinalGameLines(game: FinalGameShare): string[] {
     : [`🏆 Final game: Team B win!${margin}`, `🟣 ${teamB.join(', ')}`, ...highlights]
 }
 
+/** The top ten, one line each: '1. Dave · 32pts (P14 W10 D2 L2)'. */
+function standingsLines(entries: QuarterlyEntry[]): string[] {
+  return entries.slice(0, 10).map((e, i) => `${i + 1}. ${e.name} · ${e.points}pts (P${e.played} W${e.won} D${e.drew} L${e.lost})`)
+}
+
+/**
+ * Builds the plain-text share message for a full year, or for a quarter that
+ * is live or finished without a champion. A quarter with a champion has its
+ * own message: buildQuarterShareText.
+ */
+export function buildTableShareText({ leagueName, leagueSlug, table }: {
+  leagueName: string
+  leagueSlug: string
+  table: SeasonTable
+}): string {
+  const { year, q, seasonName, champion, entries } = table
+  return [
+    champion ? `🏁 That's a wrap on ${year}!` : `📊 ${tableTitle(table)}`,
+    `⚽ ${leagueName} · ${q === null ? 'Full year' : `${seasonName} quarter`}`,
+    `📅 ${tableProgress(table)}`,
+    '',
+    ...(champion ? [`👑 Your Champion of the Year: ${champion} 🎉`, '', '📊 Final standings'] : []),
+    ...standingsLines(entries),
+    '',
+    `🔗 https://craft-football.com/${leagueSlug}/honours#${q === null ? `y-${year}` : `q-${year}-${q}`}`,
+  ].join('\n')
+}
+
 /**
  * Builds the plain-text share message for a completed quarter. Pure function:
  * all data comes from the QuarterSummary, plus the game that completed it
@@ -605,9 +649,7 @@ export function buildQuarterShareText(params: {
   if (entries.length > 0) {
     parts.push('')
     parts.push('📊 Final standings')
-    entries.slice(0, 10).forEach((e, i) => {
-      parts.push(`${i + 1}. ${e.name} · ${e.points}pts (P${e.played} W${e.won} D${e.drew} L${e.lost})`)
-    })
+    parts.push(...standingsLines(entries))
   }
 
   parts.push('')

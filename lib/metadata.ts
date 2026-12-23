@@ -5,10 +5,10 @@ import { getGameBySlug, getWeeks, getPendingBadgeCount } from '@/lib/fetchers'
 import {
   buildLeagueShareMetadata,
   buildLineupShareMetadata,
-  buildQuarterShareMetadata,
   buildResultShareMetadata,
+  buildTableShareMetadata,
 } from '@/lib/shareLinks'
-import { loadSharedLeague, loadSharedLineup, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
+import { loadSharedAnnual, loadSharedLeague, loadSharedLineup, loadSharedQuarter, loadSharedResult } from '@/lib/shareLinksServer'
 
 // Matches the labels in LeagueTabNav (a client module, so not importable here).
 const PAGE_LABELS = {
@@ -63,7 +63,7 @@ export async function leaguePageMetadata(
 /**
  * Open Graph tags for the first share token in the query string that
  * resolves to this league. Lineup and result links land on Overview or
- * Results, quarter links on Seasons, and league links on any tab.
+ * Results, quarter and annual links on Seasons, and league links on any tab.
  */
 async function sharePreview(slug: string, page: LeaguePage, searchParams: PageSearchParams): Promise<Metadata | null> {
   const param = (key: string) => {
@@ -74,18 +74,21 @@ async function sharePreview(slug: string, page: LeaguePage, searchParams: PageSe
   const lineupToken = landing ? param('lineup') : undefined
   const resultToken = landing ? param('result') : undefined
   const quarterToken = page === 'honours' ? param('quarter') : undefined
+  const annualToken = page === 'honours' ? param('annual') : undefined
   const leagueToken = param('league')
 
-  const [lineup, result, quarter, league] = await Promise.all([
+  const [lineup, result, quarter, annual, league] = await Promise.all([
     lineupToken ? loadSharedLineup(lineupToken) : null,
     resultToken ? loadSharedResult(resultToken) : null,
     quarterToken ? loadSharedQuarter(quarterToken) : null,
+    annualToken ? loadSharedAnnual(annualToken) : null,
     leagueToken ? loadSharedLeague(leagueToken) : null,
   ])
 
   if (lineupToken && lineup?.slug === slug) return buildLineupShareMetadata(lineup, lineupToken)
   if (resultToken && result?.slug === slug) return buildResultShareMetadata(result, resultToken)
-  if (quarterToken && quarter?.slug === slug) return buildQuarterShareMetadata(quarter, quarterToken)
+  if (quarterToken && quarter?.slug === slug) return buildTableShareMetadata(quarter, quarterToken)
+  if (annualToken && annual?.slug === slug) return buildTableShareMetadata(annual, annualToken)
   if (leagueToken && league?.slug === slug) return buildLeagueShareMetadata(league, leagueToken)
   return null
 }

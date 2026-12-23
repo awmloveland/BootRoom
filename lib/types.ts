@@ -152,17 +152,25 @@ export interface SharedResult {
   highlights: ResultImageHighlight[]; // at most three, as of that game
 }
 
-/** A completed quarter with a champion, as drawn in its link-preview image. */
-export interface SharedQuarter {
+/** A quarter's table or a full year's, as drawn in its link-preview image. */
+export interface SharedTable {
   leagueName: string;
   slug: string;
   year: number;
-  q: number;
-  seasonName: string;
-  dateRange: { from: string; to: string }; // 'DD MMM YYYY'
+  /** null for the full year. */
+  q: number | null;
+  /** 'Summer' for a quarter; null for the full year. */
+  seasonName: string | null;
+  /** The quarter's dates, 'DD MMM YYYY'; null for the full year. */
+  dateRange: { from: string; to: string } | null;
+  live: boolean;
+  /** Finished with a champion, who is the first of the leaders. */
+  crowned: boolean;
   gamesPlayed: number;
-  /** Top three of the final table; the first is the champion. Never empty. */
-  podium: { name: string; points: number; won: number; drew: number }[];
+  /** Game days still to come; 0 once finished. */
+  gamesLeft: number;
+  /** Top five of the table. Never empty. */
+  leaders: { name: string; played: number; won: number; drew: number; lost: number; goalDiff: number; points: number }[];
 }
 
 /** A league card, as drawn in its link-preview image. */

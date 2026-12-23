@@ -1,14 +1,16 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { getGame, getWeeks } from '@/lib/fetchers'
-import { signLeagueToken, signLineupToken, signQuarterToken, signResultToken } from '@/lib/shareLinks'
+import { signAnnualToken, signLeagueToken, signLineupToken, signQuarterToken, signResultToken } from '@/lib/shareLinks'
 
 jest.mock('@/lib/supabase/service', () => ({ createServiceClient: jest.fn() }))
 jest.mock('@/lib/fetchers', () => ({ getGame: jest.fn(), getWeeks: jest.fn() }))
 
 // Import after the mocks are registered.
 import {
+  annualShareUrls,
   leagueShareTokenFor,
   loadInvitePreview,
+  loadSharedAnnual,
   loadSharedLeague,
   loadSharedLineup,
   loadSharedQuarter,
@@ -220,12 +222,40 @@ describe('loadSharedQuarter', () => {
   it('returns the champion and podium for a completed quarter', async () => {
     const quarter = await loadSharedQuarter(signQuarterToken(SECRET, GAME_ID, 2026, 3))
     expect(quarter).toEqual(expect.objectContaining({ leagueName: 'The Boot Room', year: 2026, q: 3, seasonName: 'Summer', gamesPlayed: 5 }))
-    expect(quarter?.podium[0]).toEqual({ name: 'Marcus Reid', points: 15, won: 5, drew: 0 })
-    expect(quarter?.podium).toHaveLength(3)
+    expect(quarter).toEqual(expect.objectContaining({ crowned: true, live: false }))
+    expect(quarter?.leaders[0]).toEqual({ name: 'Marcus Reid', played: 5, won: 5, drew: 0, lost: 0, goalDiff: 10, points: 15 })
   })
 
-  it('returns null for a quarter without a champion', async () => {
+  it('returns null for a quarter with no games', async () => {
     await expect(loadSharedQuarter(signQuarterToken(SECRET, GAME_ID, 2026, 2))).resolves.toBeNull()
+  })
+
+  it('returns the live quarter with its games left', async () => {
+    jest.setSystemTime(new Date('2026-08-05T12:00:00Z'))
+    const quarter = await loadSharedQuarter(signQuarterToken(SECRET, GAME_ID, 2026, 3))
+    expect(quarter).toEqual(expect.objectContaining({ live: true, crowned: false, gamesPlayed: 5 }))
+    expect(quarter?.gamesLeft).toBeGreaterThan(0)
+  })
+
+  it('returns a finished quarter too short for a champion', async () => {
+    ;(getWeeks as jest.Mock).mockResolvedValue(WEEKS.slice(0, 2))
+    const quarter = await loadSharedQuarter(signQuarterToken(SECRET, GAME_ID, 2026, 3))
+    expect(quarter).toEqual(expect.objectContaining({ live: false, crowned: false, gamesPlayed: 2 }))
+  })
+
+  it('returns the full year for an annual token only', async () => {
+    const token = signAnnualToken(SECRET, GAME_ID, 2026)
+    const year = await loadSharedAnnual(token)
+    expect(year).toEqual(expect.objectContaining({ q: null, year: 2026, live: true, crowned: false, gamesPlayed: 5 }))
+    await expect(loadSharedQuarter(token)).resolves.toBeNull()
+    await expect(loadSharedAnnual(token.replace('.2026.', '.2025.'))).resolves.toBeNull()
+    await expect(loadSharedAnnual(signQuarterToken(SECRET, GAME_ID, 2026, 3))).resolves.toBeNull()
+  })
+
+  it('signs every year it is given', () => {
+    const urls = annualShareUrls('the-boot-room', GAME_ID, [2026, 26])
+    expect(Object.keys(urls)).toEqual(['2026'])
+    expect(urls['2026']).toMatch(/\/the-boot-room\/honours\?annual=.+#y-2026$/)
   })
 
   it('returns null for a tampered token without loading anything', async () => {

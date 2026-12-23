@@ -7,10 +7,10 @@ import type { ReactElement } from 'react'
 import { shareImageResponse } from '@/lib/ogImage'
 import { GenericShareImage } from '@/components/og/frame'
 import { ResultImage } from '@/components/og/ResultShareImage'
-import { QuarterImage } from '@/components/og/QuarterShareImage'
+import { TableImage } from '@/components/og/TableShareImage'
 import { LeagueImage } from '@/components/og/LeagueShareImage'
 import { InviteImage } from '@/components/og/InviteShareImage'
-import type { SharedLeague, SharedQuarter, SharedResult } from '@/lib/types'
+import type { SharedLeague, SharedResult, SharedTable } from '@/lib/types'
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
@@ -42,20 +42,33 @@ const LONG_RESULT: SharedResult = {
   highlights: (['flame', 'zap', 'award'] as const).map((icon, i) => ({ icon, text: `${LONG_HIGHLIGHT.slice(0, 59)}${i}` })),
 }
 
-const QUARTER: SharedQuarter = {
+const QUARTER: SharedTable = {
   leagueName: 'The Boot Room',
   slug: 'the-boot-room',
   year: 2026,
   q: 3,
   seasonName: 'Summer',
   dateRange: { from: '07 Jul 2026', to: '29 Sep 2026' },
+  live: false,
+  crowned: true,
   gamesPlayed: 12,
-  podium: [
-    { name: 'Jordan Hale', points: 24, won: 8, drew: 0 },
-    { name: 'Sam Okafor', points: 21, won: 7, drew: 0 },
-    { name: 'Kit Marsh', points: 19, won: 6, drew: 1 },
+  gamesLeft: 0,
+  leaders: [
+    { name: 'Jordan Hale', played: 10, won: 8, drew: 0, lost: 2, goalDiff: 9, points: 24 },
+    { name: 'Sam Okafor', played: 11, won: 7, drew: 0, lost: 4, goalDiff: 3, points: 21 },
+    { name: 'Kit Marsh', played: 12, won: 6, drew: 1, lost: 5, goalDiff: 0, points: 19 },
+    { name: 'Marcus Reid', played: 9, won: 5, drew: 2, lost: 2, goalDiff: 4, points: 17 },
+    { name: 'Rav Singh', played: 12, won: 4, drew: 1, lost: 7, goalDiff: -11, points: 13 },
   ],
 }
+
+const LONG_TABLE: SharedTable = {
+  ...QUARTER,
+  leagueName: LONG_LEAGUE_NAME,
+  leaders: QUARTER.leaders.map((e, i) => ({ ...e, name: `${LONG_NAME} ${LONG_NAME} ${i}` })),
+}
+const YEAR = { q: null, seasonName: null, dateRange: null, gamesPlayed: 48 }
+const LIVE = { live: true, crowned: false, gamesPlayed: 8, gamesLeft: 3 }
 
 const LEAGUE: SharedLeague = {
   leagueName: 'The Boot Room',
@@ -72,12 +85,11 @@ const CASES: [string, ReactElement][] = [
   ['result draw, no highlights', <ResultImage key="d" result={{ ...RESULT, winner: 'draw', goalDifference: 0, highlights: [] }} />],
   ['result with overflowing names and highlights', <ResultImage key="e" result={LONG_RESULT} />],
   ['result draw with overflowing names', <ResultImage key="f" result={{ ...LONG_RESULT, winner: 'draw', goalDifference: 0, highlights: [] }} />],
-  ['quarter', <QuarterImage key="g" quarter={QUARTER} />],
-  ['quarter with overflowing names', <QuarterImage key="h" quarter={{
-    ...QUARTER,
-    leagueName: LONG_LEAGUE_NAME,
-    podium: QUARTER.podium.map((p) => ({ ...p, name: LONG_NAME + ' ' + LONG_NAME })),
-  }} />],
+  ['quarter', <TableImage key="g" table={QUARTER} />],
+  ['quarter with overflowing names', <TableImage key="h" table={LONG_TABLE} />],
+  ['full year', <TableImage key="o" table={{ ...QUARTER, ...YEAR }} />],
+  ['live quarter', <TableImage key="p" table={{ ...QUARTER, ...LIVE }} />],
+  ['live full year with overflowing names', <TableImage key="q" table={{ ...LONG_TABLE, ...YEAR, ...LIVE }} />],
   ['league with a next game', <LeagueImage key="i" league={LEAGUE} />],
   ['league without a next game', <LeagueImage key="j" league={{ ...LEAGUE, nextGame: null }} />],
   ['league with a long name', <LeagueImage key="k" league={{ ...LEAGUE, leagueName: LONG_LEAGUE_NAME }} />],

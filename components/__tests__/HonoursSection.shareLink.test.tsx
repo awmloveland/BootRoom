@@ -36,3 +36,34 @@ it('shares the signed quarter link from a completed quarter', async () => {
     '🔗 https://craft-football.com/test-fc/honours?quarter=tok#q-2026-2'
   )
 })
+
+it('shares the full-year table once it has games', async () => {
+  const [season] = DATA
+  const entries = season.quarters[0].entries!
+  render(
+    <HonoursSection
+      data={[{ ...season, annual: { ...season.annual, entries, gamesLeft: 20 } }]}
+      leagueName="Test FC" leagueSlug="test-fc"
+      shareUrls={{ '2026': 'https://craft-football.com/test-fc/honours?annual=tok#y-2026' }}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Full year 2026/ }))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Share this table' }))
+  })
+  expect(writeText.mock.calls[0][0]).toBe([
+    '📊 2026 table so far',
+    '⚽ Test FC · Full year',
+    '📅 6 of 26 games played',
+    '',
+    '1. Marcus · 16pts (P6 W5 D1 L0)',
+    '',
+    '🔗 https://craft-football.com/test-fc/honours?annual=tok#y-2026',
+  ].join('\n'))
+})
+
+it('has nothing to share from a table with no games', () => {
+  render(<HonoursSection data={DATA} leagueName="Test FC" leagueSlug="test-fc" />)
+  fireEvent.click(screen.getByRole('button', { name: /^Full year 2026/ }))
+  expect(screen.queryByRole('button', { name: /^Share/ })).not.toBeInTheDocument()
+})
