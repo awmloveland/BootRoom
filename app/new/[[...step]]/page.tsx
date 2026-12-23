@@ -20,7 +20,15 @@ const isResults = (step: string[]) => step.length === 2 && step[1] === 'results'
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { step = [] } = await params
-  return { title: isLive(step) ? 'League created' : isRoster(step) ? 'Add your players' : isResults(step) ? 'Past results' : 'Create a league' }
+  if (isLive(step)) return { title: 'League created' }
+  if (isRoster(step)) return { title: 'Add your players' }
+  if (isResults(step)) return { title: 'Past results' }
+  return {
+    title: 'Create a league',
+    description:
+      'Start a free league for your weekly 5, 6 or 7-a-side game. Add your players, pick fair teams and keep every result and stat.',
+    alternates: { canonical: '/new' },
+  }
 }
 
 /**

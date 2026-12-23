@@ -53,7 +53,8 @@ export function FaqAccordion() {
                 {faq.q}
                 <Icon aria-hidden="true" className="size-4 shrink-0 text-[#8ba4c4]" />
               </button>
-              {open && <p className="pb-[22px] pr-10 font-inter-body text-[15px] leading-[1.65] text-[#8ba4c4]">{faq.a}</p>}
+              {/* Closed answers stay in the HTML, so search engines can read them */}
+              <p hidden={!open} className="pb-[22px] pr-10 font-inter-body text-[15px] leading-[1.65] text-[#8ba4c4]">{faq.a}</p>
             </div>
           )
         })}
