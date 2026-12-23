@@ -1,11 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import * as Collapsible from '@radix-ui/react-collapsible'
-import { ChevronDown } from 'lucide-react'
-import { cn, buildQuarterShareText, shareOrCopy, withShareLink, quarterShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
-import { MIN_QUARTER_GAMES } from '@/lib/sidebar-stats'
-import type { QuarterSummary, HonoursYear, QuarterlyTableResult, QuarterStanding } from '@/lib/sidebar-stats'
+import { Fragment, useEffect, useState } from 'react'
+import { cn, buildQuarterShareText, compareStandings, shareOrCopy, withShareLink, quarterShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
+import { getQuarterStanding, MIN_QUARTER_GAMES } from '@/lib/sidebar-stats'
+import type { AnnualSummary, QuarterSummary, HonoursYear, QuarterlyEntry, QuarterlyTableResult, QuarterStanding } from '@/lib/sidebar-stats'
 import {
   buildQuarterTableRows,
   QuarterProgress,
@@ -17,10 +15,12 @@ interface HonoursSectionProps {
   data: HonoursYear[]
   leagueName: string
   leagueSlug: string
-  /** The sidebar's quarterly table, shown on the in-progress quarter card. */
+  /** The sidebar's quarterly table, shown for the in-progress quarter. */
   liveTable?: QuarterlyTableResult | null
   /** The linked viewer's place in the live table, or null for unlinked viewers. */
   standing?: QuarterStanding | null
+  /** The viewer's linked player, highlighted in the annual table while the year is in progress. */
+  linkedPlayerName?: string | null
   /** Signed share links for completed quarters, keyed '2026-3'. */
   shareUrls?: Record<string, string>
 }
@@ -32,7 +32,7 @@ const PAGE_SIZE = 10
 function quarterSubtitle(quarter: QuarterSummary): string {
   const { weekRange, dateRange } = quarter
   if (!weekRange) {
-    // Upcoming with no game data — show "Apr – Jun 2026" from the dateRange strings
+    // No game data yet: show "Apr – Jun 2026" from the dateRange strings
     const [, fromMonth] = dateRange.from.split(' ')
     const [, toMonth, year] = dateRange.to.split(' ')
     return fromMonth === toMonth
@@ -45,23 +45,9 @@ function quarterSubtitle(quarter: QuarterSummary): string {
   return `${weekLabel} · ${dateRange.from} – ${dateRange.to}`
 }
 
-// ── Q avatar ──────────────────────────────────────────────────────────────────
-
-function QAvatar({ q, status }: { q: number; status: QuarterSummary['status'] }) {
-  return (
-    <div className={cn(
-      'w-[42px] h-[42px] rounded-full border flex items-center justify-center font-plex text-xs font-bold shrink-0',
-      status === 'completed' && 'bg-[#0c1728] border-[#223a5c] text-[#8ba4c4]',
-      status === 'in_progress' && 'bg-[#38bdf8]/12 border-[#38bdf8]/50 text-[#7dd3fc]',
-      status === 'upcoming' && 'bg-[#0c1728] border-dashed border-[#223a5c] text-[#4f688a]',
-    )}>
-      Q{q}
-    </div>
-  )
-}
-
 // ── Status pill ───────────────────────────────────────────────────────────────
 
+/** Upcoming quarters have a disabled tab and never open, so they have no pill. */
 function StatusPill({ status }: { status: QuarterSummary['status'] }) {
   const base = 'inline-flex items-center gap-1.5 font-plex text-[9px] font-bold uppercase tracking-[.14em] rounded border px-2.5 py-[5px] whitespace-nowrap shrink-0'
   if (status === 'completed') {
@@ -71,24 +57,92 @@ function StatusPill({ status }: { status: QuarterSummary['status'] }) {
       </span>
     )
   }
-  if (status === 'in_progress') {
-    return (
-      <span className={cn(base, 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#7dd3fc]')}>
-        <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] shrink-0 animate-cf-pulse motion-reduce:animate-none" />
-        In progress
-      </span>
-    )
-  }
   return (
-    <span className={cn(base, 'border-dashed border-[#223a5c] text-[#4f688a]')}>
-      Upcoming
+    <span className={cn(base, 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#7dd3fc]')}>
+      <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] shrink-0 animate-cf-pulse motion-reduce:animate-none" />
+      In progress
     </span>
   )
 }
 
-// ── Quarter card body (completed only) ────────────────────────────────────────
+// ── Tables ────────────────────────────────────────────────────────────────────
 
-function CompletedCardBody({
+function SeeAllButton({ showAll, total, onToggle }: { showAll: boolean; total: number; onToggle: () => void }) {
+  if (total <= PAGE_SIZE) return null
+  return (
+    <div className="mt-3 flex justify-center">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="h-7 px-3 rounded border border-[#223a5c] font-plex text-[9.5px] font-bold uppercase tracking-[.12em] text-[#8ba4c4] hover:border-[#38bdf8] hover:text-white transition-colors"
+      >
+        {showAll ? 'See Less' : `See All (${total})`}
+      </button>
+    </div>
+  )
+}
+
+/** Final standings, with the champion's row highlighted once there is one. */
+function FinalTable({ entries, crowned }: { entries: QuarterlyEntry[]; crowned: boolean }) {
+  const [showAll, setShowAll] = useState(false)
+  const visibleEntries = showAll ? entries : entries.slice(0, PAGE_SIZE)
+
+  return (
+    <div className="px-4 py-3">
+      <div className="flex items-center gap-1 pb-2 mb-1 border-b border-[#17263c] font-plex text-[8.5px] font-bold uppercase tracking-[.16em] text-[#4f688a]">
+        <span className="flex-1">Player</span>
+        <span className="w-6 text-center">P</span>
+        <span className="w-5 text-center">W</span>
+        <span className="w-5 text-center">D</span>
+        <span className="w-5 text-center">L</span>
+        <span className="w-7 text-center">GD</span>
+        <span className="w-8 text-center">PPG</span>
+        <span className="w-[30px] text-right text-[#6f88a8]">Pts</span>
+      </div>
+      <div className="flex flex-col gap-0.5">
+        {visibleEntries.map((e, i) => (
+          <div
+            key={e.name}
+            className={cn(
+              'flex items-center gap-1 p-1 -mx-1 rounded',
+              crowned && i === 0 && 'bg-[#38bdf8]/7'
+            )}
+          >
+            <span className={cn(
+              'font-plex text-[10px] font-bold w-4 text-left shrink-0',
+              crowned && i === 0 ? 'text-[#38bdf8]' : 'text-[#4f688a]'
+            )}>
+              {i + 1}
+            </span>
+            <span className={cn(
+              'font-inter-body text-[13px] flex-1 truncate',
+              crowned && i === 0 ? 'font-bold text-[#f4f9ff]' : 'font-medium text-[#8ba4c4]'
+            )}>
+              {e.name}
+            </span>
+            <span className="font-plex text-[11px] text-[#6f88a8] w-6 text-center shrink-0">{e.played}</span>
+            <span className="font-plex text-[11px] text-[#6f88a8] w-5 text-center shrink-0">{e.won}</span>
+            <span className="font-plex text-[11px] text-[#6f88a8] w-5 text-center shrink-0">{e.drew}</span>
+            <span className="font-plex text-[11px] text-[#6f88a8] w-5 text-center shrink-0">{e.lost}</span>
+            <span className="font-plex text-[11px] text-[#6f88a8] w-7 text-center shrink-0">{formatGoalDiff(e.goalDiff)}</span>
+            <span className="font-plex text-[11px] text-[#6f88a8] w-8 text-center shrink-0">{formatPointsPerGame(e)}</span>
+            <span className={cn(
+              'font-plex text-[13px] font-bold w-[30px] text-right shrink-0',
+              crowned && i === 0 ? 'text-[#38bdf8]' : 'text-[#dff1ff]'
+            )}>
+              {e.points}
+            </span>
+          </div>
+        ))}
+      </div>
+      <SeeAllButton showAll={showAll} total={entries.length} onToggle={() => setShowAll(v => !v)} />
+    </div>
+  )
+}
+
+// ── Quarter body (completed only) ─────────────────────────────────────────────
+
+function CompletedQuarterBody({
   quarter,
   leagueName,
   leagueSlug,
@@ -99,13 +153,9 @@ function CompletedCardBody({
   leagueSlug: string
   shareUrl?: string
 }) {
-  const [showAll, setShowAll] = useState(false)
   const [copied, setCopied] = useState(false)
-  const entries = quarter.entries ?? []
   // A short quarter shows its table but has no champion row to highlight.
   const crowned = !quarter.belowMinimum
-  const visibleEntries = showAll ? entries : entries.slice(0, PAGE_SIZE)
-  const overflowCount = Math.max(0, entries.length - PAGE_SIZE)
 
   async function handleShare() {
     const text = withShareLink(buildQuarterShareText({ leagueName, leagueSlug, quarter }), shareUrl)
@@ -117,9 +167,9 @@ function CompletedCardBody({
   }
 
   return (
-    <Collapsible.Content className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up">
+    <>
       {quarter.belowMinimum && (
-        <div className="border-t border-dashed border-[#223a5c] px-4 py-2.5 flex items-center gap-3">
+        <div className="border-b border-dashed border-[#223a5c] px-4 py-2.5 flex items-center gap-3">
           <div className="w-[3px] h-[26px] rounded-sm bg-[#6f88a8] opacity-50 shrink-0" />
           <p className="font-inter-body text-xs leading-normal text-[#6f88a8]">
             {quarter.gamesPlayed === 1 ? 'Only 1 game' : `Only ${quarter.gamesPlayed ?? 0} games`} played. A quarter needs {MIN_QUARTER_GAMES} to crown a champion and hand out awards.
@@ -128,7 +178,7 @@ function CompletedCardBody({
       )}
 
       {quarter.awards && quarter.awards.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto border-t border-[#1b2c46] px-3.5 py-3 scrollbar-hide">
+        <div className="flex gap-2 overflow-x-auto border-b border-[#1b2c46] px-3.5 py-3 scrollbar-hide">
           {quarter.awards.map(award => (
             <div
               key={award.key}
@@ -144,64 +194,7 @@ function CompletedCardBody({
         </div>
       )}
 
-      <div className="border-t border-[#1b2c46] px-4 py-3">
-        <div className="flex items-center gap-1 pb-2 mb-1 border-b border-[#17263c] font-plex text-[8.5px] font-bold uppercase tracking-[.16em] text-[#4f688a]">
-          <span className="flex-1">Player</span>
-          <span className="w-6 text-center">P</span>
-          <span className="w-5 text-center">W</span>
-          <span className="w-5 text-center">D</span>
-          <span className="w-5 text-center">L</span>
-          <span className="w-7 text-center">GD</span>
-          <span className="w-8 text-center">PPG</span>
-          <span className="w-[30px] text-right text-[#6f88a8]">Pts</span>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          {visibleEntries.map((e, i) => (
-            <div
-              key={e.name}
-              className={cn(
-                'flex items-center gap-1 p-1 -mx-1 rounded',
-                crowned && i === 0 && 'bg-[#38bdf8]/7'
-              )}
-            >
-              <span className={cn(
-                'font-plex text-[10px] font-bold w-4 text-left shrink-0',
-                crowned && i === 0 ? 'text-[#38bdf8]' : 'text-[#4f688a]'
-              )}>
-                {i + 1}
-              </span>
-              <span className={cn(
-                'font-inter-body text-[13px] flex-1 truncate',
-                crowned && i === 0 ? 'font-bold text-[#f4f9ff]' : 'font-medium text-[#8ba4c4]'
-              )}>
-                {e.name}
-              </span>
-              <span className="font-plex text-[11px] text-[#6f88a8] w-6 text-center shrink-0">{e.played}</span>
-              <span className="font-plex text-[11px] text-[#6f88a8] w-5 text-center shrink-0">{e.won}</span>
-              <span className="font-plex text-[11px] text-[#6f88a8] w-5 text-center shrink-0">{e.drew}</span>
-              <span className="font-plex text-[11px] text-[#6f88a8] w-5 text-center shrink-0">{e.lost}</span>
-              <span className="font-plex text-[11px] text-[#6f88a8] w-7 text-center shrink-0">{formatGoalDiff(e.goalDiff)}</span>
-              <span className="font-plex text-[11px] text-[#6f88a8] w-8 text-center shrink-0">{formatPointsPerGame(e)}</span>
-              <span className={cn(
-                'font-plex text-[13px] font-bold w-[30px] text-right shrink-0',
-                crowned && i === 0 ? 'text-[#38bdf8]' : 'text-[#dff1ff]'
-              )}>
-                {e.points}
-              </span>
-            </div>
-          ))}
-        </div>
-        {overflowCount > 0 && (
-          <div className="mt-3 flex justify-center">
-            <button
-              onClick={(e) => { e.stopPropagation(); setShowAll(v => !v) }}
-              className="h-7 px-3 rounded border border-[#223a5c] font-plex text-[9.5px] font-bold uppercase tracking-[.12em] text-[#8ba4c4] hover:border-[#38bdf8] hover:text-white transition-colors"
-            >
-              {showAll ? 'See Less' : `See All (${entries.length})`}
-            </button>
-          </div>
-        )}
-      </div>
+      <FinalTable entries={quarter.entries ?? []} crowned={crowned} />
 
       {crowned && (
         <div className="border-t border-[#1b2c46] px-4 py-3.5">
@@ -214,13 +207,22 @@ function CompletedCardBody({
           </button>
         </div>
       )}
-    </Collapsible.Content>
+    </>
   )
 }
 
-// ── Quarter card body (in progress only) ──────────────────────────────────────
+// ── Quarter body (in progress only) ───────────────────────────────────────────
 
-function LiveCardBody({
+function EmptyTable({ message }: { message: string }) {
+  return (
+    <div className="px-4 py-2.5 flex items-center gap-3">
+      <div className="w-[3px] h-[26px] rounded-sm bg-[#38bdf8] opacity-50 shrink-0" />
+      <p className="font-inter-body text-xs leading-normal text-[#6f88a8]">{message}</p>
+    </div>
+  )
+}
+
+function LiveQuarterBody({
   table,
   standing,
 }: {
@@ -229,17 +231,12 @@ function LiveCardBody({
 }) {
   if (!table || table.entries.length === 0) {
     return (
-      <div className="border-t border-dashed border-[#223a5c] px-4 py-2.5 flex items-center gap-3">
-        <div className="w-[3px] h-[26px] rounded-sm bg-[#38bdf8] opacity-50 shrink-0" />
-        <p className="font-inter-body text-xs leading-normal text-[#6f88a8]">
-          The live table will appear here once the first game is played
-        </p>
-      </div>
+      <EmptyTable message="The live table will appear here once the first game is played" />
     )
   }
 
   return (
-    <div className="border-t border-[#1b2c46] px-4 py-3">
+    <div className="px-4 py-3">
       <div className="flex items-center gap-1 pb-2 mb-1 border-b border-[#17263c] font-plex text-[8.5px] font-bold uppercase tracking-[.16em] text-[#4f688a]">
         <span className="flex-1">Player</span>
         <QuarterTableColumnLabels size="page" />
@@ -254,126 +251,277 @@ function LiveCardBody({
   )
 }
 
-// ── Quarter card ──────────────────────────────────────────────────────────────
+// ── Annual body ───────────────────────────────────────────────────────────────
 
-function QuarterCard({
-  quarter,
-  anchorId,
-  isOpen,
-  onToggle,
+function AnnualBody({ annual, linkedPlayerName }: { annual: AnnualSummary; linkedPlayerName: string | null }) {
+  const [showAll, setShowAll] = useState(false)
+  const { entries, gamesLeft, gamesPlayed } = annual
+
+  if (entries.length === 0) {
+    return <EmptyTable message="The annual table will appear here once the first game is played" />
+  }
+  if (annual.status === 'completed') {
+    return <FinalTable entries={entries} crowned={Boolean(annual.champion)} />
+  }
+
+  const standing = getQuarterStanding(entries, linkedPlayerName)
+  return (
+    <div className="px-4 py-3">
+      <div className="flex items-center gap-1 pb-2 mb-1 border-b border-[#17263c] font-plex text-[8.5px] font-bold uppercase tracking-[.16em] text-[#4f688a]">
+        <span className="flex-1">Player</span>
+        <QuarterTableColumnLabels size="page" />
+      </div>
+      <QuarterTableRows
+        rows={buildQuarterTableRows(showAll ? entries : entries.slice(0, PAGE_SIZE), standing)}
+        highlightName={standing ? standing.entry.name : null}
+        size="page"
+      />
+      <SeeAllButton showAll={showAll} total={entries.length} onToggle={() => setShowAll(v => !v)} />
+      {gamesLeft > 0 && <QuarterProgress gamesLeft={gamesLeft} gamesTotal={gamesPlayed + gamesLeft} />}
+    </div>
+  )
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+
+/** A season card shows one quarter, or the whole year. */
+type SeasonView = 1 | 2 | 3 | 4 | 'year'
+
+const VIEWS: SeasonView[] = [1, 2, 3, 4, 'year']
+
+/** The leader's name, or null while nobody has played or the top two are level on every count. */
+function leaderOf(entries: QuarterlyEntry[]): string | null {
+  const [first, second] = entries
+  if (!first || first.played === 0) return null
+  return second && compareStandings(first, second) === 0 ? null : first.name
+}
+
+interface TabState {
+  /** Champion, or the leader while live. */
+  name: string | null
+  /** Shown under the label when there is no name. */
+  fallback: string
+  live: boolean
+  disabled: boolean
+}
+
+function quarterTab(quarter: QuarterSummary | undefined, liveTable: QuarterlyTableResult | null): TabState {
+  if (!quarter) return { name: null, fallback: '–', live: false, disabled: true }
+  if (quarter.status === 'upcoming') return { name: null, fallback: 'To come', live: false, disabled: true }
+  if (quarter.status === 'in_progress') {
+    return { name: liveTable ? leaderOf(liveTable.allEntries) : null, fallback: 'Live', live: true, disabled: false }
+  }
+  return { name: quarter.champion ?? null, fallback: '–', live: false, disabled: false }
+}
+
+function annualTab(annual: AnnualSummary): TabState {
+  const live = annual.status === 'in_progress'
+  return {
+    name: live ? leaderOf(annual.entries) : annual.champion ?? null,
+    fallback: live ? 'Live' : '–',
+    live,
+    disabled: false,
+  }
+}
+
+function SeasonTab({
+  id,
+  label,
+  longLabel,
+  tab,
+  selected,
+  onSelect,
+}: {
+  id: string
+  label: string
+  longLabel: string
+  tab: TabState
+  selected: boolean
+  onSelect: () => void
+}) {
+  const { name, fallback, live, disabled } = tab
+  const spoken = name ? `${longLabel}, ${name} ${live ? 'leads' : 'won'}` : longLabel
+  return (
+    <button
+      id={id}
+      type="button"
+      onClick={onSelect}
+      disabled={disabled}
+      aria-pressed={selected}
+      aria-label={spoken}
+      className={cn(
+        'min-w-0 min-h-[58px] scroll-mt-24 flex flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd3fc]',
+        selected
+          ? 'border-[#38bdf8] bg-[#38bdf8] text-[#05101d]'
+          : 'border-[#223a5c] bg-[#0c1728] text-[#f4f9ff] hover:border-[#38bdf8]',
+        disabled && 'border-dashed border-[#1b2c46] bg-transparent text-[#4f688a] hover:border-[#1b2c46]',
+      )}
+    >
+      <span className="font-plex text-[13px] font-bold leading-none">{label}</span>
+      <span className={cn(
+        'flex max-w-full items-center gap-1 font-inter-body text-[11px] font-medium',
+        !selected && (disabled ? 'text-[#4f688a]' : live ? 'text-[#7dd3fc]' : name ? 'text-[#bef264]' : 'text-[#6f88a8]'),
+      )}>
+        {live && (
+          <span className={cn('size-[5px] shrink-0 rounded-full', selected ? 'bg-[#05101d]' : 'bg-[#38bdf8]')} />
+        )}
+        <span className="truncate">{name ? name.split(' ')[0] : fallback}</span>
+      </span>
+    </button>
+  )
+}
+
+// ── Season card ───────────────────────────────────────────────────────────────
+
+function SeasonCard({
+  season,
+  view,
+  onViewChange,
   leagueName,
   leagueSlug,
   liveTable,
   standing,
-  shareUrl,
+  linkedPlayerName,
+  shareUrls,
 }: {
-  quarter: QuarterSummary
-  anchorId: string
-  isOpen: boolean
-  onToggle: () => void
+  season: HonoursYear
+  /** null keeps the card to its tabs. */
+  view: SeasonView | null
+  onViewChange: (view: SeasonView | null) => void
   leagueName: string
   leagueSlug: string
   liveTable: QuarterlyTableResult | null
   standing: QuarterStanding | null
-  shareUrl?: string
+  linkedPlayerName: string | null
+  shareUrls: Record<string, string>
 }) {
-  const { status, q, seasonName, champion } = quarter
-  const subtitle = quarterSubtitle(quarter)
+  const { year, annual } = season
+  const quarter = season.quarters.find(s => s.q === view)
+  const heading = view === 'year'
+    ? {
+        title: annual.status === 'in_progress' ? 'Full year so far' : 'Full year',
+        subtitle: `${year} · ${annual.gamesPlayed} ${annual.gamesPlayed === 1 ? 'game' : 'games'} played`,
+        status: annual.status,
+      }
+    : quarter && { title: `${quarter.seasonName} quarter`, subtitle: quarterSubtitle(quarter), status: quarter.status }
 
-  if (status === 'upcoming') {
-    return (
-      <div id={anchorId} className="rounded-xl border border-dashed border-[#1b2c46] bg-[#060b14] opacity-55">
-        <div className="w-full flex items-center gap-3 px-4 py-3">
-          <QAvatar q={q} status={status} />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold tracking-[-.01em] text-[#8ba4c4]">{seasonName} quarter</p>
-            <p className="mt-[3px] font-plex text-[9px] uppercase tracking-[.12em] text-[#6f88a8] truncate">{subtitle}</p>
-          </div>
-          <StatusPill status={status} />
-        </div>
-      </div>
-    )
-  }
-
-  if (status === 'in_progress') {
-    // During holdover the sidebar table shows last quarter, so only use it when
-    // it is this quarter's.
-    const table = liveTable && !liveTable.isHoldover
-      && liveTable.displayQ === q && liveTable.displayYear === quarter.year
-      ? liveTable
-      : null
-    return (
-      <div id={anchorId} className="rounded-xl border border-[#38bdf8]/35 bg-[#0a1421] shadow-[0_18px_44px_rgba(0,0,0,.42)]">
-        <div className="w-full flex items-center gap-3 px-4 py-3">
-          <QAvatar q={q} status={status} />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold tracking-[-.01em] text-[#f4f9ff]">{seasonName} quarter</p>
-            <p className="mt-[3px] font-plex text-[9px] uppercase tracking-[.12em] text-[#6f88a8] truncate">{subtitle}</p>
-          </div>
-          <StatusPill status={status} />
-        </div>
-        <LiveCardBody table={table} standing={standing} />
-      </div>
-    )
-  }
-
-  // Completed — collapsible
   return (
-    <Collapsible.Root open={isOpen} onOpenChange={onToggle}>
-      <div id={anchorId} className={cn(
-        'rounded-xl border bg-[#0a1421] transition-colors duration-150 scroll-mt-4',
-        isOpen
-          ? 'border-[#2c4a72] shadow-[0_18px_44px_rgba(0,0,0,.42)]'
-          : 'border-[#1b2c46] hover:border-[#2c4a72]'
-      )}>
-        <Collapsible.Trigger asChild>
-          <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8] cursor-pointer">
-            <QAvatar q={q} status={status} />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold tracking-[-.01em] text-[#f4f9ff]">{seasonName} quarter</p>
-              <p className="mt-[3px] font-plex text-[9px] uppercase tracking-[.12em] text-[#6f88a8] truncate">{subtitle}</p>
-            </div>
-            <StatusPill status={status} />
-            <ChevronDown className={cn(
-              'h-[15px] w-[15px] text-[#6f88a8] shrink-0 transition-transform duration-200',
-              isOpen && 'rotate-180'
-            )} />
-          </button>
-        </Collapsible.Trigger>
-        <CompletedCardBody quarter={quarter} leagueName={leagueName} leagueSlug={leagueSlug} shareUrl={shareUrl} />
+    <section
+      aria-label={`${year} season`}
+      className={cn(
+        'overflow-hidden rounded-xl border bg-[#0a1421]',
+        heading ? 'border-[#2c4a72] shadow-[0_18px_44px_rgba(0,0,0,.42)]' : 'border-[#1b2c46]',
+      )}
+    >
+      <div className="p-3.5">
+        <div className="flex items-baseline justify-between px-0.5 mb-2.5">
+          <h2 className="text-[17px] font-bold tracking-[-.02em] text-[#f4f9ff]">{year} Season</h2>
+          <span className="font-plex text-[9px] font-bold uppercase tracking-[.18em] text-[#6f88a8]">
+            {season.completedCount} of 4 complete
+          </span>
+        </div>
+        <div role="group" aria-label={`${year} quarters and full year`} className="grid grid-cols-[repeat(4,minmax(0,1fr))_1px_minmax(0,1fr)] gap-[5px]">
+          {VIEWS.map(v => {
+            const isYear = v === 'year'
+            const tab = isYear
+              ? annualTab(annual)
+              : quarterTab(season.quarters.find(s => s.q === v), tableFor(liveTable, year, v))
+            return (
+              <Fragment key={v}>
+                {isYear && <span aria-hidden className="my-2 bg-[#223a5c]" />}
+                <SeasonTab
+                  id={isYear ? `y-${year}` : `q-${year}-${v}`}
+                  label={isYear ? 'Year' : `Q${v}`}
+                  longLabel={isYear ? `Full year ${year}` : `Q${v} ${year}`}
+                  tab={tab}
+                  selected={view === v}
+                  onSelect={() => onViewChange(view === v ? null : v)}
+                />
+              </Fragment>
+            )
+          })}
+        </div>
       </div>
-    </Collapsible.Root>
+
+      {heading && (
+        <>
+          <div className="flex items-center gap-3 border-b border-[#1b2c46] px-4 pb-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold tracking-[-.01em] text-[#f4f9ff]">{heading.title}</p>
+              <p className="mt-[3px] font-plex text-[9px] uppercase tracking-[.12em] text-[#6f88a8] truncate">{heading.subtitle}</p>
+            </div>
+            <StatusPill status={heading.status} />
+          </div>
+          {/* Keyed by view so See All and Copied never carry over to another table. */}
+          {view === 'year' && <AnnualBody key="year" annual={annual} linkedPlayerName={linkedPlayerName} />}
+          {quarter?.status === 'in_progress' && (
+            <LiveQuarterBody key={quarter.q} table={tableFor(liveTable, year, quarter.q)} standing={standing} />
+          )}
+          {quarter?.status === 'completed' && (
+            <CompletedQuarterBody
+              key={quarter.q}
+              quarter={quarter}
+              leagueName={leagueName}
+              leagueSlug={leagueSlug}
+              shareUrl={shareUrls[quarterShareKey(quarter)]}
+            />
+          )}
+        </>
+      )}
+    </section>
   )
+}
+
+/**
+ * The live table when it is this quarter's. During holdover the sidebar table
+ * shows last quarter, so it is not.
+ */
+function tableFor(liveTable: QuarterlyTableResult | null, year: number, q: number): QuarterlyTableResult | null {
+  return liveTable && !liveTable.isHoldover && liveTable.displayQ === q && liveTable.displayYear === year
+    ? liveTable
+    : null
 }
 
 // ── Section ───────────────────────────────────────────────────────────────────
 
-export function HonoursSection({ data, leagueName, leagueSlug, liveTable = null, standing = null, shareUrls = {} }: HonoursSectionProps) {
-  const [openKey, setOpenKey] = useState<string | null>(() => {
-    for (const yearGroup of data) {
-      for (const q of yearGroup.quarters) {
-        if (q.status === 'completed') return `${q.year}-${q.q}`
-      }
-    }
-    return null
-  })
+type OpenViews = Record<number, SeasonView | null>
 
-  // Deep-link: a shared quarter link (…/honours#q-<year>-<q>) opens that
-  // quarter card expanded and scrolls it into view on load.
+/**
+ * The page opens on the live quarter. Before its first game that table is empty,
+ * so the last completed quarter opens instead, whichever year it was in.
+ */
+function initialViews(data: HonoursYear[], liveTable: QuarterlyTableResult | null): OpenViews {
+  const quarters = data.flatMap(y => y.quarters)
+  const live = quarters.find(s => s.status === 'in_progress')
+  const liveHasGames = live && (tableFor(liveTable, live.year, live.q)?.allEntries.some(e => e.played > 0) ?? false)
+  const latest = quarters
+    .filter(s => s.status === 'completed')
+    .sort((a, b) => b.year - a.year || b.q - a.q)[0]
+  const open = liveHasGames ? live : latest ?? live
+  return open ? { [open.year]: open.q as SeasonView } : {}
+}
+
+export function HonoursSection({ data, leagueName, leagueSlug, liveTable = null, standing = null, linkedPlayerName = null, shareUrls = {} }: HonoursSectionProps) {
+  const [views, setViews] = useState<OpenViews>(() => initialViews(data, liveTable))
+
+  // Deep links: a shared quarter (…/honours#q-<year>-<q>) or a full year
+  // (…/honours#y-<year>) opens that table and scrolls its card into view on load.
   useEffect(() => {
-    const match = window.location.hash.replace(/^#/, '').match(/^q-(\d+)-(\d+)$/)
+    const match = window.location.hash.match(/^#(?:q-(\d+)-([1-4])|y-(\d+))$/)
     if (!match) return
-    const key = `${match[1]}-${match[2]}`
-    const exists = data.some((yearGroup) =>
-      yearGroup.quarters.some((q) => `${q.year}-${q.q}` === key)
-    )
+    const year = Number(match[1] ?? match[3])
+    const view = match[2] ? (Number(match[2]) as SeasonView) : 'year'
+    const season = data.find(y => y.year === year)
+    const exists = view === 'year'
+      ? Boolean(season)
+      : season?.quarters.some(s => s.q === view && s.status !== 'upcoming')
     if (!exists) return
-    // The hash is only readable after hydration, so open the card from a
-    // frame callback, then wait a frame for it to expand before scrolling.
+    // The hash is only readable after hydration, so open the table from a
+    // frame callback, then wait a frame for it to render before scrolling.
     requestAnimationFrame(() => {
-      setOpenKey(key)
+      setViews(prev => ({ ...prev, [year]: view }))
       requestAnimationFrame(() => {
-        document.getElementById(`q-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
     })
   }, [data])
@@ -387,39 +535,20 @@ export function HonoursSection({ data, leagueName, leagueSlug, liveTable = null,
   }
 
   return (
-    <div className="flex flex-col">
-      {data.map((yearGroup) => (
-        <div key={yearGroup.year} className="first:mt-0 mt-[26px]">
-          {/* Year header */}
-          <div className="flex items-baseline justify-between px-1 mb-2.5">
-            <span className="text-[17px] font-bold tracking-[-.02em] text-[#f4f9ff]">
-              {yearGroup.year} Season
-            </span>
-            <span className="font-plex text-[9px] font-bold uppercase tracking-[.18em] text-[#6f88a8]">
-              {yearGroup.completedCount} of 4 complete
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {yearGroup.quarters.map((quarter) => {
-              const key = quarterShareKey(quarter)
-              return (
-                <QuarterCard
-                  key={key}
-                  quarter={quarter}
-                  anchorId={`q-${key}`}
-                  isOpen={openKey === key}
-                  onToggle={() => setOpenKey(openKey === key ? null : key)}
-                  leagueName={leagueName}
-                  leagueSlug={leagueSlug}
-                  liveTable={liveTable}
-                  standing={standing}
-                  shareUrl={shareUrls[key]}
-                />
-              )
-            })}
-          </div>
-        </div>
+    <div className="flex flex-col gap-[18px]">
+      {data.map(season => (
+        <SeasonCard
+          key={season.year}
+          season={season}
+          view={views[season.year] ?? null}
+          onViewChange={view => setViews(prev => ({ ...prev, [season.year]: view }))}
+          leagueName={leagueName}
+          leagueSlug={leagueSlug}
+          liveTable={liveTable}
+          standing={standing}
+          linkedPlayerName={linkedPlayerName}
+          shareUrls={shareUrls}
+        />
       ))}
     </div>
   )

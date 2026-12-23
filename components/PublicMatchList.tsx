@@ -5,7 +5,8 @@ import { MatchCard } from '@/components/MatchCard'
 import { MonthDivider } from '@/components/MonthDivider'
 import { YearDivider } from '@/components/YearDivider'
 import { QuarterCelebration } from '@/components/QuarterCelebration'
-import { celebratedQuarterStartingAt, type ResultsCelebration } from '@/lib/sidebar-stats'
+import { YearCelebration } from '@/components/YearCelebration'
+import { celebratedQuarterStartingAt, crownedYearStartingAt, type ResultsCelebration } from '@/lib/sidebar-stats'
 import { getLatestResultWeek, getMonthKey, formatMonthYear, getPlayedWeeks, quarterShareKey, sortWeeks } from '@/lib/utils'
 import type { Week } from '@/lib/types'
 
@@ -46,12 +47,16 @@ export function PublicMatchList({ weeks, celebration = null, leagueName, leagueS
         const celebratedQuarter = celebration
           ? celebratedQuarterStartingAt(visibleWeeks, index, celebration.quarters)
           : null
+        const crownedYear = celebration ? crownedYearStartingAt(visibleWeeks, index, celebration.years) : null
         const isMostRecent =
           week.status === 'played' &&
           week.season === mostRecentResult?.season &&
           week.week === mostRecentResult?.week
         return (
           <Fragment key={week.id ?? `${week.season}-${week.week}`}>
+            {celebration && crownedYear && (
+              <YearCelebration annual={crownedYear} leagueSlug={celebration.leagueSlug} />
+            )}
             {celebration && celebratedQuarter && (
               <QuarterCelebration
                 quarter={celebratedQuarter}

@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { HonoursSection } from '@/components/HonoursSection'
 import { computeAllQuarters, computeQuarterlyTable, getQuarterStanding } from '@/lib/sidebar-stats'
 import type { Week } from '@/lib/types'
@@ -26,6 +26,7 @@ function renderHonours(weeks: Week[], now: Date, linkedName: string | null = nul
       leagueSlug="craft-football"
       liveTable={liveTable}
       standing={standing}
+      linkedPlayerName={linkedName}
     />
   )
 }
@@ -63,6 +64,7 @@ describe('HonoursSection in-progress quarter', () => {
   it('shows a message instead of a table before any game is played', () => {
     // Q3 has started with nothing played; the sidebar holds over Q2.
     renderHonours([played(18, '07 May 2026', TEAM_A, TEAM_B)], new Date(2026, 6, 2))
+    fireEvent.click(screen.getByRole('button', { name: 'Q3 2026' }))
     expect(screen.getByText('The live table will appear here once the first game is played')).toBeInTheDocument()
   })
 
@@ -70,7 +72,7 @@ describe('HonoursSection in-progress quarter', () => {
     const weeks = ['09 Apr 2026', '16 Apr 2026', '23 Apr 2026', '30 Apr 2026', '07 May 2026']
       .map((date, i) => played(14 + i, date, TEAM_A, TEAM_B))
     renderHonours(weeks, new Date(2026, 6, 2))
-    // Q2 is the completed card, open by default.
+    // Q3 has no games yet, so the page opens on Q2.
     expect(screen.getByText('Iron Man')).toBeInTheDocument()
     expect(screen.getByText(/See All \(12\)/)).toBeInTheDocument()
     expect(screen.getByText('Share the glory')).toBeInTheDocument()
@@ -93,9 +95,13 @@ describe('HonoursSection in-progress quarter', () => {
       played(27, '02 Jul 2026', TEAM_A, TEAM_B), // live Q3
     ]
     renderHonours(weeks, new Date(2026, 6, 8))
-    expect(screen.getAllByText('PPG')).toHaveLength(2)
     // Winners on 3.00 PPG, losers on 0.00, in both tables.
-    expect(screen.getAllByText('3.00').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getAllByText('0.00').length).toBeGreaterThanOrEqual(2)
+    for (const name of [/^Q3 2026/, /^Q2 2026/]) {
+      const tab = screen.getByRole('button', { name })
+      if (tab.getAttribute('aria-pressed') === 'false') fireEvent.click(tab)
+      expect(screen.getAllByText('PPG')).toHaveLength(1)
+      expect(screen.getAllByText('3.00').length).toBeGreaterThanOrEqual(2)
+      expect(screen.getAllByText('0.00').length).toBeGreaterThanOrEqual(2)
+    }
   })
 })

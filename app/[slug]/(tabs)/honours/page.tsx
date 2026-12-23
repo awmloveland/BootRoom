@@ -43,11 +43,12 @@ export default async function HonoursPage({ params }: Props) {
 
   // The in-progress quarter shows the same live table as the sidebar.
   const now = leagueNow()
-  const liveTable = computeQuarterlyTable(weeks, now, dayNameToIndex(game.day ?? null) ?? undefined)
+  const leagueDay = dayNameToIndex(game.day ?? null) ?? undefined
+  const liveTable = computeQuarterlyTable(weeks, now, leagueDay)
   // claim.playerName is only set for an approved claim.
   const standing = getQuarterStanding(liveTable.allEntries, claim.playerName)
 
-  const data = computeAllQuarters(weeks, now)
+  const data = computeAllQuarters(weeks, now, leagueDay)
 
   return (
     <>
@@ -59,6 +60,7 @@ export default async function HonoursPage({ params }: Props) {
           data={data}
           liveTable={liveTable}
           standing={standing}
+          linkedPlayerName={claim.playerName}
           leagueName={game.name}
           leagueSlug={slug}
           shareUrls={quarterShareUrls(slug, leagueId, celebratedFrom(data))}

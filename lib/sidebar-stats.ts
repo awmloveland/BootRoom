@@ -160,6 +160,25 @@ export interface HonoursYear {
   year: number
   completedCount: number
   quarters: QuarterSummary[]
+  /** Every quarter of the year added together. */
+  annual: AnnualSummary
+}
+
+/** A year needs this many crowned quarters to crown a champion of its own: with one, it would only repeat that quarter's. */
+export const MIN_CROWNED_QUARTERS = 2
+
+export interface AnnualSummary {
+  year: number
+  status: 'in_progress' | 'completed'
+  /** The full sorted annual table, ranked by the same rules as a quarter's. */
+  entries: QuarterlyEntry[]
+  gamesPlayed: number
+  /** Game days still to come this year; 0 once the year is complete. */
+  gamesLeft: number
+  /** Set once the year is complete with every week settled and MIN_CROWNED_QUARTERS quarters crowned. */
+  champion?: string
+  /** The champions of the year's crowned quarters, Q1 first. */
+  quarterChampions: { q: number; name: string }[]
 }
 
 function quarterOf(d: Date): { q: number; year: number } {
@@ -388,7 +407,35 @@ export function getLastResult(weeks: Week[]): Week | null {
 
 const SEASON_NAMES: Record<number, string> = { 1: 'Winter', 2: 'Spring', 3: 'Summer', 4: 'Autumn' }
 
-export function computeAllQuarters(weeks: Week[], now: Date = leagueNow()): HonoursYear[] {
+/**
+ * The annual table for one year. The current year completes with its Q4, so the
+ * champion is crowned on the final result rather than on New Year's Day.
+ */
+function buildAnnual(year: number, quarters: QuarterSummary[], weeks: Week[], now: Date, gameDay: number | null): AnnualSummary {
+  const yearWeeks = weeks.filter(w => parseWeekDate(w.date).getFullYear() === year)
+  const entries = computeStandings(yearWeeks)
+  const quarterChampions = quarters
+    .flatMap(s => (s.champion ? [{ q: s.q, name: s.champion }] : []))
+    .sort((a, b) => a.q - b.q)
+
+  const isOver = year < now.getFullYear() || quarters.some(s => s.q === 4 && s.status === 'completed')
+  const allSettled = !yearWeeks.some(w => w.status === 'unrecorded' || w.status === 'scheduled')
+  const crowned = isOver && allSettled && quarterChampions.length >= MIN_CROWNED_QUARTERS
+
+  return {
+    year,
+    status: isOver ? 'completed' : 'in_progress',
+    entries,
+    gamesPlayed: yearWeeks.filter(w => w.status === 'played').length,
+    // Counted from today to the end of Q4, so it spans every quarter still to come.
+    gamesLeft: isOver || gameDay === null ? 0 : gamesLeftInQuarter(4, year, gameDay, now, weeks),
+    champion: crowned ? entries[0]?.name : undefined,
+    quarterChampions,
+  }
+}
+
+/** `leagueDay` is the league's set game day (0=Sun…6=Sat), used to count the year's remaining games; inferred from results when absent. */
+export function computeAllQuarters(weeks: Week[], now: Date = leagueNow(), leagueDay?: number): HonoursYear[] {
   const { year: currentYear } = quarterOf(now)
   const gameDay = inferGameDay(weeks)
 
@@ -528,6 +575,7 @@ export function computeAllQuarters(weeks: Week[], now: Date = leagueNow()): Hono
       year,
       completedCount: summaries.filter(s => s.status === 'completed').length,
       quarters: summaries,
+      annual: buildAnnual(year, summaries, weeks, now, leagueDay ?? gameDay),
     })
   }
 
@@ -587,9 +635,19 @@ export function celebratedFrom(years: HonoursYear[]): QuarterSummary[] {
     .sort((a, b) => b.year - a.year || b.q - a.q)
 }
 
+/** Completed years with a champion of their own, newest first. */
+export function crownedYearsFrom(years: HonoursYear[]): AnnualSummary[] {
+  return years
+    .map(y => y.annual)
+    .filter(a => Boolean(a.champion))
+    .sort((a, b) => b.year - a.year)
+}
+
 /** Everything the results lists need to render the celebration cards. */
 export interface ResultsCelebration {
   quarters: QuarterSummary[]
+  /** Years with a Champion of the Year, each shown above its last quarter's card. */
+  years?: AnnualSummary[]
   leagueName: string
   leagueSlug: string
   /** Signed share links keyed by quarterShareKey; missing keys share the plain link. */
@@ -608,6 +666,18 @@ export function celebratedQuarterStartingAt(
 ): QuarterSummary | null {
   const inQuarter = (w: Week, q: QuarterSummary) => weekInQuarter(w, q.q, q.year)
   return quarters.find(q => inQuarter(weeks[index], q) && (index === 0 || !inQuarter(weeks[index - 1], q))) ?? null
+}
+
+/** The crowned year whose first listed week is `weeks[index]`, or null: the same slot rule as the quarter cards. */
+export function crownedYearStartingAt(
+  weeks: Week[],
+  index: number,
+  years: AnnualSummary[] = [],
+): AnnualSummary | null {
+  const yearOf = (w: Week) => parseWeekDate(w.date).getFullYear()
+  const year = yearOf(weeks[index])
+  if (index > 0 && yearOf(weeks[index - 1]) === year) return null
+  return years.find(y => y.year === year) ?? null
 }
 
 // ─── computeTeamAB ────────────────────────────────────────────────────────────

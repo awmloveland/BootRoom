@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Trophy } from 'lucide-react'
-import { cn, buildQuarterShareText, buildResultHeadline, shareOrCopy, withShareLink } from '@/lib/utils'
+import { cn, buildQuarterShareText, buildResultHeadline, formatChampionRecord, shareOrCopy, withShareLink } from '@/lib/utils'
 import type { FinalGameShare } from '@/lib/utils'
 import type { QuarterSummary } from '@/lib/sidebar-stats'
 
@@ -33,13 +33,7 @@ export function QuarterCelebration({ quarter, leagueName, leagueSlug, variant, s
     }
   }
 
-  const record = champion
-    ? [
-        `${champion.points} pts`,
-        `${champion.won} ${champion.won === 1 ? 'win' : 'wins'}`,
-        champion.drew > 0 ? `${champion.drew} ${champion.drew === 1 ? 'draw' : 'draws'}` : null,
-      ].filter(Boolean).join(' · ')
-    : ''
+  const record = champion ? formatChampionRecord(champion) : ''
 
   return (
     <div className={cn(

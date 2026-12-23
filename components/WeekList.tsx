@@ -7,7 +7,8 @@ import { MonthDivider } from '@/components/MonthDivider'
 import { YearDivider } from '@/components/YearDivider'
 import { NameGuestModal } from '@/components/NameGuestModal'
 import { QuarterCelebration } from '@/components/QuarterCelebration'
-import { celebratedQuarterStartingAt, type ResultsCelebration } from '@/lib/sidebar-stats'
+import { YearCelebration } from '@/components/YearCelebration'
+import { celebratedQuarterStartingAt, crownedYearStartingAt, type ResultsCelebration } from '@/lib/sidebar-stats'
 import { getLatestResultWeek, getMonthKey, formatMonthYear, quarterShareKey } from '@/lib/utils'
 import type { Mentality, Player, Strength, Week } from '@/lib/types'
 
@@ -121,9 +122,13 @@ export function WeekList({
         const celebratedQuarter = celebration
           ? celebratedQuarterStartingAt(visibleWeeks, index, celebration.quarters)
           : null
+        const crownedYear = celebration ? crownedYearStartingAt(visibleWeeks, index, celebration.years) : null
         const isMostRecent = week.season === mostRecent?.season && week.week === mostRecent?.week
         return (
           <Fragment key={week.id ?? `${week.season}-${week.week}`}>
+            {celebration && crownedYear && (
+              <YearCelebration annual={crownedYear} leagueSlug={celebration.leagueSlug} />
+            )}
             {celebration && celebratedQuarter && (
               <QuarterCelebration
                 quarter={celebratedQuarter}

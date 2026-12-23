@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react'
 import { WeekList } from '@/components/WeekList'
 import { PublicMatchList } from '@/components/PublicMatchList'
 import type { Week, WeekStatus } from '@/lib/types'
-import type { QuarterSummary } from '@/lib/sidebar-stats'
+import type { AnnualSummary, QuarterSummary } from '@/lib/sidebar-stats'
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }))
 jest.mock('@/components/MatchCard', () => ({
@@ -16,6 +16,9 @@ jest.mock('@/components/QuarterCelebration', () => ({
   QuarterCelebration: ({ quarter }: { quarter: QuarterSummary }) => (
     <div data-testid="celebration">{`Q${quarter.q} ${quarter.year}`}</div>
   ),
+}))
+jest.mock('@/components/YearCelebration', () => ({
+  YearCelebration: ({ annual }: { annual: AnnualSummary }) => <div data-testid={`year-${annual.year}`} />,
 }))
 
 function makeWeek(weekNum: number, date: string, status: WeekStatus): Week {
@@ -85,5 +88,23 @@ describe('quarter celebration placement in the results list', () => {
         .toEqual(['Q3 2026', 'Q2 2026', 'Q1 2026'])
       list.unmount()
     }
+  })
+
+  it('renders the Champion of the Year above the year\'s last quarter card', () => {
+    const list: Week[] = [
+      makeWeek(1, '04 Jan 2027', 'played'),
+      makeWeek(52, '28 Dec 2026', 'played'),
+      makeWeek(51, '21 Dec 2026', 'played'),
+      makeWeek(39, '28 Sep 2026', 'played'),
+    ]
+    const q4 = { ...quarter, q: 4 } as QuarterSummary
+    const withYear = { ...celebration, quarters: [q4, quarter], years: [{ year: 2026 } as AnnualSummary] }
+    const expected = ['week-1', 'year-2026', 'celebration', 'week-52', 'week-51', 'celebration', 'week-39']
+
+    const members = render(<WeekList weeks={list} celebration={withYear} />)
+    expect(order(members.container)).toEqual(expected)
+    members.unmount()
+    const guests = render(<PublicMatchList weeks={list} celebration={withYear} />)
+    expect(order(guests.container)).toEqual(expected)
   })
 })
