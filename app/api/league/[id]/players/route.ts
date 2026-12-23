@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { dbErrorResponse, requireLeagueAdmin, rpcErrorResponse } from '@/lib/apiAuth'
 import { revalidateLeague } from '@/lib/leagueCache'
 import { ratingToStrength, strengthToRating } from '@/lib/strength'
@@ -22,7 +23,8 @@ export async function GET(
       .eq('game_id', id)
       .order('name', { ascending: true }),
     supabase.rpc('get_league_members', { p_game_id: id }),
-    supabase.rpc('get_player_stats_public', { p_game_id: id }),
+    // Service client: the stats function carries strengths, so only the server may call it.
+    createServiceClient().rpc('get_player_stats_public', { p_game_id: id }),
   ])
 
   if (playersResult.error) {

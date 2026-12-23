@@ -21,7 +21,7 @@ export function LandingFooter() {
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-1 font-inter-body text-sm text-[#8ba4c4]">
         {LINKS.map((link) => (
-          <a key={link.href} href={link.href} className={linkClass}>{link.label}</a>
+          <Link key={link.href} href={link.href} className={linkClass}>{link.label}</Link>
         ))}
         <Link href="/team-picker" className={linkClass}>Free team picker</Link>
         <LoginLink className={linkClass}>Log in</LoginLink>

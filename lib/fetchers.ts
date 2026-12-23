@@ -9,6 +9,7 @@ import { DEFAULT_FEATURES } from '@/lib/defaults'
 import { isPlatformAdmin } from '@/lib/platform'
 import type { GameRole, LeagueFeature, NavSession, Player, Week, JoinRequestStatus, PendingJoinRequest, PendingRequestSummary, PlayerClaimStatus, LeagueMember, PlayerAttribute, PlayerClaim } from '@/lib/types'
 import { ratingToStrength } from '@/lib/strength'
+import { resolveVisibilityTier } from '@/lib/roles'
 import { parseLineupMetadata } from '@/lib/lineupMetadata'
 import { LEAGUE_CACHE_SECONDS, leagueTag, leagueSlugTag } from '@/lib/leagueCache'
 import { UUID_RE } from '@/lib/shareLinks'
@@ -169,9 +170,24 @@ async function readPlayerStats(leagueId: string): Promise<Player[]> {
   }))
 }
 
-export const getPlayerStats = cache((leagueId: string): Promise<Player[]> =>
+const cachedPlayerStats = (leagueId: string): Promise<Player[]> =>
   unstable_cache(readPlayerStats, ['player-stats', leagueId], { tags: [leagueTag(leagueId)], revalidate: LEAGUE_CACHE_SECONDS })(leagueId)
-)
+
+/**
+ * Whether the person making this request is a creator or admin of the league.
+ * Strength labels are for admins only, so the readers below hide them from
+ * everyone else before the data can reach a page or a browser.
+ */
+async function viewerIsAdmin(leagueId: string): Promise<boolean> {
+  const { userRole } = await getAuthAndRole(leagueId)
+  return resolveVisibilityTier(userRole) === 'admin'
+}
+
+/** The league's players and stats. Only admins get each player's strength; everyone else gets null (unrated). */
+export const getPlayerStats = cache(async (leagueId: string): Promise<Player[]> => {
+  const [players, isAdmin] = await Promise.all([cachedPlayerStats(leagueId), viewerIsAdmin(leagueId)])
+  return isAdmin ? players : players.map((p) => ({ ...p, strength: null }))
+})
 
 // ── Weeks ─────────────────────────────────────────────────────────────────────
 
@@ -400,9 +416,30 @@ async function readWeeks(leagueId: string): Promise<Week[]> {
 // Fetches all weeks in all statuses — pages filter in-memory as needed.
 // Includes 'scheduled' so the results page can derive nextWeek without a
 // separate DB query.
-export const getWeeks = cache((leagueId: string): Promise<Week[]> =>
-  unstable_cache(readWeeks, ['weeks', leagueId], { tags: [leagueTag(leagueId)], revalidate: LEAGUE_CACHE_SECONDS })(leagueId)
-)
+//
+// A saved line-up remembers each guest's and new player's strength, and every
+// player's rating as the team builder saw it. Those are for admins only.
+export const getWeeks = cache(async (leagueId: string): Promise<Week[]> => {
+  const [weeks, isAdmin] = await Promise.all([
+    unstable_cache(readWeeks, ['weeks', leagueId], { tags: [leagueTag(leagueId)], revalidate: LEAGUE_CACHE_SECONDS })(leagueId),
+    viewerIsAdmin(leagueId),
+  ])
+  return isAdmin ? weeks : weeks.map(withoutStrengths)
+})
+
+/** The week without any one player's strength or rating. Team totals stay. */
+function withoutStrengths(week: Week): Week {
+  const meta = week.lineupMetadata
+  if (!meta) return week
+  return {
+    ...week,
+    lineupMetadata: {
+      guests: meta.guests.map((g) => ({ ...g, strength: 'average' as const })),
+      new_players: meta.new_players.map((p) => ({ ...p, strength: 'average' as const })),
+      ...(meta.autoPick && { autoPick: meta.autoPick }),
+    },
+  }
+}
 
 // ── Unrecorded week ───────────────────────────────────────────────────────────
 
@@ -443,7 +480,10 @@ export async function ensureUnrecordedWeek(
   // Null means another request created the row and the cached list is behind
   // it. Re-read once, uncached, for this request; the cache catches up within
   // LEAGUE_CACHE_SECONDS.
-  if (!newId) return readWeeks(leagueId)
+  if (!newId) {
+    const fresh = await readWeeks(leagueId)
+    return (await viewerIsAdmin(leagueId)) ? fresh : fresh.map(withoutStrengths)
+  }
 
   return sortWeeks([
     ...weeks,
