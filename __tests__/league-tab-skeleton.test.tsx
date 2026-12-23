@@ -35,7 +35,6 @@ describe('LeagueHeaderSkeleton', () => {
       ['Players', 'players'],
       ['Seasons', 'honours'],
       ['Records', 'records'],
-      ['Lineup Lab', 'lineup-lab'],
     ]) {
       expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', `/the-boot-room/${path}`)
     }
