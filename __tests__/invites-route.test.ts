@@ -50,6 +50,13 @@ describe('POST /api/invites', () => {
     expect(rpc).toHaveBeenCalledWith('is_game_admin', { p_game_id: 'g1' })
   })
 
+  it('answers 400 when the role is missing, instead of minting an admin invite', async () => {
+    setup({ id: 'u1', email: 'a@example.com' }, true)
+    const res = await createInvite(post({ gameId: 'g1' }))
+    expect(res.status).toBe(400)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
   it('builds the invite link on the site domain, ignoring a forged Origin', async () => {
     setup({ id: 'u1', email: 'a@example.com' }, true)
     const upsert = jest.fn().mockResolvedValue({ error: null })

@@ -31,7 +31,7 @@ export async function PATCH(
   if ('response' in gate) return gate.response
   const supabase = await createClient()
 
-  const body = await request.json()
+  const body = await request.json().catch(() => null)
   const action = typeof body?.action === 'string' ? body.action : ''
   const targetUserId = typeof body?.user_id === 'string' ? body.user_id : ''
 

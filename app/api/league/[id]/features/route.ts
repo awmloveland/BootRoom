@@ -33,24 +33,40 @@ export async function PATCH(
   if ('response' in gate) return gate.response
   const supabase = await createClient()
 
-  const body = await request.json()
-  const updates: {
+  const body = await request.json().catch(() => null)
+  const updates: unknown[] = Array.isArray(body) ? body : [body]
+  const known = new Set<string>(DEFAULT_FEATURES.map((f) => f.feature))
+  const isConfig = (v: unknown) => v === undefined || v === null || (typeof v === 'object' && !Array.isArray(v))
+
+  const rows: {
+    game_id: string
     feature: FeatureKey
     enabled: boolean
-    config?: object | null
+    config: object | null
     public_enabled: boolean
-    public_config?: object | null
-  }[] = Array.isArray(body) ? body : [body]
-
-  const rows = updates.map((u) => ({
-    game_id: id,
-    feature: u.feature,
-    enabled: u.enabled,
-    config: u.config ?? null,
-    public_enabled: u.public_enabled,
-    public_config: u.public_config ?? null,
-    updated_at: new Date().toISOString(),
-  }))
+    public_config: object | null
+    updated_at: string
+  }[] = []
+  for (const update of updates) {
+    const u = (update ?? {}) as Record<string, unknown>
+    // Only flags the app defines: anything else would be a row nothing reads.
+    if (
+      typeof u.feature !== 'string' || !known.has(u.feature)
+      || typeof u.enabled !== 'boolean' || typeof u.public_enabled !== 'boolean'
+      || !isConfig(u.config) || !isConfig(u.public_config)
+    ) {
+      return NextResponse.json({ error: 'Invalid feature update' }, { status: 400 })
+    }
+    rows.push({
+      game_id: id,
+      feature: u.feature as FeatureKey,
+      enabled: u.enabled,
+      config: (u.config as object | undefined) ?? null,
+      public_enabled: u.public_enabled,
+      public_config: (u.public_config as object | undefined) ?? null,
+      updated_at: new Date().toISOString(),
+    })
+  }
 
   const { error } = await supabase
     .from('league_features')

@@ -2,16 +2,21 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireLeagueAdmin, rpcErrorResponse } from '@/lib/apiAuth'
 import { revalidateLeague } from '@/lib/leagueCache'
+import { MAX_LINEUP_NAME, MAX_SIDE, MAX_WEEK_NOTES } from '@/lib/recordedWeek'
+import { MAX_PLAYER_NAME } from '@/lib/playerUtils'
 import type { Mentality, RecordResultInput, Winner } from '@/lib/types'
 
 const WINNERS: Exclude<Winner, null>[] = ['teamA', 'teamB', 'draw']
 const MENTALITIES: Mentality[] = ['balanced', 'attacking', 'defensive', 'goalkeeper']
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
+// The strengths the roster stores: below, average, above.
+const isRating = (v: unknown) => v === 1 || v === 2 || v === 3
+const isName = (v: unknown, max: number) => typeof v === 'string' && v.trim() !== '' && v.length <= max
 const isGuest = (g: unknown): g is RecordResultInput['guests'][number] =>
-  isRecord(g) && typeof g.oldName === 'string' && typeof g.newName === 'string'
-  && typeof g.rating === 'number' && typeof g.goalkeeper === 'boolean'
+  isRecord(g) && isName(g.oldName, MAX_LINEUP_NAME) && isName(g.newName, MAX_PLAYER_NAME)
+  && isRating(g.rating) && typeof g.goalkeeper === 'boolean'
 const isNewPlayer = (p: unknown): p is RecordResultInput['newPlayers'][number] =>
-  isRecord(p) && typeof p.name === 'string' && typeof p.rating === 'number'
+  isRecord(p) && isName(p.name, MAX_PLAYER_NAME) && isRating(p.rating)
   && MENTALITIES.includes(p.mentality as Mentality) && typeof p.goalkeeper === 'boolean'
 
 function parseBody(body: unknown): RecordResultInput | null {
@@ -21,7 +26,11 @@ function parseBody(body: unknown): RecordResultInput | null {
   if (!b.dnf && !winner) return null
   const guests = Array.isArray(b.guests) ? b.guests : []
   const newPlayers = Array.isArray(b.newPlayers) ? b.newPlayers : []
+  // Both lists name people in one game's line-up, so two full sides is the most there can be.
+  if (guests.length > MAX_SIDE * 2 || newPlayers.length > MAX_SIDE * 2) return null
   if (!guests.every(isGuest) || !newPlayers.every(isNewPlayer)) return null
+  if (typeof b.notes === 'string' && b.notes.length > MAX_WEEK_NOTES) return null
+  if (typeof b.goalDifference === 'number' && (!Number.isInteger(b.goalDifference) || b.goalDifference < 0 || b.goalDifference > 99)) return null
   return {
     dnf: b.dnf,
     winner: b.dnf ? null : winner,

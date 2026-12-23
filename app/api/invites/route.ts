@@ -12,14 +12,18 @@ export async function POST(request: Request) {
   const session = await requireUser()
   if ('response' in session) return session.response
 
-  const body = await request.json()
+  const body = await request.json().catch(() => null)
   const rawEmail = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
   const gameId = typeof body?.gameId === 'string' ? body.gameId : null
-  const role = body?.role === 'member' ? 'member' : 'admin'
+  // No default: a request that leaves the role out must not mint an admin invite.
+  const role = body?.role === 'member' || body?.role === 'admin' ? body.role : null
   // Use '*' for open invite (anyone with the link can accept); otherwise require valid email
   const email = rawEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : '*'
   if (!gameId) {
     return NextResponse.json({ error: 'gameId required' }, { status: 400 })
+  }
+  if (!role) {
+    return NextResponse.json({ error: 'role must be admin or member' }, { status: 400 })
   }
 
   const gate = await requireLeagueAdmin(gameId)

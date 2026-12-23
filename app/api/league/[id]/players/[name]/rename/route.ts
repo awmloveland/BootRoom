@@ -19,9 +19,16 @@ export async function PATCH(
   const newName = parseRenameName(body?.new_name)
   if (!newName) return NextResponse.json({ error: 'new_name is required' }, { status: 400 })
 
+  let decodedOldName: string
+  try {
+    decodedOldName = decodeURIComponent(oldName)
+  } catch {
+    return NextResponse.json({ error: 'Player not found' }, { status: 404 })
+  }
+
   const { error } = await supabase.rpc('admin_rename_player', {
     p_game_id: id,
-    p_old_name: decodeURIComponent(oldName),
+    p_old_name: decodedOldName,
     p_new_name: newName,
   })
 

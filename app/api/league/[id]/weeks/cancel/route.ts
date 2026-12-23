@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireLeagueAdmin, rpcErrorResponse } from '@/lib/apiAuth'
-import { recordedWeekConflict } from '@/lib/recordedWeek'
+import { isWeekKey, recordedWeekConflict } from '@/lib/recordedWeek'
 import { revalidateLeague } from '@/lib/leagueCache'
 
 /** POST — admin-only. Marks a game day cancelled via cancel_week. Body: { season, week, date }. Returns { weekId }. */
@@ -10,8 +10,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const gate = await requireLeagueAdmin(id)
   if ('response' in gate) return gate.response
 
-  const b = (await req.json().catch(() => null)) as Record<string, unknown> | null
-  if (!b || typeof b.season !== 'string' || typeof b.week !== 'number' || typeof b.date !== 'string') {
+  const b = (await req.json().catch(() => null)) as { season: string; week: number; date: string } | null
+  if (!b || !isWeekKey(b.season, b.week, b.date)) {
     return NextResponse.json({ error: 'season, week and date are required' }, { status: 400 })
   }
 

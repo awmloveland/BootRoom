@@ -20,7 +20,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
   }
 
-  const b = body as Record<string, unknown>
+  const b = (body ?? {}) as Record<string, unknown>
   const date = typeof b.date === 'string' ? b.date.trim() : ''
   if (!date || !/^\d{2} [A-Za-z]{3} \d{4}$/.test(date)) {
     return NextResponse.json({ error: 'date must be "DD MMM YYYY" format' }, { status: 400 })
