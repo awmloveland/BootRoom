@@ -23,10 +23,10 @@ export const metadata: Metadata = {
   description: SITE_TAGLINE,
   // The default preview for every page without its own. Child metadata that
   // sets openGraph replaces this object, so share previews set their own image.
+  // No url: pages inherit this object, and would all claim to be the home page.
   openGraph: {
     title: 'Craft Football',
     description: SITE_TAGLINE,
-    url: 'https://craft-football.com',
     siteName: 'Craft Football',
     images: [{ url: '/api/og/default', width: 1200, height: 630, alt: 'Craft Football' }],
   },

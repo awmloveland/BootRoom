@@ -5,7 +5,7 @@ import { getUser } from '@/lib/fetchers'
 import { safeRedirectPath } from '@/lib/redirect'
 import { SignInPrompt } from '@/components/SignInPrompt'
 
-export const metadata: Metadata = { title: 'Sign in' }
+export const metadata: Metadata = { title: 'Sign in', robots: { index: false } }
 
 interface Props {
   searchParams: Promise<{ redirect?: string; error?: string }>

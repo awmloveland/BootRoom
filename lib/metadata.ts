@@ -22,6 +22,16 @@ const PAGE_LABELS = {
   settings: 'Settings',
 } as const
 
+// Search result descriptions for the tabs a signed-out visitor can open; the
+// rest keep the site default. No player names.
+const PAGE_DESCRIPTIONS: Partial<Record<keyof typeof PAGE_LABELS, (leagueName: string) => string>> = {
+  overview: (name) => `The next game, latest result and current table for ${name}.`,
+  results: (name) => `Every result from ${name}, week by week: the teams, who won and by how much.`,
+  players: (name) => `Player stats for ${name}: games played, win rate and recent form.`,
+  honours: (name) => `Season tables for ${name}, with a champion every quarter and every year.`,
+  records: (name) => `The record book for ${name}: longest streaks, best duos and biggest rivalries.`,
+}
+
 export type LeaguePage = keyof typeof PAGE_LABELS
 
 export type PageSearchParams = Record<string, string | string[] | undefined>
@@ -57,7 +67,11 @@ export async function leaguePageMetadata(
   const title = {
     absolute: buildLeagueTitle({ page: status ?? PAGE_LABELS[page], leagueName: game.name, pendingCount }),
   }
-  return preview ? { title, ...preview } : { title }
+  const description = PAGE_DESCRIPTIONS[page]?.(game.name)
+  const base: Metadata = description ? { title, description } : { title }
+  // No canonical beside a preview: Facebook's scraper would follow it to the
+  // plain page and lose the shared image (see shareMetadata in shareLinks.ts).
+  return preview ? { ...base, ...preview } : { ...base, alternates: { canonical: `/${slug}/${page}` } }
 }
 
 /**

@@ -32,10 +32,24 @@ function nextMatchDate(weeks: Week[], scheduledDate: string | null, dayIndex?: n
 }
 
 // Signed-in visitors with several leagues see their league list; everyone
-// else gets the landing page (or is redirected) under the default title.
+// else gets the landing page (or is redirected), titled for search results.
 export async function generateMetadata(): Promise<Metadata> {
-  return (await getUser()) ? { title: 'Your leagues' } : {}
+  if (await getUser()) return { title: 'Your leagues' }
+  return {
+    title: { absolute: 'Craft Football: 5-a-side team picker, stats and league tables' },
+    description:
+      'Run your weekly 5, 6 or 7-a-side game in one place. Pick fair teams, record results, track player stats and league tables, and see who still owes for the pitch.',
+    alternates: { canonical: '/' },
+  }
 }
+
+/** Tells Google the site's name, which it shows above the page title in results. */
+const SITE_JSON_LD = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Craft Football',
+  url: 'https://craft-football.com/',
+})
 
 export default async function HomePage() {
   const supabase = await createClient()
@@ -116,5 +130,10 @@ export default async function HomePage() {
   }
 
   // Unauthenticated: marketing landing page
-  return <LandingPage />
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }} />
+      <LandingPage />
+    </>
+  )
 }
