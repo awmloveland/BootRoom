@@ -39,7 +39,16 @@ describe('HonoursSection in-progress quarter', () => {
     expect(screen.queryByText('B5')).not.toBeInTheDocument()
     expect(screen.getByText(/1 of \d+ played/)).toBeInTheDocument()
     expect(screen.queryByText('Iron Man')).not.toBeInTheDocument()
-    expect(screen.queryByText(/See All/)).not.toBeInTheDocument()
+  })
+
+  it('expands the live table to every player and back', () => {
+    renderHonours([played(18, '07 May 2026', TEAM_A, TEAM_B)], MID_Q2, 'B6')
+    fireEvent.click(screen.getByRole('button', { name: 'See All (12)' }))
+    expect(screen.getByText('B5')).toBeInTheDocument()
+    expect(screen.getAllByText('B6')).toHaveLength(1)
+    expect(screen.getByText('B6').parentElement!.previousElementSibling).not.toHaveAttribute('aria-hidden')
+    fireEvent.click(screen.getByRole('button', { name: 'See Less' }))
+    expect(screen.queryByText('B5')).not.toBeInTheDocument()
   })
 
   it('adds the linked player row with their true rank when outside the top 10', () => {

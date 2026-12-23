@@ -250,18 +250,20 @@ function EmptyTable({ message }: { message: string }) {
   )
 }
 
-function LiveQuarterBody({
-  table,
+/** A table still being played for: the top 10, expandable to everyone, with the games left below. */
+function LiveTable({
+  entries,
   standing,
+  gamesLeft,
+  gamesTotal,
 }: {
-  table: QuarterlyTableResult | null
+  /** The full sorted table. */
+  entries: QuarterlyEntry[]
   standing: QuarterStanding | null
+  gamesLeft: number
+  gamesTotal: number
 }) {
-  if (!table || table.entries.length === 0) {
-    return (
-      <EmptyTable message="The live table will appear here once the first game is played" />
-    )
-  }
+  const [showAll, setShowAll] = useState(false)
 
   return (
     <div className="px-4 py-3">
@@ -270,19 +272,34 @@ function LiveQuarterBody({
         <QuarterTableColumnLabels size="page" />
       </div>
       <QuarterTableRows
-        rows={buildQuarterTableRows(table.entries, standing)}
+        rows={buildQuarterTableRows(showAll ? entries : entries.slice(0, PAGE_SIZE), standing)}
         highlightName={standing ? standing.entry.name : null}
         size="page"
       />
-      {table.gamesLeft > 0 && <QuarterProgress gamesLeft={table.gamesLeft} gamesTotal={table.gamesTotal} />}
+      <SeeAllButton showAll={showAll} total={entries.length} onToggle={() => setShowAll(v => !v)} />
+      {gamesLeft > 0 && <QuarterProgress gamesLeft={gamesLeft} gamesTotal={gamesTotal} />}
     </div>
   )
+}
+
+function LiveQuarterBody({
+  table,
+  standing,
+}: {
+  table: QuarterlyTableResult | null
+  standing: QuarterStanding | null
+}) {
+  if (!table || table.allEntries.length === 0) {
+    return (
+      <EmptyTable message="The live table will appear here once the first game is played" />
+    )
+  }
+  return <LiveTable entries={table.allEntries} standing={standing} gamesLeft={table.gamesLeft} gamesTotal={table.gamesTotal} />
 }
 
 // ── Annual body ───────────────────────────────────────────────────────────────
 
 function AnnualBody({ annual, linkedPlayerName }: { annual: AnnualSummary; linkedPlayerName: string | null }) {
-  const [showAll, setShowAll] = useState(false)
   const { entries, gamesLeft, gamesPlayed } = annual
 
   if (entries.length === 0) {
@@ -296,22 +313,13 @@ function AnnualBody({ annual, linkedPlayerName }: { annual: AnnualSummary; linke
       </>
     )
   }
-
-  const standing = getQuarterStanding(entries, linkedPlayerName)
   return (
-    <div className="px-4 py-3">
-      <div className="flex items-center gap-1 pb-2 mb-1 border-b border-[#17263c] font-plex text-[8.5px] font-bold uppercase tracking-[.16em] text-[#4f688a]">
-        <span className="flex-1">Player</span>
-        <QuarterTableColumnLabels size="page" />
-      </div>
-      <QuarterTableRows
-        rows={buildQuarterTableRows(showAll ? entries : entries.slice(0, PAGE_SIZE), standing)}
-        highlightName={standing ? standing.entry.name : null}
-        size="page"
-      />
-      <SeeAllButton showAll={showAll} total={entries.length} onToggle={() => setShowAll(v => !v)} />
-      {gamesLeft > 0 && <QuarterProgress gamesLeft={gamesLeft} gamesTotal={gamesPlayed + gamesLeft} />}
-    </div>
+    <LiveTable
+      entries={entries}
+      standing={getQuarterStanding(entries, linkedPlayerName)}
+      gamesLeft={gamesLeft}
+      gamesTotal={gamesPlayed + gamesLeft}
+    />
   )
 }
 
