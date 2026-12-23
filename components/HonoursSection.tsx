@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState } from 'react'
 import { cn, buildQuarterShareText, buildTableShareText, compareStandings, shareOrCopy, withShareLink, tableShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
-import { getQuarterStanding, tableFor, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
+import { getQuarterStanding, tableFor, MIN_CROWNED_QUARTERS, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
 import type { AnnualSummary, QuarterSummary, HonoursYear, QuarterlyEntry, QuarterlyTableResult, QuarterStanding } from '@/lib/sidebar-stats'
 import {
   buildQuarterTableRows,
@@ -29,20 +29,29 @@ const PAGE_SIZE = 10
 
 // ── Subtitle text ─────────────────────────────────────────────────────────────
 
-function quarterSubtitle(quarter: QuarterSummary): string {
-  const { weekRange, dateRange } = quarter
+/** 'Weeks 27–39 · 07 Jul – 29 Sep'. The season card's heading already gives the year, so the dates leave it out. */
+function quarterSubtitle({ weekRange, dateRange }: QuarterSummary): string {
+  const [fromDay, fromMonth] = dateRange.from.split(' ')
+  const [toDay, toMonth] = dateRange.to.split(' ')
   if (!weekRange) {
-    // No game data yet: show "Apr – Jun 2026" from the dateRange strings
-    const [, fromMonth] = dateRange.from.split(' ')
-    const [, toMonth, year] = dateRange.to.split(' ')
-    return fromMonth === toMonth
-      ? `${fromMonth} ${year}`
-      : `${fromMonth} – ${toMonth} ${year}`
+    // No game data yet: show "Apr – Jun" from the dateRange strings
+    return fromMonth === toMonth ? fromMonth : `${fromMonth} – ${toMonth}`
   }
   const weekLabel = weekRange.from === weekRange.to
     ? `Week ${weekRange.from}`
     : `Weeks ${weekRange.from}–${weekRange.to}`
-  return `${weekLabel} · ${dateRange.from} – ${dateRange.to}`
+  return `${weekLabel} · ${fromDay} ${fromMonth} – ${toDay} ${toMonth}`
+}
+
+// ── Live dot ──────────────────────────────────────────────────────────────────
+
+/** A dot sending out a ripple. With reduced motion on it fades gently in place instead. */
+function LiveDot({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn('relative size-[5px] shrink-0 rounded-full bg-current text-[#38bdf8] motion-reduce:animate-cf-pulse', className)}>
+      <span className="absolute inset-0 rounded-full bg-current animate-cf-ripple motion-reduce:hidden" />
+    </span>
+  )
 }
 
 // ── Status pill ───────────────────────────────────────────────────────────────
@@ -59,7 +68,7 @@ function StatusPill({ status }: { status: QuarterSummary['status'] }) {
   }
   return (
     <span className={cn(base, 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#7dd3fc]')}>
-      <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] shrink-0 animate-cf-pulse motion-reduce:animate-none" />
+      <LiveDot />
       In progress
     </span>
   )
@@ -173,6 +182,27 @@ function ShareTableButton({ text, crowned }: { text: string; crowned: boolean })
   )
 }
 
+// ── No champion banner ────────────────────────────────────────────────────────
+
+/** Sits above a finished table to say why nobody was crowned. */
+function NoChampionBanner({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="border-b border-dashed border-[#223a5c] px-4 py-2.5 flex items-center gap-3">
+      <div className="w-[3px] h-[26px] rounded-sm bg-[#6f88a8] opacity-50 shrink-0" />
+      <p className="font-inter-body text-xs leading-normal text-[#6f88a8]">{children}</p>
+    </div>
+  )
+}
+
+/** Why a finished year has no champion: too few crowned quarters, or a week still without a result. */
+function annualShortfall({ quarterChampions }: AnnualSummary): string {
+  const crowned = quarterChampions.length
+  if (crowned >= MIN_CROWNED_QUARTERS) {
+    return 'A week is still missing its result. The champion is crowned once every week has one.'
+  }
+  return `${crowned === 0 ? 'No quarter' : `Only ${crowned} quarter`} had a champion. A year needs ${MIN_CROWNED_QUARTERS} quarters with at least ${MIN_QUARTER_GAMES} games each to crown one.`
+}
+
 // ── Quarter body (completed only) ─────────────────────────────────────────────
 
 function CompletedQuarterBody({ quarter }: { quarter: QuarterSummary }) {
@@ -182,12 +212,9 @@ function CompletedQuarterBody({ quarter }: { quarter: QuarterSummary }) {
   return (
     <>
       {quarter.belowMinimum && (
-        <div className="border-b border-dashed border-[#223a5c] px-4 py-2.5 flex items-center gap-3">
-          <div className="w-[3px] h-[26px] rounded-sm bg-[#6f88a8] opacity-50 shrink-0" />
-          <p className="font-inter-body text-xs leading-normal text-[#6f88a8]">
-            {quarter.gamesPlayed === 1 ? 'Only 1 game' : `Only ${quarter.gamesPlayed ?? 0} games`} played. A quarter needs {MIN_QUARTER_GAMES} to crown a champion and hand out awards.
-          </p>
-        </div>
+        <NoChampionBanner>
+          {quarter.gamesPlayed === 1 ? 'Only 1 game' : `Only ${quarter.gamesPlayed ?? 0} games`} played. A quarter needs {MIN_QUARTER_GAMES} to crown a champion and hand out awards.
+        </NoChampionBanner>
       )}
 
       {quarter.awards && quarter.awards.length > 0 && (
@@ -223,49 +250,21 @@ function EmptyTable({ message }: { message: string }) {
   )
 }
 
-function LiveQuarterBody({
-  table,
+/** A table still being played for: the top 10, expandable to everyone, with the games left below. */
+function LiveTable({
+  entries,
   standing,
+  gamesLeft,
+  gamesTotal,
 }: {
-  table: QuarterlyTableResult | null
+  /** The full sorted table. */
+  entries: QuarterlyEntry[]
   standing: QuarterStanding | null
+  gamesLeft: number
+  gamesTotal: number
 }) {
-  if (!table || table.entries.length === 0) {
-    return (
-      <EmptyTable message="The live table will appear here once the first game is played" />
-    )
-  }
-
-  return (
-    <div className="px-4 py-3">
-      <div className="flex items-center gap-1 pb-2 mb-1 border-b border-[#17263c] font-plex text-[8.5px] font-bold uppercase tracking-[.16em] text-[#4f688a]">
-        <span className="flex-1">Player</span>
-        <QuarterTableColumnLabels size="page" />
-      </div>
-      <QuarterTableRows
-        rows={buildQuarterTableRows(table.entries, standing)}
-        highlightName={standing ? standing.entry.name : null}
-        size="page"
-      />
-      {table.gamesLeft > 0 && <QuarterProgress gamesLeft={table.gamesLeft} gamesTotal={table.gamesTotal} />}
-    </div>
-  )
-}
-
-// ── Annual body ───────────────────────────────────────────────────────────────
-
-function AnnualBody({ annual, linkedPlayerName }: { annual: AnnualSummary; linkedPlayerName: string | null }) {
   const [showAll, setShowAll] = useState(false)
-  const { entries, gamesLeft, gamesPlayed } = annual
 
-  if (entries.length === 0) {
-    return <EmptyTable message="The annual table will appear here once the first game is played" />
-  }
-  if (annual.status === 'completed') {
-    return <FinalTable entries={entries} crowned={Boolean(annual.champion)} />
-  }
-
-  const standing = getQuarterStanding(entries, linkedPlayerName)
   return (
     <div className="px-4 py-3">
       <div className="flex items-center gap-1 pb-2 mb-1 border-b border-[#17263c] font-plex text-[8.5px] font-bold uppercase tracking-[.16em] text-[#4f688a]">
@@ -278,8 +277,49 @@ function AnnualBody({ annual, linkedPlayerName }: { annual: AnnualSummary; linke
         size="page"
       />
       <SeeAllButton showAll={showAll} total={entries.length} onToggle={() => setShowAll(v => !v)} />
-      {gamesLeft > 0 && <QuarterProgress gamesLeft={gamesLeft} gamesTotal={gamesPlayed + gamesLeft} />}
+      {gamesLeft > 0 && <QuarterProgress gamesLeft={gamesLeft} gamesTotal={gamesTotal} />}
     </div>
+  )
+}
+
+function LiveQuarterBody({
+  table,
+  standing,
+}: {
+  table: QuarterlyTableResult | null
+  standing: QuarterStanding | null
+}) {
+  if (!table || table.allEntries.length === 0) {
+    return (
+      <EmptyTable message="The live table will appear here once the first game is played" />
+    )
+  }
+  return <LiveTable entries={table.allEntries} standing={standing} gamesLeft={table.gamesLeft} gamesTotal={table.gamesTotal} />
+}
+
+// ── Annual body ───────────────────────────────────────────────────────────────
+
+function AnnualBody({ annual, linkedPlayerName }: { annual: AnnualSummary; linkedPlayerName: string | null }) {
+  const { entries, gamesLeft, gamesPlayed } = annual
+
+  if (entries.length === 0) {
+    return <EmptyTable message="The annual table will appear here once the first game is played" />
+  }
+  if (annual.status === 'completed') {
+    return (
+      <>
+        {!annual.champion && <NoChampionBanner>{annualShortfall(annual)}</NoChampionBanner>}
+        <FinalTable entries={entries} crowned={Boolean(annual.champion)} />
+      </>
+    )
+  }
+  return (
+    <LiveTable
+      entries={entries}
+      standing={getQuarterStanding(entries, linkedPlayerName)}
+      gamesLeft={gamesLeft}
+      gamesTotal={gamesPlayed + gamesLeft}
+    />
   )
 }
 
@@ -298,31 +338,50 @@ function leaderOf(entries: QuarterlyEntry[]): string | null {
 }
 
 interface TabState {
-  /** Champion, or the leader while live. */
-  name: string | null
-  /** Shown under the label when there is no name. */
-  fallback: string
-  live: boolean
-  disabled: boolean
+  /** The champion, or the leader while live. */
+  name?: string | null
+  /** Shown instead of a name. `spoken` is its screen reader wording. */
+  note: { text: string; spoken: string }
+  live?: boolean
+  disabled?: boolean
 }
 
-function quarterTab(quarter: QuarterSummary | undefined, liveTable: QuarterlyTableResult | null): TabState {
-  if (!quarter) return { name: null, fallback: '–', live: false, disabled: true }
-  if (quarter.status === 'upcoming') return { name: null, fallback: 'To come', live: false, disabled: true }
-  if (quarter.status === 'in_progress') {
-    return { name: liveTable ? leaderOf(liveTable.allEntries) : null, fallback: 'Live', live: true, disabled: false }
+const NOTES = {
+  live: { text: 'Live', spoken: 'live' },
+  upcoming: { text: 'To come', spoken: 'to come' },
+  /** Nothing was played. */
+  noData: { text: 'N/A', spoken: 'no data' },
+  /** Games were played, but not enough of them counted to crown a champion. */
+  unfinished: { text: 'DNF', spoken: 'did not finish' },
+}
+
+function quarterTab(q: number, { quarters, annual }: HonoursYear, liveTable: QuarterlyTableResult | null): TabState {
+  const quarter = quarters.find(s => s.q === q)
+  if (quarter?.status === 'in_progress') return { name: leaderOf(liveTable?.allEntries ?? []), note: NOTES.live, live: true }
+  if (quarter?.status === 'upcoming') return { note: NOTES.upcoming, disabled: true }
+  return {
+    name: quarter?.champion,
+    note: annual.unfinishedQuarters.includes(q) ? NOTES.unfinished : NOTES.noData,
+    disabled: !quarter,
   }
-  return { name: quarter.champion ?? null, fallback: '–', live: false, disabled: false }
 }
 
 function annualTab(annual: AnnualSummary): TabState {
-  const live = annual.status === 'in_progress'
-  return {
-    name: live ? leaderOf(annual.entries) : annual.champion ?? null,
-    fallback: live ? 'Live' : '–',
-    live,
-    disabled: false,
-  }
+  if (annual.status === 'in_progress') return { name: leaderOf(annual.entries), note: NOTES.live, live: true }
+  return { name: annual.champion, note: annual.gamesPlayed > 0 ? NOTES.unfinished : NOTES.noData }
+}
+
+/** Stands in while there is no leader to name. It inverts on the selected tab, whose background is the accent colour. */
+function LiveTag({ selected }: { selected: boolean }) {
+  return (
+    <span className={cn(
+      'inline-flex items-center gap-1 rounded-[3px] border px-1 py-[3px] font-plex text-[9px] font-bold uppercase leading-none tracking-[.04em]',
+      selected ? 'border-[#05101d] bg-[#05101d] text-[#7dd3fc]' : 'border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#7dd3fc]',
+    )}>
+      <LiveDot />
+      Live
+    </span>
+  )
 }
 
 function SeasonTab({
@@ -340,8 +399,8 @@ function SeasonTab({
   selected: boolean
   onSelect: () => void
 }) {
-  const { name, fallback, live, disabled } = tab
-  const spoken = name ? `${longLabel}, ${name} ${live ? 'leads' : 'won'}` : longLabel
+  const { name, note, live = false, disabled = false } = tab
+  const spoken = `${longLabel}, ${name ? `${name} ${live ? 'leads' : 'won'}` : note.spoken}`
   return (
     <button
       id={id}
@@ -359,15 +418,15 @@ function SeasonTab({
       )}
     >
       <span className="font-plex text-[13px] font-bold leading-none">{label}</span>
-      <span className={cn(
-        'flex max-w-full items-center gap-1 font-inter-body text-[11px] font-medium',
-        !selected && (disabled ? 'text-[#4f688a]' : live ? 'text-[#7dd3fc]' : name ? 'text-[#bef264]' : 'text-[#6f88a8]'),
-      )}>
-        {live && (
-          <span className={cn('size-[5px] shrink-0 rounded-full', selected ? 'bg-[#05101d]' : 'bg-[#38bdf8]')} />
-        )}
-        <span className="truncate">{name ? name.split(' ')[0] : fallback}</span>
-      </span>
+      {live && !name ? <LiveTag selected={selected} /> : (
+        <span className={cn(
+          'flex max-w-full items-center gap-1 font-inter-body text-[11px] font-medium',
+          !selected && (disabled ? 'text-[#4f688a]' : live ? 'text-[#7dd3fc]' : name ? 'text-[#bef264]' : 'text-[#6f88a8]'),
+        )}>
+          {live && <LiveDot className={selected ? 'text-[#05101d]' : undefined} />}
+          <span className="truncate">{name ? name.split(' ')[0] : note.text}</span>
+        </span>
+      )}
     </button>
   )
 }
@@ -428,7 +487,7 @@ function SeasonCard({
             const isYear = v === 'year'
             const tab = isYear
               ? annualTab(annual)
-              : quarterTab(season.quarters.find(s => s.q === v), tableFor(liveTable, year, v))
+              : quarterTab(v, season, tableFor(liveTable, year, v))
             return (
               <Fragment key={v}>
                 {isYear && <span aria-hidden className="my-2 bg-[#223a5c]" />}

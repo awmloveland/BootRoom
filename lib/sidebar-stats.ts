@@ -179,6 +179,8 @@ export interface AnnualSummary {
   champion?: string
   /** The champions of the year's crowned quarters, Q1 first. */
   quarterChampions: { q: number; name: string }[]
+  /** Quarters that are over with games played but no champion: too few games, or a week still without a result. */
+  unfinishedQuarters: number[]
 }
 
 function quarterOf(d: Date): { q: number; year: number } {
@@ -418,6 +420,11 @@ function buildAnnual(year: number, quarters: QuarterSummary[], weeks: Week[], no
     .flatMap(s => (s.champion ? [{ q: s.q, name: s.champion }] : []))
     .sort((a, b) => a.q - b.q)
 
+  const unfinishedQuarters = [1, 2, 3, 4].filter(q =>
+    !quarterChampions.some(c => c.q === q)
+    && !quarters.some(s => s.q === q && s.status !== 'completed')
+    && yearWeeks.some(w => w.status === 'played' && weekInQuarter(w, q, year)))
+
   const isOver = year < now.getFullYear() || quarters.some(s => s.q === 4 && s.status === 'completed')
   const allSettled = !yearWeeks.some(w => w.status === 'unrecorded' || w.status === 'scheduled')
   const crowned = isOver && allSettled && quarterChampions.length >= MIN_CROWNED_QUARTERS
@@ -431,6 +438,7 @@ function buildAnnual(year: number, quarters: QuarterSummary[], weeks: Week[], no
     gamesLeft: isOver || gameDay === null ? 0 : gamesLeftInQuarter(4, year, gameDay, now, weeks),
     champion: crowned ? entries[0]?.name : undefined,
     quarterChampions,
+    unfinishedQuarters,
   }
 }
 
