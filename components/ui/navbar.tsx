@@ -118,6 +118,34 @@ function renderMobileMenuItem(item: MenuItem, isActive: boolean) {
   )
 }
 
+/**
+ * The header's main call to action, the same for every viewer, so it also shows
+ * while the session is still resolving. Phones shorten the label when the
+ * league switcher shares the bar, or when the screen is too narrow for it.
+ */
+function CreateLeagueButton({ mobile = false, short = false }: { mobile?: boolean; short?: boolean }) {
+  return (
+    <Button
+      asChild
+      size={mobile ? 'sm' : 'default'}
+      className={cn('shrink-0 active:bg-[#0ea5e9]', mobile ? 'gap-1.5 text-xs' : 'gap-2 pr-[18px] pl-3.5')}
+    >
+      <Link href="/new" aria-label="Create league">
+        <Plus aria-hidden className="size-4" strokeWidth={2.5} />
+        <span>
+          Create
+          {!short && <span className={cn(mobile && 'hidden min-[375px]:inline')}> league</span>}
+        </span>
+      </Link>
+    </Button>
+  )
+}
+
+/** Holds the avatar's space while the session resolves, so the button does not jump. */
+function AvatarPlaceholder() {
+  return <span aria-hidden className="size-[34px] shrink-0 rounded-full bg-[#101d31]" />
+}
+
 export function Navbar({
   logo = defaultLogo,
   menu = [],
@@ -210,12 +238,14 @@ export function Navbar({
         </div>
 
         {/* Right: auth / user controls */}
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2.5">
           {showNav && !pending && !user && (
-            <AuthDialog redirect={slug ? `/${slug}` : '/'} size="xs" signinOnly />
+            <AuthDialog redirect={slug ? `/${slug}` : '/'} size="default" signinOnly />
           )}
+          {showNav && <CreateLeagueButton />}
+          {showNav && pending && <AvatarPlaceholder />}
           {showNav && user && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2.5">
               {user.platformAdmin && (
                 <Link
                   href="/platform"
@@ -249,12 +279,6 @@ export function Navbar({
                     </>
                   )}
                   <DropdownMenuItem asChild>
-                    <Link href="/new">
-                      <Plus className="size-4" />
-                      Create a league
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
                     <Link href="/settings">
                       <Settings className="size-4" />
                       Account Settings
@@ -286,96 +310,92 @@ export function Navbar({
               </>
             )}
           </div>
-          {showNav && !pending && !user && (
-            <AuthDialog redirect={slug ? `/${slug}` : '/'} size="xs" signinOnly />
-          )}
-          {showNav && user && (
-            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-              <SheetTrigger asChild>
-                <AvatarButton name={displayName ?? ''} />
-              </SheetTrigger>
-              <SheetContent className="overflow-y-auto bg-[#0a1421] border-[#1b2c46]">
-                <SheetHeader>
-                  <SheetTitle className="text-base font-bold tracking-[-.02em] text-[#f4f9ff]">Menu</SheetTitle>
-                </SheetHeader>
-                <div className="my-6 flex flex-col gap-6">
-                  <Accordion
-                    type="single"
-                    collapsible
-                    className="flex w-full flex-col gap-4"
-                  >
-                    {resolvedMenu.map((item) => renderMobileMenuItem(item, isActive(item)))}
-                  </Accordion>
-                  {mobileExtraLinks.length > 0 && (
-                    <div className="border-t border-[#1b2c46] py-4">
-                      <div className="grid grid-cols-2 justify-start">
-                        {mobileExtraLinks.map((link, idx) => (
-                          <Link
-                            key={idx}
-                            className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded px-4 py-2 text-sm font-medium text-[#8ba4c4] transition-colors hover:bg-[#101d31] hover:text-[#f4f9ff]"
-                            href={link.url}
-                          >
-                            {link.name}
-                          </Link>
-                        ))}
+          <div className="flex shrink-0 items-center gap-2">
+            {showNav && !pending && !user && (
+              <AuthDialog redirect={slug ? `/${slug}` : '/'} size="sm" signinOnly />
+            )}
+            {showNav && <CreateLeagueButton mobile short={!!switchFrom} />}
+            {showNav && pending && <AvatarPlaceholder />}
+            {showNav && user && (
+              <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+                <SheetTrigger asChild>
+                  <AvatarButton name={displayName ?? ''} />
+                </SheetTrigger>
+                <SheetContent className="overflow-y-auto bg-[#0a1421] border-[#1b2c46]">
+                  <SheetHeader>
+                    <SheetTitle className="text-base font-bold tracking-[-.02em] text-[#f4f9ff]">Menu</SheetTitle>
+                  </SheetHeader>
+                  <div className="my-6 flex flex-col gap-6">
+                    <Accordion
+                      type="single"
+                      collapsible
+                      className="flex w-full flex-col gap-4"
+                    >
+                      {resolvedMenu.map((item) => renderMobileMenuItem(item, isActive(item)))}
+                    </Accordion>
+                    {mobileExtraLinks.length > 0 && (
+                      <div className="border-t border-[#1b2c46] py-4">
+                        <div className="grid grid-cols-2 justify-start">
+                          {mobileExtraLinks.map((link, idx) => (
+                            <Link
+                              key={idx}
+                              className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded px-4 py-2 text-sm font-medium text-[#8ba4c4] transition-colors hover:bg-[#101d31] hover:text-[#f4f9ff]"
+                              href={link.url}
+                            >
+                              {link.name}
+                            </Link>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {leagues.length > 1 && (
-                    <div>
-                      <p className="px-2 pb-2 font-plex text-[9px] font-bold uppercase tracking-[.16em] text-[#6f88a8]">Your leagues</p>
-                      <LeagueRows leagues={leagues} currentSlug={slug} onNavigate={() => setSheetOpen(false)} />
-                    </div>
-                  )}
-                  <div className="border-t border-[#1b2c46] pt-4 flex flex-col gap-4">
-                    <div>
-                      {displayName && (
-                        <p className="font-inter-body text-[13px] font-semibold text-[#f4f9ff]">{displayName}</p>
+                    )}
+                    {leagues.length > 1 && (
+                      <div>
+                        <p className="px-2 pb-2 font-plex text-[9px] font-bold uppercase tracking-[.16em] text-[#6f88a8]">Your leagues</p>
+                        <LeagueRows leagues={leagues} currentSlug={slug} onNavigate={() => setSheetOpen(false)} />
+                      </div>
+                    )}
+                    <div className="border-t border-[#1b2c46] pt-4 flex flex-col gap-4">
+                      <div>
+                        {displayName && (
+                          <p className="font-inter-body text-[13px] font-semibold text-[#f4f9ff]">{displayName}</p>
+                        )}
+                        {currentLeague && (
+                          <p className="font-plex text-[9px] font-bold uppercase tracking-[.16em] text-[#6f88a8] mt-1">
+                            {isLeagueAdmin ? 'Admin' : 'Member'}
+                          </p>
+                        )}
+                      </div>
+                      {user.platformAdmin && (
+                        <Link
+                          href="/platform"
+                          className="flex items-center gap-2 text-sm font-bold text-[#f4f9ff]"
+                          onClick={() => setSheetOpen(false)}
+                        >
+                          <Radar className="size-4" />
+                          Platform
+                        </Link>
                       )}
-                      {currentLeague && (
-                        <p className="font-plex text-[9px] font-bold uppercase tracking-[.16em] text-[#6f88a8] mt-1">
-                          {isLeagueAdmin ? 'Admin' : 'Member'}
-                        </p>
-                      )}
-                    </div>
-                    {user.platformAdmin && (
                       <Link
-                        href="/platform"
+                        href="/settings"
                         className="flex items-center gap-2 text-sm font-bold text-[#f4f9ff]"
                         onClick={() => setSheetOpen(false)}
                       >
-                        <Radar className="size-4" />
-                        Platform
+                        <Settings className="size-4" />
+                        Account Settings
                       </Link>
-                    )}
-                    <Link
-                      href="/new"
-                      className="flex items-center gap-2 text-sm font-bold text-[#f4f9ff]"
-                      onClick={() => setSheetOpen(false)}
-                    >
-                      <Plus className="size-4" />
-                      Create a league
-                    </Link>
-                    <Link
-                      href="/settings"
-                      className="flex items-center gap-2 text-sm font-bold text-[#f4f9ff]"
-                      onClick={() => setSheetOpen(false)}
-                    >
-                      <Settings className="size-4" />
-                      Account Settings
-                    </Link>
-                    <button
-                      onClick={handleSignOut}
-                      className="flex items-center gap-2 text-sm font-bold text-[#f4f9ff]"
-                    >
-                      <LogOut className="size-4" />
-                      Log out
-                    </button>
+                      <button
+                        onClick={handleSignOut}
+                        className="flex items-center gap-2 text-sm font-bold text-[#f4f9ff]"
+                      >
+                        <LogOut className="size-4" />
+                        Log out
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </SheetContent>
-            </Sheet>
-          )}
+                </SheetContent>
+              </Sheet>
+            )}
+          </div>
       </div>
 
     </header>
