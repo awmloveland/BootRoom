@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSessionUser } from '@/lib/supabase/session'
+import { contentSecurityPolicy, createNonce } from '@/lib/csp'
 
 const SIGN_IN_PATH = '/sign-in'
 
@@ -14,11 +15,20 @@ function hasSessionCookie(request: NextRequest) {
   return request.cookies.getAll().some(({ name }) => name.startsWith('sb-') && name.includes('-auth-token'))
 }
 
-/** Passes the request on, with its pathname as a header for server components. */
-function next(request: NextRequest) {
+const CSP_HEADER = 'Content-Security-Policy'
+
+/**
+ * Passes the request on, with its pathname as a header for server components.
+ * With a `csp`, the policy goes on the request, where Next finds the nonce for
+ * its scripts, and on the response, where the browser enforces it.
+ */
+function next(request: NextRequest, csp?: string) {
   const headers = new Headers(request.headers)
   headers.set('x-pathname', request.nextUrl.pathname)
-  return NextResponse.next({ request: { headers } })
+  if (csp) headers.set(CSP_HEADER, csp)
+  const response = NextResponse.next({ request: { headers } })
+  if (csp) response.headers.set(CSP_HEADER, csp)
+  return response
 }
 
 /**
@@ -34,6 +44,9 @@ function next(request: NextRequest) {
  * the account page, the league setup steps after creation under /new/[slug], and a league's settings
  * page, whose server component checks the admin role itself and redirects
  * members. Everything else is public.
+ *
+ * Every page also gets its Content-Security-Policy here (lib/csp.ts). API
+ * routes and files keep the plain one from next.config.js.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -42,6 +55,8 @@ export async function proxy(request: NextRequest) {
   if (/^\/(api|auth|_next)\//.test(pathname)) {
     return next(request)
   }
+
+  const csp = contentSecurityPolicy(createNonce())
 
   // Fix Supabase magic link: /?code= → /auth/callback?code=
   const code = request.nextUrl.searchParams.get('code')
@@ -58,17 +73,17 @@ export async function proxy(request: NextRequest) {
   const isNewLeague = /^\/new\/[^/]+\/[^/]+/.test(pathname)
   const needsSession = isAccountSettings || isLeagueSettings || isNewLeague
   if (!needsSession && !hasSessionCookie(request)) {
-    return next(request)
+    return next(request, csp)
   }
 
-  let response = next(request)
+  let response = next(request, csp)
   const supabase = createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet, headers) => {
         // Updating the request's cookies first means the render sees the new session.
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-        response = next(request)
+        response = next(request, csp)
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
         // No-store headers, so a CDN never serves one visitor's session to another.
         Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value))

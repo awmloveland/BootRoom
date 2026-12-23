@@ -1,5 +1,5 @@
 import { loadSharedLineup } from '@/lib/shareLinksServer'
-import { shareImageResponse } from '@/lib/ogImage'
+import { canonicalImageRedirect, shareImageResponse } from '@/lib/ogImage'
 import { LineupImage } from '@/components/og/LineupShareImage'
 
 export const runtime = 'nodejs'
@@ -9,6 +9,8 @@ const LINEUP_CACHE_CONTROL = 'public, max-age=300, s-maxage=3600'
 
 /** GET ?t=<token> — the link-preview image for a shared lineup. */
 export async function GET(request: Request) {
+  const redirect = canonicalImageRedirect(request, ['t'])
+  if (redirect) return redirect
   const token = new URL(request.url).searchParams.get('t')
   return shareImageResponse(
     loadSharedLineup(token).then((lineup) => (lineup ? <LineupImage lineup={lineup} /> : null)),

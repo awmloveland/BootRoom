@@ -72,6 +72,7 @@ BootRoom/
 │   ├── review.ts             # Join request and claim review
 │   ├── roles.ts              # resolveVisibilityTier() — maps GameRole → VisibilityTier
 │   ├── features.ts           # isFeatureEnabled() — checks feature against visibility tier
+│   ├── csp.ts                # The Content-Security-Policy every page is sent (set per request in proxy.ts)
 │   └── supabase/             # Supabase client helpers (client, server, service)
 ├── supabase/migrations/      # SQL migrations — run in order via Supabase SQL Editor
 ├── scripts/                  # Data migration and automation scripts
@@ -336,5 +337,7 @@ messages; use commas, colons, full stops, or the `·` dot separator.
 - **Feature flags** — optional; ask before adding one. Flagged features start off for members and the public (admins always see them) and are promoted via the UI, not code.
 - **No player profile pages** — player detail views are not in scope yet.
 - **Max-width `max-w-2xl`** — do not widen the content column.
+- **Content security policy** — `proxy.ts` sends every page a policy from `lib/csp.ts`: only scripts carrying that request's nonce run, and the browser may only load from this site and talk to this site and Supabase. Next adds the nonce to its own scripts, which only works because every page is rendered per request; a statically prerendered page would load with its scripts refused. Anything new from another origin (an analytics script, a font, an image host, an API called from the browser) must be added to `lib/csp.ts` or the browser blocks it. API routes and files get `default-src 'none'` from `next.config.js`.
+- **Preview images are safe to hammer** — the `/api/og/*` routes redirect away query parameters they do not read (the CDN caches by full address) and serve the generic card from memory. Rate limiting itself belongs in Vercel's firewall, not in code: function instances share no memory.
 - **Single domain** — everything runs on `craft-football.com`. `m.craft-football.com` permanently redirects there via `vercel.json`.
 - **Public leagues** — league pages live at `/[slug]` and every league's results and players are public. Signed-out visitors get a read-only view; only league admins record results. They are `noindex` (set in `app/[slug]/layout.tsx`) and left out of the sitemap, because they name real players.
