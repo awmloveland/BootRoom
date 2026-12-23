@@ -24,6 +24,12 @@ describe('LeagueImage', () => {
     expect(screen.getByText('Powerleague Shoreditch')).toBeInTheDocument()
   })
 
+  it('names the tab in the meta line when given one', () => {
+    render(<LeagueImage league={LEAGUE} pageLabel="Players" />)
+    expect(screen.getByText('Players')).toBeInTheDocument()
+    expect(screen.getAllByText('The Boot Room')).toHaveLength(1)
+  })
+
   it('shows a stat line when there is no next game', () => {
     render(<LeagueImage league={{ ...LEAGUE, nextGame: null }} />)
     expect(screen.queryByText('Next game')).not.toBeInTheDocument()

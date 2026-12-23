@@ -182,21 +182,29 @@ export async function loadSharedLeague(token: string | null | undefined): Promis
   try {
     const [game, weeks] = await Promise.all([getGame(parsed.gameId), getWeeks(parsed.gameId)])
     if (!game?.slug) return null
-    const played = weeks.filter((w) => w.status === 'played')
-    const players = new Set(played.flatMap((w) => [...w.teamA, ...w.teamB]))
-    return {
-      leagueName: game.name,
-      slug: game.slug,
-      gamesPlayed: played.length,
-      playerCount: players.size,
-      nextGame: nextLeagueGame(weeks, {
-        day: game.day ?? null,
-        kickoff_time: game.kickoff_time ?? null,
-        location: game.location ?? null,
-      }),
-    }
+    return sharedLeagueFrom({ ...game, slug: game.slug }, weeks)
   } catch {
     return null
+  }
+}
+
+/** The league card's data, from a league and its weeks. */
+export function sharedLeagueFrom(
+  game: { name: string; slug: string; day?: string | null; kickoff_time?: string | null; location?: string | null },
+  weeks: Week[]
+): SharedLeague {
+  const played = weeks.filter((w) => w.status === 'played')
+  const players = new Set(played.flatMap((w) => [...w.teamA, ...w.teamB]))
+  return {
+    leagueName: game.name,
+    slug: game.slug,
+    gamesPlayed: played.length,
+    playerCount: players.size,
+    nextGame: nextLeagueGame(weeks, {
+      day: game.day ?? null,
+      kickoff_time: game.kickoff_time ?? null,
+      location: game.location ?? null,
+    }),
   }
 }
 
