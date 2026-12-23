@@ -3,16 +3,16 @@ import { LoginLink } from '@/components/landing/LoginLink'
 
 const TICKER_ITEMS: { text: string; highlight?: boolean }[] = [
   { text: 'WK14 · TEAM A WON BY 2' },
-  { text: 'S. OKAFOR CROWNED Q1 CHAMPION', highlight: true },
+  { text: 'M. REID IS THE 2025 CHAMPION', highlight: true },
   { text: 'WK13 · TEAM B WON BY 2' },
   { text: 'S. MARSH · 3 WINS ON THE SPIN', highlight: true },
   { text: 'WK12 · DRAWN' },
-  { text: 'M. REID · 42ND CAP' },
+  { text: 'R. SINGH · 50TH CAP' },
 ]
 
 const NAV_LINKS = [
   { href: '#features', label: 'FEATURES' },
-  { href: '#how', label: 'HOW IT WORKS' },
+  { href: '#setup', label: 'GET STARTED' },
   { href: '#faq', label: 'FAQ' },
 ]
 

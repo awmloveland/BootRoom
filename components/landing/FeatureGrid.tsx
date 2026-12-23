@@ -1,59 +1,32 @@
+import { cn } from '@/lib/utils'
+import { CONTAINER, SectionHeading } from '@/components/landing/ui'
+
+const SKY = 'border-t-[#38bdf8]'
+const VIOLET = 'border-t-[#a78bfa]'
+const LIME = 'border-t-[#bef264]'
+
 const FEATURES = [
-  {
-    num: '01',
-    accent: '#38bdf8',
-    title: 'Player records',
-    body: 'Win rate, last-five form, caps, team splits and who you win with. Sortable every way your group argues about it.',
-    href: '#feature-stats',
-  },
-  {
-    num: '02',
-    accent: '#a78bfa',
-    title: 'Fair teams',
-    body: "The team builder weighs every record and splits tonight's group into two sides so even it is spooky.",
-    href: '#feature-lineup',
-  },
-  {
-    num: '03',
-    accent: '#bef264',
-    title: 'Honours',
-    body: 'A champion every quarter, hot streaks, milestone caps from the 10th game to the 100th.',
-    href: '#feature-honours',
-  },
-  {
-    num: '04',
-    accent: '#38bdf8',
-    title: 'Results',
-    body: 'A match card for every week: who played, who won, by how much, and what it was like out there.',
-    href: '#feature-results',
-  },
+  { href: '#teams', title: 'Fair teams', body: 'Tap in who is playing and get up to five even splits. Swap anyone you like.', accent: VIOLET },
+  { href: '#results', title: 'Results', body: 'Who played, who won and by how much. Called-off weeks count too.', accent: SKY },
+  { href: '#fees', title: 'Pitch fees', body: 'Who owes what, game by game, with a summary for the group chat.', accent: LIME },
+  { href: '#stats', title: 'Player stats', body: 'Win rate, form, appearances, and who you win with.', accent: SKY },
+  { href: '#seasons', title: 'Seasons', body: 'A champion every quarter, and one for the whole year.', accent: LIME },
+  { href: '#results', title: 'Sharing', body: 'Teams, results and tables, sent with their own picture.', accent: VIOLET },
 ]
 
 export function FeatureGrid() {
   return (
-    <section id="features" className="max-w-[1200px] mx-auto px-5 sm:px-11 pt-16 lg:pt-[88px]">
-      <div className="max-w-[620px]">
-        <p className="font-plex text-[10px] font-bold tracking-[.2em] text-[#6f88a8]">THE PRODUCT</p>
-        <h2 className="mt-3.5 text-4xl sm:text-[54px] leading-[.98] font-bold tracking-[-.04em] text-[#f4f9ff]">
-          Four things,<br />done properly.
-        </h2>
-        <p className="mt-4 font-inter-body text-base leading-relaxed text-[#8ba4c4]">
-          Stats, fair teams, honours, results: the whole life of your weekly game.
-        </p>
-      </div>
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-0.5 bg-[#17263c] border border-[#17263c] rounded-xl overflow-hidden mt-9">
+    <section id="features" className={cn(CONTAINER, 'scroll-mt-[110px] pt-14 lg:pt-[88px]')}>
+      <SectionHeading>Everything your weekly game needs.</SectionHeading>
+      <div className="mt-9 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[#17263c] bg-[#17263c] md:grid-cols-3">
         {FEATURES.map((feature) => (
           <a
-            key={feature.num}
+            key={feature.title}
             href={feature.href}
-            className="block bg-[#0a1421] hover:bg-[#0f2033] px-[22px] pt-[26px] pb-7 border-t-[3px] transition-colors"
-            style={{ borderTopColor: feature.accent }}
+            className={cn('block border-t-[3px] bg-[#0a1421] px-3.5 pb-[26px] pt-4 transition-colors hover:bg-[#0c1728] sm:px-[22px] sm:pt-6', feature.accent)}
           >
-            <p className="font-plex text-[11px] font-bold tracking-[.16em]" style={{ color: feature.accent }}>
-              {feature.num}
-            </p>
-            <p className="mt-4 text-[21px] font-bold tracking-[-.02em] text-[#f4f9ff]">{feature.title}</p>
-            <p className="mt-[9px] font-inter-body text-[13px] leading-relaxed text-[#8ba4c4]">{feature.body}</p>
+            <h3 className="text-[21px] font-bold tracking-[-.02em] text-[#f4f9ff]">{feature.title}</h3>
+            <p className="mt-2 font-inter-body text-sm leading-[1.6] text-[#8ba4c4]">{feature.body}</p>
           </a>
         ))}
       </div>

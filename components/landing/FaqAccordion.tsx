@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Minus, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { CONTAINER, SectionHeading } from '@/components/landing/ui'
 
 const FAQS = [
   {
@@ -9,24 +11,24 @@ const FAQS = [
     a: 'No. Craft Football is free while it is in beta.',
   },
   {
-    q: 'How does my group get started?',
-    a: 'Choose Start your league and you can be set up today. You become the admin, add your players and share one link. Anyone who asks to join waits for your approval.',
-  },
-  {
     q: 'Does the whole group need accounts?',
-    a: 'No, only people who want to log in. Your admin can record everything, and anyone with the league link can see results and players without an account.',
+    a: 'No, only people who want to log in. An admin can record everything, and anyone with the league link can see results and players without an account.',
   },
   {
     q: 'What is public and what is private?',
     a: 'Results and players are public. Season tables and records are for signed-in members of your league, and pitch fees are only for its admins.',
   },
   {
+    q: 'Can people pay me through it?',
+    a: 'No. It keeps track of who has paid and who still owes. The money goes to you however it does now.',
+  },
+  {
     q: 'We rotate 5s, 6s and 7s. Is that fine?',
     a: 'Completely. The format is recorded per week, and the stats do not mind.',
   },
   {
-    q: 'Is there a mobile app?',
-    a: 'It is a web app designed for phones first. Add it to your home screen and it behaves like one.',
+    q: 'I play in more than one league. Can I use one account?',
+    a: 'Yes. Join or start as many as you like and switch between them from the menu.',
   },
 ]
 
@@ -34,52 +36,27 @@ export function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState(0)
 
   return (
-    <section
-      id="faq"
-      className="max-w-[1200px] mx-auto px-5 sm:px-11 pt-16 lg:pt-[88px] grid lg:grid-cols-[.72fr_1.28fr] gap-8 lg:gap-14 items-start"
-    >
-      <div>
-        <p className="font-plex text-[10px] font-bold tracking-[.2em] text-[#6f88a8]">FAQ</p>
-        <h2 className="mt-3.5 text-4xl sm:text-[44px] leading-none font-bold tracking-[-.035em] text-[#f4f9ff]">
-          Before<br />you ask.
-        </h2>
-      </div>
-      <div>
+    <section id="faq" className={cn(CONTAINER, 'grid scroll-mt-[110px] items-start gap-7 py-12 sm:py-16 lg:grid-cols-[.7fr_1.3fr] lg:gap-14 lg:py-24')}>
+      <SectionHeading>Before you ask.</SectionHeading>
+      <div className="divide-y divide-[#17263c] border-y border-[#17263c]">
         {FAQS.map((faq, i) => {
           const open = openIndex === i
+          const Icon = open ? Minus : Plus
           return (
-            <div key={faq.q} className="border-t border-[#17263c]">
+            <div key={faq.q}>
               <button
                 type="button"
                 onClick={() => setOpenIndex(open ? -1 : i)}
                 aria-expanded={open}
-                className="w-full flex items-start gap-4 sm:gap-[22px] py-5 bg-transparent border-none cursor-pointer text-left"
+                className="flex w-full cursor-pointer items-center justify-between gap-5 py-5 text-left text-lg font-bold leading-[1.3] tracking-[-.02em] text-[#f4f9ff]"
               >
-                <span className={cn('font-plex text-[10px] font-bold tracking-[.14em] pt-[5px]', open ? 'text-[#38bdf8]' : 'text-[#2f4a70]')}>
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <span className="flex-1 text-lg font-bold tracking-[-.02em] text-[#f4f9ff]">{faq.q}</span>
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="#6f88a8"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={cn('shrink-0 mt-[5px] transition-transform duration-200', open && 'rotate-180')}
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
+                {faq.q}
+                <Icon aria-hidden="true" className="size-4 shrink-0 text-[#8ba4c4]" />
               </button>
-              {open && (
-                <p className="pb-5 pl-8 max-w-[640px] font-inter-body text-sm leading-[1.65] text-[#8ba4c4]">{faq.a}</p>
-              )}
+              {open && <p className="pb-[22px] pr-10 font-inter-body text-[15px] leading-[1.65] text-[#8ba4c4]">{faq.a}</p>}
             </div>
           )
         })}
-        <div className="border-t border-[#17263c]" />
       </div>
     </section>
   )
