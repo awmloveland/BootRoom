@@ -43,6 +43,17 @@ function quarterSubtitle({ weekRange, dateRange }: QuarterSummary): string {
   return `${weekLabel} · ${fromDay} ${fromMonth} – ${toDay} ${toMonth}`
 }
 
+// ── Live dot ──────────────────────────────────────────────────────────────────
+
+/** A dot sending out a ripple. With reduced motion on it fades gently in place instead. */
+function LiveDot({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn('relative size-[5px] shrink-0 rounded-full bg-current text-[#38bdf8] motion-reduce:animate-cf-pulse', className)}>
+      <span className="absolute inset-0 rounded-full bg-current animate-cf-ripple motion-reduce:hidden" />
+    </span>
+  )
+}
+
 // ── Status pill ───────────────────────────────────────────────────────────────
 
 /** Upcoming quarters have a disabled tab and never open, so they have no pill. */
@@ -57,7 +68,7 @@ function StatusPill({ status }: { status: QuarterSummary['status'] }) {
   }
   return (
     <span className={cn(base, 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#7dd3fc]')}>
-      <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] shrink-0 animate-cf-pulse motion-reduce:animate-none" />
+      <LiveDot />
       In progress
     </span>
   )
@@ -336,7 +347,7 @@ function LiveTag({ selected }: { selected: boolean }) {
       'inline-flex items-center gap-1 rounded-[3px] border px-1 py-[3px] font-plex text-[9px] font-bold uppercase leading-none tracking-[.04em]',
       selected ? 'border-[#05101d] bg-[#05101d] text-[#7dd3fc]' : 'border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#7dd3fc]',
     )}>
-      <span className="size-[5px] shrink-0 rounded-full bg-[#38bdf8] animate-cf-pulse motion-reduce:animate-none" />
+      <LiveDot />
       Live
     </span>
   )
@@ -381,9 +392,7 @@ function SeasonTab({
           'flex max-w-full items-center gap-1 font-inter-body text-[11px] font-medium',
           !selected && (disabled ? 'text-[#4f688a]' : live ? 'text-[#7dd3fc]' : name ? 'text-[#bef264]' : 'text-[#6f88a8]'),
         )}>
-          {live && (
-            <span className={cn('size-[5px] shrink-0 rounded-full', selected ? 'bg-[#05101d]' : 'bg-[#38bdf8]')} />
-          )}
+          {live && <LiveDot className={selected ? 'text-[#05101d]' : undefined} />}
           <span className="truncate">{name ? name.split(' ')[0] : note.text}</span>
         </span>
       )}
