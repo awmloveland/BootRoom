@@ -24,9 +24,9 @@ const BAR_B: Record<string, string> = { W: 'bg-[#a78bfa]', D: 'bg-[#4b4275]', L:
 
 /** Rounded down from the database on 23 Dec 2026, test leagues left out. Fixed on purpose: no live query. */
 const HERO_STATS = [
-  { value: '60+', line1: 'MATCHES', line2: 'RECORDED' },
   { value: '80+', line1: 'PLAYERS', line2: 'TRACKED' },
   { value: '850+', line1: 'APPEARANCES', line2: 'LOGGED' },
+  { value: '2025', line1: 'KEEPING', line2: 'SCORE SINCE' },
 ]
 
 const QUARTER_BARS = [
