@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, type SessionUser } from '@/lib/supabase/session'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sortWeeks, seasonOfDate, getMostRecentExpectedGameDate, getNextWeekNumber, isPastDeadline, parseWeekDate, startOfLeagueDay } from '@/lib/utils'
+import type { AccountData } from '@/lib/appTypes'
 import { DEFAULT_FEATURES } from '@/lib/defaults'
 import { isPlatformAdmin } from '@/lib/platform'
 import type { GameRole, LeagueFeature, NavSession, Player, Week, JoinRequestStatus, PendingJoinRequest, PendingRequestSummary, PlayerClaimStatus, LeagueMember, PlayerAttribute, PlayerClaim } from '@/lib/types'
@@ -492,16 +493,6 @@ export async function ensureUnrecordedWeek(
 }
 
 // ── Account page ──────────────────────────────────────────────────────────────
-
-export interface AccountData {
-  email: string
-  firstName: string
-  lastName: string
-  createdAt: string | null
-  leagues: { id: string; name: string }[]
-  /** Keyed by league id. */
-  claims: Record<string, PlayerClaim>
-}
 
 type AccountMembershipRow = { games: { id: string; name: string } | null }
 

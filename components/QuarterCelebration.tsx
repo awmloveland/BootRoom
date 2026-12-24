@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Trophy } from 'lucide-react'
-import { cn, buildQuarterShareText, buildResultHeadline, formatChampionRecord, shareOrCopy, withShareLink } from '@/lib/utils'
+import { cn, buildQuarterShareText, buildResultHeadline, formatChampionRecord, withShareLink } from '@/lib/utils'
+import { shareOrCopy } from '@/lib/share'
 import type { FinalGameShare } from '@/lib/utils'
 import type { QuarterSummary } from '@/lib/sidebar-stats'
 

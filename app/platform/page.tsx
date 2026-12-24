@@ -9,23 +9,14 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { getUser } from '@/lib/fetchers'
-import { createServiceClient } from '@/lib/supabase/service'
-import { countSince, daysAgo, formatDay, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
+import { getPlatformOverview } from '@/lib/platformData'
+import { countSince, formatDay, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
 import { Cell } from '@/components/LeagueList'
 import { PlatformHeader } from '@/components/platform/PlatformHeader'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
 import { cn } from '@/lib/utils'
-import type { PlatformLeague } from '@/lib/types'
 
 export const metadata: Metadata = { title: 'Platform' }
-
-interface AuditEntry {
-  id: string
-  actor_email: string | null
-  game_name: string | null
-  game_slug: string | null
-  created_at: string
-}
 
 function Total({ label, value, week, month }: { label: string; value: number; week: number; month: number }) {
   return (
@@ -43,25 +34,7 @@ export default async function PlatformPage() {
   const user = await getUser()
   if (!user || !isPlatformAdmin(user.id)) notFound()
 
-  const service = createServiceClient()
-  const accounts = () => service.from('profiles').select('id', { count: 'exact', head: true })
-  const [leaguesRes, accountsRes, accountsWeekRes, accountsMonthRes, logRes] = await Promise.all([
-    // shortcut: PostgREST returns at most 1,000 rows, so this lists the newest 1,000 leagues; add paging before then
-    service.rpc('platform_leagues'),
-    accounts(),
-    accounts().gte('created_at', daysAgo(7)),
-    accounts().gte('created_at', daysAgo(30)),
-    service
-      .from('platform_audit_log')
-      .select('id, actor_email, game_name, game_slug, created_at')
-      .order('created_at', { ascending: false })
-      .limit(20),
-  ])
-  if (leaguesRes.error) console.error('[platform] platform_leagues failed', leaguesRes.error)
-  if (logRes.error) console.error('[platform] audit log read failed', logRes.error)
-
-  const leagues = (leaguesRes.data ?? []) as PlatformLeague[]
-  const log = (logRes.data ?? []) as AuditEntry[]
+  const { leagues, leaguesFailed, accounts, log } = await getPlatformOverview()
   const created = leagues.map((l) => l.created_at)
   const statuses = leagues.map((l) => leagueStatus(l))
   const statusCount = (status: (typeof statuses)[number]) => statuses.filter((s) => s === status).length
@@ -72,7 +45,7 @@ export default async function PlatformPage() {
       <div className="mx-auto w-full max-w-2xl">
         <PlatformHeader active="overview" />
 
-        {leaguesRes.error && (
+        {leaguesFailed && (
           <p className="mt-6 rounded-xl border border-[#e2686f]/40 bg-[#0a1421] px-4 py-3 font-inter-body text-[13px] text-[#e2686f]">
             Could not load the leagues. Check that the platform migration has been applied.
           </p>
@@ -82,9 +55,9 @@ export default async function PlatformPage() {
           <Total label="Leagues" value={leagues.length} week={countSince(created, 7)} month={countSince(created, 30)} />
           <Total
             label="Accounts"
-            value={accountsRes.count ?? 0}
-            week={accountsWeekRes.count ?? 0}
-            month={accountsMonthRes.count ?? 0}
+            value={accounts.total}
+            week={accounts.week}
+            month={accounts.month}
           />
         </div>
         <div className={cn(CARD, 'mt-2.5 grid grid-cols-3 divide-x divide-[#17263c]')}>

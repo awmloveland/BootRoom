@@ -12,11 +12,11 @@ import {
   isPastDeadline,
   buildResultShareText,
   buildDnfShareText,
-  shareOrCopy,
   getMarginBarWidth,
   getMarginCaption,
   withShareLink,
 } from '@/lib/utils'
+import { shareOrCopy } from '@/lib/share'
 import { findRecordBreaks } from '@/lib/records'
 import { ResultModal } from '@/components/ResultModal'
 import { EditWeekModal } from '@/components/EditWeekModal'

@@ -7,7 +7,7 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import PlayerClaimPicker from '@/components/PlayerClaimPicker'
 import { clearSetupDrafts } from '@/components/new-league/useSessionState'
-import type { AccountData } from '@/lib/fetchers'
+import type { AccountData } from '@/lib/appTypes'
 
 function formatDate(iso: string): string {
   const d = new Date(iso)

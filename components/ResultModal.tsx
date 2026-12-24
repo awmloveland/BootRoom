@@ -3,7 +3,8 @@
 
 import { useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { cn, buildResultShareText, buildDnfShareText, enrichPlayersForRating, fetchShareLink, resolveTeamRatingForResult, withShareLink } from '@/lib/utils'
+import { cn, buildResultShareText, buildDnfShareText, enrichPlayersForRating, resolveTeamRatingForResult, withShareLink } from '@/lib/utils'
+import { fetchShareLink } from '@/lib/share'
 import type { FinalGameShare } from '@/lib/utils'
 import { recordResult } from '@/lib/leagueApi'
 import { track } from '@/lib/usage'

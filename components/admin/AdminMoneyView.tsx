@@ -19,7 +19,7 @@ import { OutstandingCard } from '@/components/admin/OutstandingCard'
 import { Settled, WhoOwes } from '@/components/admin/WhoOwes'
 import { GamesColumn, GamesWidget } from '@/components/admin/GamesList'
 import { SharePreview, ShareSheet } from '@/components/admin/ShareSheet'
-import { useOptimisticMap } from '@/components/admin/useOptimisticMap'
+import { useOptimisticMap } from '@/lib/useOptimisticMap'
 import type { FeeEntry, PlayerBalance, Week } from '@/lib/types'
 
 interface AdminMoneyViewProps {

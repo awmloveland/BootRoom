@@ -3,7 +3,7 @@
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { AdminMoneyView } from '@/components/admin/AdminMoneyView'
-import { applyOverlay, pruneOverlay } from '@/components/admin/useOptimisticMap'
+import { applyOverlay, pruneOverlay } from '@/lib/useOptimisticMap'
 import type { Week } from '@/lib/types'
 
 const refresh = jest.fn()

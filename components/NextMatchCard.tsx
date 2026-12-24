@@ -9,7 +9,7 @@ import { WinnerBadge } from '@/components/WinnerBadge'
 import { ResultModal } from '@/components/ResultModal'
 import { LineupBuilder } from '@/components/LineupBuilder'
 import { LineupCard, CancelGameDialog, useLineupShare } from '@/components/LineupCard'
-import { useLineupBuilder } from '@/components/useLineupBuilder'
+import { useLineupBuilder } from '@/lib/useLineupBuilder'
 import { NextGameAwaiting, NextGameIdle, NextGameLineup } from '@/components/overview/NextGameCard'
 
 interface Props {

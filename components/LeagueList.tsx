@@ -4,31 +4,10 @@ import { Button } from '@/components/ui/button'
 import { FormDots, FORM_COLOR } from '@/components/FormDots'
 import { cn, ordinalSuffix } from '@/lib/utils'
 import { DAY_SHORT, daysAwayLabel, parseWeekDate } from '@/lib/dates'
-import type { lastGameResult } from '@/lib/standings'
+import type { HomeLeague, HomePendingLeague } from '@/lib/appTypes'
 
-export interface LeagueCardData {
-  id: string
-  href: string
-  name: string
-  /** Kick-off time and venue, e.g. '6:30pm · Riverside 3G'. */
-  meta: string | null
-  /** 'DD MMM YYYY', or null while no game day is known. */
-  nextDate: string | null
-  lineupsSet: boolean
-  /** The viewer's side in the next line-up, when they are in it. */
-  team: 'A' | 'B' | null
-  /** Join requests and claims waiting on the viewer as an admin. */
-  pendingCount: number
-  hasResults: boolean
-  isAdmin: boolean
-  /** Null when the viewer has no linked player in this league. */
-  you: {
-    position: number | null
-    quarterLabel: string
-    form: string
-    lastGame: ReturnType<typeof lastGameResult>
-  } | null
-}
+/** A league card, with the page it opens. */
+export type LeagueCardData = HomeLeague & { href: string }
 
 const TAG_TONE = {
   muted: 'border-[#223a5c] text-[#8ba4c4]',
@@ -135,11 +114,7 @@ function LeagueCard({ league }: { league: LeagueCardData }) {
 }
 
 /** A league the viewer has asked to join and is still waiting on. */
-export interface PendingLeague {
-  id: string
-  name: string
-  href: string
-}
+export type PendingLeague = HomePendingLeague & { href: string }
 
 function PendingCard({ league }: { league: PendingLeague }) {
   return (

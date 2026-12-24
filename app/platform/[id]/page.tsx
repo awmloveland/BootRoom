@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { getUser } from '@/lib/fetchers'
-import { createServiceClient } from '@/lib/supabase/service'
+import { getPlatformLeague } from '@/lib/platformData'
 import { formatDay, isPlatformAdmin, leagueStatus } from '@/lib/platform'
 import { formatKickoffTime } from '@/lib/dates'
 import { Cell, Tag } from '@/components/LeagueList'
@@ -15,13 +15,9 @@ import { WinnerBadge } from '@/components/WinnerBadge'
 import { DeleteLeague } from '@/components/platform/DeleteLeague'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
 import { cn } from '@/lib/utils'
-import type { GameRole, PlatformLeague, WeekStatus, Winner } from '@/lib/types'
+import type { GameRole } from '@/lib/types'
 
 export const metadata: Metadata = { title: 'Platform' }
-
-interface MemberRow { user_id: string; role: GameRole; joined_at: string }
-interface ProfileRow { id: string; email: string; first_name: string | null; last_name: string | null; display_name: string | null }
-interface WeekRow { id: string; date: string; status: WeekStatus; winner: Winner }
 
 const ROLE_LABEL: Record<GameRole, string> = { creator: 'Creator', admin: 'Admin', member: 'Member' }
 
@@ -39,30 +35,9 @@ export default async function PlatformLeaguePage({ params }: { params: Promise<{
   if (!user || !isPlatformAdmin(user.id)) notFound()
   const { id } = await params
 
-  const service = createServiceClient()
-  // An id that is not a uuid makes the two table reads fail; the league is then not found below.
-  const [leaguesRes, membersRes, weeksRes] = await Promise.all([
-    service.rpc('platform_leagues'),
-    service.from('game_members').select('user_id, role, joined_at').eq('game_id', id).order('joined_at'),
-    service
-      .from('weeks')
-      .select('id, date, status, winner')
-      .eq('game_id', id)
-      .order('season', { ascending: false })
-      .order('week', { ascending: false })
-      .limit(5),
-  ])
-  if (leaguesRes.error) console.error('[platform] platform_leagues failed', leaguesRes.error)
-  const league = ((leaguesRes.data ?? []) as PlatformLeague[]).find((l) => l.id === id)
-  if (!league) notFound()
-
-  const members = (membersRes.data ?? []) as MemberRow[]
-  const weeks = (weeksRes.data ?? []) as WeekRow[]
-  const { data: profileRows } = await service
-    .from('profiles')
-    .select('id, email, first_name, last_name, display_name')
-    .in('id', members.map((m) => m.user_id))
-  const profiles = new Map(((profileRows ?? []) as ProfileRow[]).map((p) => [p.id, p]))
+  const detail = await getPlatformLeague(id)
+  if (!detail) notFound()
+  const { league, members, weeks } = detail
   const kickoff = formatKickoffTime(league.kickoff_time)
 
   return (
@@ -108,21 +83,17 @@ export default async function PlatformLeaguePage({ params }: { params: Promise<{
         <Section title="Members">
           <div className={cn(CARD, 'divide-y divide-[#17263c]')}>
             {members.length === 0 && <p className="px-4 py-2.5 font-inter-body text-[13px] text-[#8ba4c4]">No members.</p>}
-            {members.map((m) => {
-              const p = profiles.get(m.user_id)
-              const name = [p?.first_name, p?.last_name].filter(Boolean).join(' ') || p?.display_name || p?.email || 'Unknown'
-              return (
-                <div key={m.user_id} className="flex items-center gap-3 px-4 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-inter-body text-[13px] font-semibold text-[#f4f9ff]">{name}</p>
-                    <p className="mt-0.5 truncate font-inter-body text-xs text-[#8ba4c4]">
-                      {p?.email ?? 'No profile'} · joined {formatDay(m.joined_at)}
-                    </p>
-                  </div>
-                  <Tag tone={m.role === 'member' ? 'muted' : 'sky'}>{ROLE_LABEL[m.role]}</Tag>
+            {members.map((m) => (
+              <div key={m.userId} className="flex items-center gap-3 px-4 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-inter-body text-[13px] font-semibold text-[#f4f9ff]">{m.name}</p>
+                  <p className="mt-0.5 truncate font-inter-body text-xs text-[#8ba4c4]">
+                    {m.email ?? 'No profile'} · joined {formatDay(m.joinedAt)}
+                  </p>
                 </div>
-              )
-            })}
+                <Tag tone={m.role === 'member' ? 'muted' : 'sky'}>{ROLE_LABEL[m.role]}</Tag>
+              </div>
+            ))}
           </div>
         </Section>
 

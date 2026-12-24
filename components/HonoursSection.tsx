@@ -1,7 +1,8 @@
 'use client'
 
 import { Fragment, useEffect, useState } from 'react'
-import { cn, buildQuarterShareText, buildTableShareText, compareStandings, shareOrCopy, withShareLink, tableShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
+import { cn, buildQuarterShareText, buildTableShareText, compareStandings, withShareLink, tableShareKey, formatGoalDiff, formatPointsPerGame } from '@/lib/utils'
+import { shareOrCopy } from '@/lib/share'
 import { getQuarterStanding, tableFor, MIN_CROWNED_QUARTERS, MIN_QUARTER_GAMES, seasonTablesFrom } from '@/lib/sidebar-stats'
 import type { AnnualSummary, QuarterSummary, HonoursYear, QuarterlyEntry, QuarterlyTableResult, QuarterStanding } from '@/lib/sidebar-stats'
 import {
