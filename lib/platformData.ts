@@ -5,31 +5,33 @@
 import 'server-only'
 import { createServiceClient } from '@/lib/supabase/service'
 import { daysAgo } from '@/lib/platform'
+import { VIEW_AS_ACTIONS } from '@/lib/viewAs'
 import type { PlatformAuditEntry, PlatformLeagueDetail, PlatformOverview } from '@/lib/appTypes'
 import type { GameRole, PlatformLeague } from '@/lib/types'
 
 export async function getPlatformOverview(): Promise<PlatformOverview> {
   const service = createServiceClient()
   const accounts = () => service.from('profiles').select('id', { count: 'exact', head: true })
-  const [leaguesRes, accountsRes, accountsWeekRes, accountsMonthRes, logRes] = await Promise.all([
+  const auditLog = () => service.from('platform_audit_log').select('id, action, actor_email, game_name, game_slug, created_at')
+  const [leaguesRes, accountsRes, accountsWeekRes, accountsMonthRes, logRes, viewsRes] = await Promise.all([
     // shortcut: PostgREST returns at most 1,000 rows, so this lists the newest 1,000 leagues; add paging before then
     service.rpc('platform_leagues'),
     accounts(),
     accounts().gte('created_at', daysAgo(7)),
     accounts().gte('created_at', daysAgo(30)),
-    service
-      .from('platform_audit_log')
-      .select('id, actor_email, game_name, game_slug, created_at')
-      .order('created_at', { ascending: false })
-      .limit(20),
+    // Apart, so a run of visits never pushes a deletion off the list.
+    auditLog().eq('action', 'delete_league').order('created_at', { ascending: false }).limit(20),
+    auditLog().in('action', Object.values(VIEW_AS_ACTIONS)).order('created_at', { ascending: false }).limit(20),
   ])
   if (leaguesRes.error) console.error('[platform] platform_leagues failed', leaguesRes.error)
   if (logRes.error) console.error('[platform] audit log read failed', logRes.error)
+  if (viewsRes.error) console.error('[platform] view log read failed', viewsRes.error)
   return {
     leagues: (leaguesRes.data ?? []) as PlatformLeague[],
     leaguesFailed: !!leaguesRes.error,
     accounts: { total: accountsRes.count ?? 0, week: accountsWeekRes.count ?? 0, month: accountsMonthRes.count ?? 0 },
     log: (logRes.data ?? []) as PlatformAuditEntry[],
+    views: (viewsRes.data ?? []) as PlatformAuditEntry[],
   }
 }
 

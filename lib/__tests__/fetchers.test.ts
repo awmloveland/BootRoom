@@ -63,6 +63,7 @@ describe('getAuthAndRole', () => {
       user: USER,
       userRole: 'admin',
       isAuthenticated: true,
+      viewOnly: false,
     })
   })
 
@@ -72,6 +73,7 @@ describe('getAuthAndRole', () => {
       user: null,
       userRole: null,
       isAuthenticated: false,
+      viewOnly: false,
     })
   })
 })

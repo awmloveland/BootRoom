@@ -77,6 +77,7 @@ BootRoom/
 │   ├── features.ts           # isFeatureEnabled() — checks feature against visibility tier
 │   ├── homeData.ts           # The signed-in home screen's leagues, for app/page.tsx and /api/app/home
 │   ├── platformData.ts       # The platform portal's reads, for its pages and /api/app/platform
+│   ├── viewAs.ts             # View league as: a platform admin's logged, view-only look at a league
 │   ├── usage.ts              # track(): usage events, sent to PostHog without cookies
 │   ├── usageSummary.ts       # Reads the counts back from PostHog for /platform/usage
 │   ├── csp.ts                # The Content-Security-Policy every page is sent (set per request in proxy.ts)
@@ -226,6 +227,7 @@ export interface LeagueMember {
 - The iOS app signs in to the same Supabase project and sends its access token as `Authorization: Bearer` instead of cookies. `lib/supabase/server.ts` builds the client from whichever the request carries, so every gate and fetcher works for both; a request with a token is never judged by its cookies
 - Apple and Google sign-in show only for providers listed in `NEXT_PUBLIC_SOCIAL_SIGN_IN` (`lib/socialProviders.ts`). They return through `/auth/callback`, which sends an account with no name to `/your-name`. Account deletion revokes Apple access through `lib/appleRevoke.ts`
 - `/api/app/*` are the app's reads, one per screen, answered with `privateJson()` from `lib/appApi.ts`. They use the same fetchers and gates as the pages. Installed apps keep calling them long after a release, so only ever add fields to the types in `lib/appTypes.ts`. The app writes through the same routes as the website
+- **View league as** (`lib/viewAs.ts`): from `/platform/[id]`, a platform admin can open any league as the public, a member or an admin sees it, without joining, for an hour. `getAuthAndRole()` then answers as that person, with `viewOnly: true`. It is view only: never use `getAuthAndRole()` to allow a write (use `requireLeagueAdmin()`, which refuses them), and never write from a page render while `viewOnly`. The cookie only counts if it names a `platform_audit_log` entry, so every visit is logged. `/privacy` says this access exists
 - Unauthenticated → redirect to `/sign-in?redirect=...`; authenticated but no profile → `/profile-required`
 - On every other page the proxy only refreshes a signed-in visitor's session and saves it back to the cookie (server components cannot write cookies, so they must never be the ones to refresh it); `SessionKeepAlive` in the root layout keeps it fresh in the browser while the site is open. Overview, Results and Players render read-only for signed-out visitors; Honours, Records, Line-up Lab and Admin check the session in the page and show a sign-in prompt instead (Admin also requires the admin tier)
 - Game days and kick-off deadlines are read on the league's clock (`leagueNow()` in `lib/utils.ts`, Europe/London), never the server's; Vercel runs functions in UTC and reserves the `TZ` variable

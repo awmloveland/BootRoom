@@ -2,18 +2,23 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { dbErrorResponse, requireLeagueAdmin, rpcErrorResponse } from '@/lib/apiAuth'
 import { revalidateLeague } from '@/lib/leagueCache'
+import { getAuthAndRole, getRosterPlayers } from '@/lib/fetchers'
 import { ratingToStrength, strengthToRating } from '@/lib/strength'
 import { parseAddPlayerBody } from '@/lib/playerUtils'
 import { NextResponse } from 'next/server'
 
-/** GET — returns all players in a league with linked member info. Admin only. */
+/** GET — returns all players in a league with linked member info. Admins, and platform admins viewing as one. */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
   const gate = await requireLeagueAdmin(id)
-  if ('response' in gate) return gate.response
+  if ('response' in gate) {
+    const { viewOnly, userRole } = await getAuthAndRole(id)
+    if (viewOnly && userRole === 'admin') return NextResponse.json(await getRosterPlayers(id))
+    return gate.response
+  }
   const supabase = await createClient()
 
   const [playersResult, membersResult, statsResult] = await Promise.all([

@@ -2,6 +2,7 @@
 import type { PlatformOverview } from '@/lib/appTypes'
 import { formatDay, leagueStatus, platformMilestones } from '@/lib/platform'
 import { router } from 'expo-router'
+import { viewOfAction } from '@/lib/viewAs'
 import { useApi } from '~/lib/useApi'
 import { Button, Card, Label, Notice, Pending, Row, Screen, T } from '~/ui'
 
@@ -28,6 +29,10 @@ export default function Platform() {
           <Row><T weight="bold" style={{ flex: 1 }}>{l.name}</T><Label>{leagueStatus(l)}</Label></Row>
           <T tone="faint" size={12}>{`${l.players} players · ${l.results} results · ${l.creator_name ?? 'unknown'}`}</T>
         </Card>
+      ))}
+      {data.views.length > 0 && <Label>League views</Label>}
+      {data.views.map((e) => (
+        <T key={e.id} tone="muted" size={12}>{`${formatDay(e.created_at)} · ${e.actor_email ?? 'Someone'} viewed ${e.game_name} as ${viewOfAction(e.action)}`}</T>
       ))}
       {data.log.length > 0 && <Label>Deleted leagues</Label>}
       {data.log.map((e) => (

@@ -13,10 +13,10 @@ import type { DraftGame } from './ImportGameModal'
 export async function ResultsScreen({ slug }: { slug: string }) {
   const game = await getGameBySlug(slug)
   if (!game) notFound()
-  const { userRole } = await getAuthAndRole(game.id)
+  const { userRole, viewOnly } = await getAuthAndRole(game.id)
   const weeks = await getWeeks(game.id)
   // An import renumbers every week of the league: fine during setup, not for a league that has played.
-  if ((userRole !== 'creator' && userRole !== 'admin') || isSetupOver(weeks, game.created_at)) {
+  if (viewOnly || (userRole !== 'creator' && userRole !== 'admin') || isSetupOver(weeks, game.created_at)) {
     redirect(leagueLandingPath(slug, (await headers()).get('user-agent'), (await cookies()).get(VIEWPORT_COOKIE)?.value))
   }
 

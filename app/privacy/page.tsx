@@ -50,6 +50,10 @@ export default function PrivacyPage() {
                 ask search engines not to list them.
               </p>
               <p className={TEXT}>
+                The Craft Football team can view leagues, including what their admins see, to fix problems and improve
+                the service. We keep a record each time we open a league this way.
+              </p>
+              <p className={TEXT}>
                 You can delete your account in <Link href="/settings" className={LINK}>your settings</Link>. Your name
                 stays in your league&apos;s past results. Ask the league&apos;s organiser if you want it changed.
               </p>

@@ -116,6 +116,7 @@ export interface AccountData {
 
 export interface PlatformAuditEntry {
   id: string
+  action: string
   actor_email: string | null
   game_name: string | null
   game_slug: string | null
@@ -128,6 +129,8 @@ export interface PlatformOverview {
   leaguesFailed: boolean
   accounts: { total: number; week: number; month: number }
   log: PlatformAuditEntry[]
+  /** Visits through View league as, newest first. */
+  views: PlatformAuditEntry[]
 }
 
 export interface PlatformLeagueDetail {

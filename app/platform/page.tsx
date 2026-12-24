@@ -10,8 +10,9 @@ import { notFound } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { getUser } from '@/lib/fetchers'
 import { getPlatformOverview } from '@/lib/platformData'
-import { countSince, formatDay, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
+import { countSince, formatDay, formatDayTime, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
 import { Cell } from '@/components/LeagueList'
+import { viewOfAction } from '@/lib/viewAs'
 import { PlatformHeader } from '@/components/platform/PlatformHeader'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
 import { cn } from '@/lib/utils'
@@ -34,7 +35,7 @@ export default async function PlatformPage() {
   const user = await getUser()
   if (!user || !isPlatformAdmin(user.id)) notFound()
 
-  const { leagues, leaguesFailed, accounts, log } = await getPlatformOverview()
+  const { leagues, leaguesFailed, accounts, log, views } = await getPlatformOverview()
   const created = leagues.map((l) => l.created_at)
   const statuses = leagues.map((l) => leagueStatus(l))
   const statusCount = (status: (typeof statuses)[number]) => statuses.filter((s) => s === status).length
@@ -102,16 +103,27 @@ export default async function PlatformPage() {
                     </div>
                     <ChevronRight className="size-4 shrink-0 text-[#6f88a8]" />
                   </div>
-                  <div className="grid grid-cols-4 divide-x divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
+                  <div className="grid grid-cols-[1fr_1fr_1fr_auto] divide-x sm:grid-cols-4 [&_p]:whitespace-nowrap divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
                     <Cell label="Members">{l.members}</Cell>
                     <Cell label="Players">{l.players}</Cell>
                     <Cell label="Results">{l.results}</Cell>
-                    <Cell label="Last activity">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
+                    <Cell label="Last active">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
                   </div>
                 </Link>
               ))}
             </div>
           )}
+        </Section>
+
+        <Section title="Leagues viewed">
+          <div className={cn(CARD, 'divide-y divide-[#17263c]')}>
+            {views.length === 0 && <p className="px-4 py-2.5 font-inter-body text-[13px] text-[#8ba4c4]">Nothing yet.</p>}
+            {views.map((entry) => (
+              <p key={entry.id} className="px-4 py-2.5 font-inter-body text-[13px] text-[#8ba4c4]">
+                {entry.actor_email ?? 'Someone'} viewed {entry.game_name} as {viewOfAction(entry.action)} · {formatDayTime(entry.created_at)}
+              </p>
+            ))}
+          </div>
         </Section>
 
         <Section title="Audit log">
