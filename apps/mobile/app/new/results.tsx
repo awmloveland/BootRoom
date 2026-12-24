@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { api, errorText } from '~/lib/api'
 import { useApi } from '~/lib/useApi'
+import { useDraft } from '~/lib/useDraft'
 import { Button, Card, Chips, Field, Label, Notice, Pending, Row, Screen, T } from '~/ui'
 
 interface Game { date: string; teamA: string[]; teamB: string[]; winner: NonNullable<Winner>; goalDifference: number }
@@ -12,7 +13,7 @@ interface Game { date: string; teamA: string[]; teamB: string[]; winner: NonNull
 export default function NewResults() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const league = useApi<AppLeague>(`/api/app/league/${slug}`)
-  const [games, setGames] = useState<Game[]>([])
+  const [games, setGames, clear] = useDraft<Game[]>(`draft:results:${slug}`, [])
   const [draft, setDraft] = useState<Game | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +28,7 @@ export default function NewResults() {
     setError(null)
     try {
       if (games.length) await api(`/api/league/${id}/weeks/import`, 'POST', { games })
+      await clear()
       done()
     } catch (err) {
       setError(errorText(err))

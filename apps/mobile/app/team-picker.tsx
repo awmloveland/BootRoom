@@ -5,8 +5,10 @@ import { parsePickerList } from '@/lib/playerUtils'
 import { ewptScore, manAdvantage, winCopy, winProbability } from '@/lib/rating'
 import { buildPickerShareText } from '@/lib/shareText'
 import type { Player, Strength } from '@/lib/types'
+import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
+import { saveDraft, SQUAD_KEY, type Squad } from '~/lib/useDraft'
 import { Button, Card, Chips, Field, Label, Row, Screen, T } from '~/ui'
 import { send } from '~/ui/share'
 import { STRENGTHS } from '~/ui/TeamBuilder'
@@ -63,6 +65,14 @@ export default function TeamPicker() {
       ) : (
         <Button title={players.length > 30 ? '30 names is the most' : ready ? `Pick teams for ${players.length} players` : 'Add at least 4 names'} disabled={!ready} onPress={() => setPicked(true)} />
       )}
+      {ready && <Button kind="outline" title="Save these players in a new league" onPress={async () => {
+        const squad: Squad = {
+          text: players.map((p) => p.name).join('\n'),
+          marks: Object.fromEntries(players.map((p) => [p.name, { strength: p.strength ?? 'average', mentality: p.mentality }])),
+        }
+        await saveDraft(SQUAD_KEY, squad)
+        router.push('/new')
+      }} />}
       {players.length > 0 && <Label>Mark who is stronger for fairer teams</Label>}
       {players.map((p) => {
         const set = (change: Mark) => { setMarks((m) => ({ ...m, [p.name.toLowerCase()]: { ...m[p.name.toLowerCase()], ...change } })); setIndex(0) }
