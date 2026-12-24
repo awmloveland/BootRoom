@@ -1,0 +1,40 @@
+import { MAX_CONTACT_MESSAGE } from '@/lib/contact'
+import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
+import { api, errorText } from '~/lib/api'
+import { useAuth } from '~/providers/AuthProvider'
+import { Button, Field, Notice, Screen, T } from '~/ui'
+
+export default function Contact() {
+  const { user } = useAuth()
+  // A league page passes its address here to report it.
+  const { report } = useLocalSearchParams<{ report?: string }>()
+  const [email, setEmail] = useState(user?.email ?? '')
+  const [message, setMessage] = useState(report ? `Report about the league "${report}":\n\n` : '')
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit() {
+    setBusy(true)
+    setError(null)
+    try {
+      await api('/api/contact', 'POST', { email: email.trim(), message: message.trim() })
+      setSent(true)
+    } catch (err) {
+      setError(errorText(err))
+    }
+    setBusy(false)
+  }
+
+  if (sent) return <Screen><T center tone="lime">Message sent. We will reply by email.</T></Screen>
+
+  return (
+    <Screen>
+      <Field label="Your email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254} />
+      <Field label="Message" value={message} onChangeText={setMessage} multiline maxLength={MAX_CONTACT_MESSAGE} style={{ minHeight: 160, textAlignVertical: 'top' }} />
+      <Button title="Send" busy={busy} disabled={!email.trim() || !message.trim()} onPress={submit} />
+      <Notice tone="red">{error}</Notice>
+    </Screen>
+  )
+}

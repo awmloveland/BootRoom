@@ -1,4 +1,5 @@
-import { buildShareText, fetchLineupShareUrl, lineupImageFontSize } from '../utils'
+import { fetchLineupShareUrl } from '../share'
+import { buildShareText, lineupImageFontSize } from '../utils'
 
 describe('buildShareText shareUrl', () => {
   const base = {

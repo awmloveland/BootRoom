@@ -12,7 +12,7 @@ export const STALLED_AFTER_DAYS = 28
 /** True when this user id is listed in PLATFORM_ADMIN_IDS. Unset or empty means nobody. */
 export function isPlatformAdmin(userId: string): boolean {
   if (!userId) return false
-  return (process.env.PLATFORM_ADMIN_IDS ?? '').split(',').some((id) => id.trim() === userId)
+  return (process.env.PLATFORM_ADMIN_IDS ?? '').split(',').some((id: string) => id.trim() === userId)
 }
 
 export type LeagueStatus = 'Active' | 'Stalled' | 'Not started'

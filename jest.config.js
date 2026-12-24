@@ -19,6 +19,8 @@ const config = {
   },
   // Only files ending in .test.ts(x) are treated as test files — lets
   // shared fixtures/helpers live under __tests__/helpers without being run.
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/apps/'],
+  modulePathIgnorePatterns: ['<rootDir>/apps/'],
   testMatch: ['**/__tests__/**/*.test.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
 }
 

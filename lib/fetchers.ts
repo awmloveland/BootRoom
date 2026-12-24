@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, type SessionUser } from '@/lib/supabase/session'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sortWeeks, seasonOfDate, getMostRecentExpectedGameDate, getNextWeekNumber, isPastDeadline, parseWeekDate, startOfLeagueDay } from '@/lib/utils'
+import type { AccountData } from '@/lib/appTypes'
 import { DEFAULT_FEATURES } from '@/lib/defaults'
 import { isPlatformAdmin } from '@/lib/platform'
 import type { GameRole, LeagueFeature, NavSession, Player, Week, JoinRequestStatus, PendingJoinRequest, PendingRequestSummary, PlayerClaimStatus, LeagueMember, PlayerAttribute, PlayerClaim } from '@/lib/types'
@@ -573,17 +574,21 @@ export async function ensureUnrecordedWeek(
 
 // ── Account page ──────────────────────────────────────────────────────────────
 
-export interface AccountData {
-  email: string
-  firstName: string
-  lastName: string
-  createdAt: string | null
-  leagues: { id: string; name: string }[]
-  /** Keyed by league id. */
-  claims: Record<string, PlayerClaim>
-}
+type AccountMembershipRow = { role: GameRole; games: { id: string; name: string } | null }
 
-type AccountMembershipRow = { games: { id: string; name: string } | null }
+/** Names of the leagues where this user is the only creator or admin. */
+async function soleAdminLeagues(userId: string, memberships: AccountMembershipRow[]): Promise<string[]> {
+  const run = memberships.flatMap((m) => (m.games && (m.role === 'admin' || m.role === 'creator') ? [m.games] : []))
+  if (run.length === 0) return []
+  const { data, error } = await createServiceClient()
+    .from('game_members')
+    .select('game_id, user_id')
+    .in('game_id', run.map((g) => g.id))
+    .in('role', ['creator', 'admin'])
+  if (error) console.error('[getAccountData] admins read failed', error)
+  const shared = new Set((data ?? []).filter((m) => m.user_id !== userId).map((m) => m.game_id))
+  return error ? [] : run.filter((g) => !shared.has(g.id)).map((g) => g.name)
+}
 
 // Everything the account page shows, in one batch.
 export const getAccountData = cache(async (): Promise<AccountData | null> => {
@@ -592,7 +597,7 @@ export const getAccountData = cache(async (): Promise<AccountData | null> => {
   const service = createServiceClient()
   const [profileRes, membershipsRes, claimsRes] = await Promise.all([
     service.from('profiles').select('first_name, last_name, created_at').eq('id', user.id).maybeSingle(),
-    service.from('game_members').select('games(id, name)').eq('user_id', user.id).overrideTypes<AccountMembershipRow[], { merge: false }>(),
+    service.from('game_members').select('role, games(id, name)').eq('user_id', user.id).overrideTypes<AccountMembershipRow[], { merge: false }>(),
     service.from('player_claims').select('*').eq('user_id', user.id),
   ])
   if (profileRes.error) console.error('[getAccountData] profiles read failed', profileRes.error)
@@ -605,6 +610,7 @@ export const getAccountData = cache(async (): Promise<AccountData | null> => {
     lastName: profile?.last_name ?? '',
     createdAt: profile?.created_at ?? null,
     leagues: (membershipsRes.data ?? []).flatMap((m) => (m.games ? [{ id: m.games.id, name: m.games.name }] : [])),
+    soleAdminLeagues: await soleAdminLeagues(user.id, membershipsRes.data ?? []),
     claims: Object.fromEntries(((claimsRes.data ?? []) as PlayerClaim[]).map((c) => [c.game_id, c])),
   }
 })

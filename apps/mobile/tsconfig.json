@@ -1,0 +1,21 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "@/components/guides/ui": ["./guides/ui"],
+      "@/components/guides/CopyMessage": ["./guides/CopyMessage"],
+      "@/components/guides/TeamDraft": ["./guides/TeamDraft"],
+      "next/link": ["./guides/Link"],
+      "@/*": ["../../*"],
+      "~/*": ["./*"],
+      "react": ["./node_modules/@types/react"],
+      "clsx": ["./node_modules/clsx"],
+      "tailwind-merge": ["./node_modules/tailwind-merge"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", ".expo"]
+}

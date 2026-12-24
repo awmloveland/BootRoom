@@ -50,7 +50,7 @@ BootRoom/
 │   ├── team-picker/          # Free team picker, public and indexed; names stay in the browser
 │   ├── privacy/              # What is kept, how visits are counted, the opt-out switch and the contact form
 │   ├── platform/             # Platform admin portal: every league, delete, and /platform/usage (PLATFORM_ADMIN_IDS only)
-│   ├── api/                  # API routes
+│   ├── api/                  # API routes; api/app/ is what the iOS app reads
 │   └── globals.css           # Tailwind import, theme tokens, font utilities
 ├── components/
 │   ├── ui/                   # Base UI primitives (button, input, navbar…)
@@ -65,14 +65,18 @@ BootRoom/
 │   └── og/                   # next/og (Satori) image JSX, inline styles only
 ├── lib/
 │   ├── types.ts              # All shared TypeScript types (canonical)
+│   ├── appTypes.ts           # What each /api/app route answers
 │   ├── utils.ts              # cn(), season and week helpers; re-exports the domain modules below
 │   ├── dates.ts              # Week dates, game days, kick-off deadlines
 │   ├── rating.ts             # WPR, EWPT, win probability
-│   ├── shareText.ts          # Share messages and signed links
+│   ├── shareText.ts          # Share messages
+│   ├── share.ts              # Sending them: the share sheet or clipboard, and fetching signed links (browser only)
 │   ├── standings.ts          # Points, tables, result formatting
 │   ├── review.ts             # Join request and claim review
 │   ├── roles.ts              # resolveVisibilityTier() — maps GameRole → VisibilityTier
 │   ├── features.ts           # isFeatureEnabled() — checks feature against visibility tier
+│   ├── homeData.ts           # The signed-in home screen's leagues, for app/page.tsx and /api/app/home
+│   ├── platformData.ts       # The platform portal's reads, for its pages and /api/app/platform
 │   ├── viewAs.ts             # View league as: a platform admin's logged, view-only look at a league
 │   ├── usage.ts              # track(): usage events, sent to PostHog without cookies
 │   ├── usageSummary.ts       # Reads the counts back from PostHog for /platform/usage
@@ -89,8 +93,20 @@ BootRoom/
 └── next.config.js            # Plain .js config (see Key decisions)
 ```
 
-New components go in `components/`. New helpers go in the domain module they belong to: `lib/dates.ts` (week dates, game days, deadlines), `lib/rating.ts` (WPR, EWPT, win probability), `lib/shareText.ts` (share messages and links), `lib/standings.ts` (points and tables), `lib/review.ts` (join request and claim review). `lib/utils.ts` keeps `cn()`, season helpers and the next match seed, and re-exports the domain modules for existing imports.
+New components go in `components/`. New helpers go in the domain module they belong to: `lib/dates.ts` (week dates, game days, deadlines), `lib/rating.ts` (WPR, EWPT, win probability), `lib/shareText.ts` (share messages), `lib/share.ts` (sending them from the browser), `lib/standings.ts` (points and tables), `lib/review.ts` (join request and claim review). `lib/utils.ts` keeps `cn()`, season helpers and the next match seed, and re-exports the domain modules for existing imports.
 New types go in `lib/types.ts`. Do not create `src/` directories.
+
+---
+
+## iOS app (`apps/mobile`)
+
+Expo app with its own `package.json` and lockfile; run `npm ci` and `npx expo ...` from that folder. The website's `tsc`, ESLint, Jest and Vercel build all skip `apps/`; CI type-checks and bundles it in the `mobile` job.
+
+- `@/…` imports the website's own `lib/` (and the guides' text in `components/guides/`), so rules, share text and numbers cannot drift. `~/…` is the app's own code. Anything the app imports from `lib/` must stay free of browser and Node APIs
+- Screens mirror the web paths, so universal links work (`app/.well-known/apple-app-site-association`). A new web-only page goes in that file's exclude list
+- `components/guides/{ui,CopyMessage,TeamDraft}` have native versions in `apps/mobile/guides/`, swapped in by `metro.config.js`. Guide articles may only use those blocks and `Link`, never raw HTML tags, which crash the app
+- Changing a page's behaviour on the web usually means changing its app screen too
+- App Store details are in `docs/app-store-listing.md`
 
 ---
 
@@ -208,6 +224,9 @@ export interface LeagueMember {
 - **Proxy** (`proxy.ts`, Next 16's name for middleware) guards `/settings` and `/[slug]/settings`
 - Both require a Supabase session with a `profiles` row (checked in the proxy); `/[slug]/settings` also requires a creator or admin role (checked by the page, which redirects members to the league's results)
 - `/platform` and `/api/platform/*` are for platform admins: the user ids in `PLATFORM_ADMIN_IDS`, checked by `isPlatformAdmin()` in `lib/platform.ts`. Each page and route checks it itself and answers 404 to everyone else. They read and delete across leagues with the service-role client; never add an RLS policy for this, and never store the role in the database
+- The iOS app signs in to the same Supabase project and sends its access token as `Authorization: Bearer` instead of cookies. `lib/supabase/server.ts` builds the client from whichever the request carries, so every gate and fetcher works for both; a request with a token is never judged by its cookies
+- Apple and Google sign-in show only for providers listed in `NEXT_PUBLIC_SOCIAL_SIGN_IN` (`lib/socialProviders.ts`). They return through `/auth/callback`, which sends an account with no name to `/your-name`. Account deletion revokes Apple access through `lib/appleRevoke.ts`
+- `/api/app/*` are the app's reads, one per screen, answered with `privateJson()` from `lib/appApi.ts`. They use the same fetchers and gates as the pages. Installed apps keep calling them long after a release, so only ever add fields to the types in `lib/appTypes.ts`. The app writes through the same routes as the website
 - **View league as** (`lib/viewAs.ts`): from `/platform/[id]`, a platform admin can open any league as the public, a member or an admin sees it, without joining, for an hour. `getAuthAndRole()` then answers as that person, with `viewOnly: true`. It is view only: never use `getAuthAndRole()` to allow a write (use `requireLeagueAdmin()`, which refuses them), and never write from a page render while `viewOnly`. The cookie only counts if it names a `platform_audit_log` entry, so every visit is logged. `/privacy` says this access exists
 - Unauthenticated → redirect to `/sign-in?redirect=...`; authenticated but no profile → `/profile-required`
 - On every other page the proxy only refreshes a signed-in visitor's session and saves it back to the cookie (server components cannot write cookies, so they must never be the ones to refresh it); `SessionKeepAlive` in the root layout keeps it fresh in the browser while the site is open. Overview, Results and Players render read-only for signed-out visitors; Honours, Records, Line-up Lab and Admin check the session in the page and show a sign-in prompt instead (Admin also requires the admin tier)

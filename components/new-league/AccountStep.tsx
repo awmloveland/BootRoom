@@ -2,6 +2,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SocialSignIn } from '@/components/SocialSignIn'
 import { cn } from '@/lib/utils'
 import { FIELD, NEW_VISITOR_COOKIE, OUTLINE_BUTTON, PRIMARY_BUTTON, SECONDARY_LINK, StepEyebrow, StepShell } from './StepShell'
 
@@ -140,6 +141,11 @@ export function AccountStep() {
               {busy ? 'Sending…' : 'Send code'}
             </button>
             {feedback}
+            <SocialSignIn
+              className="mt-3"
+              redirect="/new/name"
+              onStart={() => { document.cookie = `${NEW_VISITOR_COOKIE}=1; path=/new; SameSite=Lax` }}
+            />
             <div className="mt-[18px] flex items-center gap-3">
               <span className="h-px flex-1 bg-[#1b2c46]" />
               <span className="font-inter-body text-[12.5px] text-[#6f88a8]">or</span>

@@ -509,6 +509,7 @@ describe('getAccountData', () => {
       lastName: 'L',
       createdAt: '2026-01-01',
       leagues: [{ id: 'g1', name: 'Boot Room' }],
+      soleAdminLeagues: [],
       claims: { g1: { id: 'c1', game_id: 'g1', status: 'pending', player_name: 'Ada' } },
     })
   })

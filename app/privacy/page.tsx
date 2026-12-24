@@ -78,6 +78,18 @@ export default function PrivacyPage() {
               <UsageOptOut />
             </Block>
 
+            <Block title="The iPhone app">
+              <p className={TEXT}>
+                The app uses the same account and leagues as the site. It keeps you signed in using your iPhone&apos;s
+                secure storage, and keeps a copy of the pages you have opened on the phone so they load quickly. Signing
+                out removes that copy. The app does not count your visits or track you.
+              </p>
+              <p className={TEXT}>
+                If you sign in with Apple or Google, they tell us your name and email address. With Apple you can hide
+                your email, and we are then given a private forwarding address instead.
+              </p>
+            </Block>
+
             <Block title="Cookies">
               <p className={TEXT}>
                 We only use cookies the site needs: to keep you signed in, to show the right layout for your screen and

@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { SignInMethods } from '@/components/SignInMethods'
 import PlayerClaimPicker from '@/components/PlayerClaimPicker'
 import { clearSetupDrafts } from '@/components/new-league/useSessionState'
-import type { AccountData } from '@/lib/fetchers'
+import type { AccountData } from '@/lib/appTypes'
 
 function formatDate(iso: string): string {
   const d = new Date(iso)
@@ -221,6 +222,8 @@ export function AccountSettings({ account }: { account: AccountData }) {
         </form>
       </div>
 
+      <SignInMethods />
+
       {/* ── League identity section ──────────────────────────────────────── */}
       {leagues.length > 0 && (
         <>
@@ -345,6 +348,12 @@ export function AccountSettings({ account }: { account: AccountData }) {
             <p className="text-xs text-[#6f88a8] mt-0.5">
               Permanently removes your account and all associated data. This cannot be undone.
             </p>
+            {account.soleAdminLeagues.length > 0 && (
+              <p className="mt-1.5 text-xs text-[#f5c04a]">
+                You are the only admin of {account.soleAdminLeagues.join(', ')}. Make someone else an admin first, or
+                nobody will be able to run it.
+              </p>
+            )}
           </div>
           {!confirmDelete ? (
             <button

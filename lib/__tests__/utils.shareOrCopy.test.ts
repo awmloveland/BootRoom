@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { shareOrCopy } from '../utils'
+import { shareOrCopy } from '../share'
 
 function setInnerWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', { value: width, configurable: true })

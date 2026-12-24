@@ -8,7 +8,7 @@ import type { Player } from '@/lib/types'
 import { FormatLabel } from '@/components/FormatLabel'
 import { FormDots } from '@/components/FormDots'
 import { AddPlayerModal } from '@/components/AddPlayerModal'
-import { MIN_SQUAD, type LineupBuilderState } from '@/components/useLineupBuilder'
+import { MIN_SQUAD, type LineupBuilderState } from '@/lib/useLineupBuilder'
 
 interface Props {
   builder: LineupBuilderState

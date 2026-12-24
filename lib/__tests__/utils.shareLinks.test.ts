@@ -1,6 +1,6 @@
+import { fetchShareLink } from '../share'
 import {
   buildQuarterShareText,
-  fetchShareLink,
   fitFontSize,
   leagueShareHref,
   nextLeagueGame,
