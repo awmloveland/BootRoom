@@ -47,6 +47,12 @@ export function platformMilestones(leagues: PlatformLeague[]): { label: string; 
   ]
 }
 
+/** '9 Nov 2026, 14:05', on the league clock. */
+export function formatDayTime(iso: string): string {
+  const time = new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })
+  return `${formatDay(iso)}, ${time}`
+}
+
 /** '9 Nov 2026', on the league clock. */
 export function formatDay(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/London' })

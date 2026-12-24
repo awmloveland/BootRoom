@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSessionUser } from '@/lib/supabase/session'
 import { contentSecurityPolicy, createNonce } from '@/lib/csp'
+import { VIEW_AS_COOKIE, VIEW_ONLY_MESSAGE, isViewOnlyWrite } from '@/lib/viewAs'
 
 const SIGN_IN_PATH = '/sign-in'
 const POSTHOG_HOST = 'eu.i.posthog.com'
@@ -67,6 +68,12 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   if (pathname === '/ingest/e') return toPostHog(request)
+
+  // View league as (lib/viewAs.ts). requireLeagueAdmin refuses an admin's
+  // changes anyway; this also stops what any signed-in visitor can do, such as asking to join.
+  if (isViewOnlyWrite(request.method, pathname, request.cookies.get(VIEW_AS_COOKIE)?.value)) {
+    return NextResponse.json({ error: VIEW_ONLY_MESSAGE }, { status: 403 })
+  }
 
   // The trailing slash matters: a league at /api-fives-k7x or /authentic-fc-k7x is a page like any other.
   if (/^\/(api|auth|_next)\//.test(pathname)) {

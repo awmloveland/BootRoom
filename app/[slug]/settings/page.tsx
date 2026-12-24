@@ -25,7 +25,7 @@ export default async function LeagueSettingsPage({ params, searchParams }: Props
   const game = await getGameBySlug(slug)
   if (!game) notFound()
 
-  const { userRole } = await getAuthAndRole(game.id)
+  const { userRole, viewOnly } = await getAuthAndRole(game.id)
   if (userRole !== 'creator' && userRole !== 'admin') redirect(`/${slug}/results`)
 
   const [players, members, roster, requests, claims, features, query] = await Promise.all([
@@ -59,6 +59,7 @@ export default async function LeagueSettingsPage({ params, searchParams }: Props
       requests={requests}
       claims={claims.filter((c) => c.status === 'pending')}
       features={features}
+      viewOnly={viewOnly}
     />
   )
 }

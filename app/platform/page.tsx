@@ -10,8 +10,9 @@ import { notFound } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { getUser } from '@/lib/fetchers'
 import { createServiceClient } from '@/lib/supabase/service'
-import { countSince, daysAgo, formatDay, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
+import { countSince, daysAgo, formatDay, formatDayTime, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
 import { Cell } from '@/components/LeagueList'
+import { VIEW_AS_ACTIONS, viewOfAction } from '@/lib/viewAs'
 import { PlatformHeader } from '@/components/platform/PlatformHeader'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
 import { cn } from '@/lib/utils'
@@ -21,6 +22,7 @@ export const metadata: Metadata = { title: 'Platform' }
 
 interface AuditEntry {
   id: string
+  action: string
   actor_email: string | null
   game_name: string | null
   game_slug: string | null
@@ -44,24 +46,25 @@ export default async function PlatformPage() {
   if (!user || !isPlatformAdmin(user.id)) notFound()
 
   const service = createServiceClient()
+  const auditLog = () => service.from('platform_audit_log').select('id, action, actor_email, game_name, game_slug, created_at')
   const accounts = () => service.from('profiles').select('id', { count: 'exact', head: true })
-  const [leaguesRes, accountsRes, accountsWeekRes, accountsMonthRes, logRes] = await Promise.all([
+  const [leaguesRes, accountsRes, accountsWeekRes, accountsMonthRes, logRes, viewsRes] = await Promise.all([
     // shortcut: PostgREST returns at most 1,000 rows, so this lists the newest 1,000 leagues; add paging before then
     service.rpc('platform_leagues'),
     accounts(),
     accounts().gte('created_at', daysAgo(7)),
     accounts().gte('created_at', daysAgo(30)),
-    service
-      .from('platform_audit_log')
-      .select('id, actor_email, game_name, game_slug, created_at')
-      .order('created_at', { ascending: false })
-      .limit(20),
+    // Apart, so a run of visits never pushes a deletion off the list.
+    auditLog().eq('action', 'delete_league').order('created_at', { ascending: false }).limit(20),
+    auditLog().in('action', Object.values(VIEW_AS_ACTIONS)).order('created_at', { ascending: false }).limit(20),
   ])
   if (leaguesRes.error) console.error('[platform] platform_leagues failed', leaguesRes.error)
   if (logRes.error) console.error('[platform] audit log read failed', logRes.error)
+  if (viewsRes.error) console.error('[platform] view log read failed', viewsRes.error)
 
   const leagues = (leaguesRes.data ?? []) as PlatformLeague[]
   const log = (logRes.data ?? []) as AuditEntry[]
+  const views = (viewsRes.data ?? []) as AuditEntry[]
   const created = leagues.map((l) => l.created_at)
   const statuses = leagues.map((l) => leagueStatus(l))
   const statusCount = (status: (typeof statuses)[number]) => statuses.filter((s) => s === status).length
@@ -129,16 +132,27 @@ export default async function PlatformPage() {
                     </div>
                     <ChevronRight className="size-4 shrink-0 text-[#6f88a8]" />
                   </div>
-                  <div className="grid grid-cols-4 divide-x divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
+                  <div className="grid grid-cols-[1fr_1fr_1fr_auto] divide-x sm:grid-cols-4 [&_p]:whitespace-nowrap divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
                     <Cell label="Members">{l.members}</Cell>
                     <Cell label="Players">{l.players}</Cell>
                     <Cell label="Results">{l.results}</Cell>
-                    <Cell label="Last activity">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
+                    <Cell label="Last active">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
                   </div>
                 </Link>
               ))}
             </div>
           )}
+        </Section>
+
+        <Section title="Leagues viewed">
+          <div className={cn(CARD, 'divide-y divide-[#17263c]')}>
+            {views.length === 0 && <p className="px-4 py-2.5 font-inter-body text-[13px] text-[#8ba4c4]">Nothing yet.</p>}
+            {views.map((entry) => (
+              <p key={entry.id} className="px-4 py-2.5 font-inter-body text-[13px] text-[#8ba4c4]">
+                {entry.actor_email ?? 'Someone'} viewed {entry.game_name} as {viewOfAction(entry.action)} · {formatDayTime(entry.created_at)}
+              </p>
+            ))}
+          </div>
         </Section>
 
         <Section title="Audit log">

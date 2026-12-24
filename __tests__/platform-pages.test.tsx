@@ -30,7 +30,7 @@ const LEAGUE: PlatformLeague = {
 }
 
 const ROWS: Record<string, unknown[]> = {
-  platform_audit_log: [{ id: 'a1', actor_email: 'admin@example.com', game_name: 'Test League', game_slug: 'test-league-b3n', created_at: '2026-11-03T10:00:00Z' }],
+  platform_audit_log: [{ id: 'a1', action: 'view_league_member', actor_email: 'admin@example.com', game_name: 'Test League', game_slug: 'test-league-b3n', created_at: '2026-11-03T10:00:00Z' }],
   game_members: [{ user_id: 'u1', role: 'creator', joined_at: '2026-11-09T10:00:00Z' }],
   profiles: [{ id: 'u1', email: 'marcus@example.com', first_name: 'Marcus', last_name: 'Reid', display_name: null }],
   weeks: [{ id: 'w1', date: '12 Nov 2026', status: 'played', winner: 'teamA' }],
@@ -89,6 +89,8 @@ it('lists the leagues, totals and audit log for a platform admin', async () => {
   expect(screen.getAllByText('Active').length).toBeGreaterThan(0)
   expect(screen.getByText('27')).toBeInTheDocument()
   expect(screen.getByText(/admin@example.com deleted Test League/)).toBeInTheDocument()
+  expect(screen.getByText('admin@example.com viewed Test League as member · 3 Nov 2026, 10:00')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /View as/ })).not.toBeInTheDocument()
 })
 
 it('has a tab for the overview and one for usage', async () => {
@@ -108,6 +110,7 @@ it('shows one league with its members, weeks and the delete control', async () =
   expect(screen.getByText(/marcus@example.com · joined 9 Nov 2026/)).toBeInTheDocument()
   expect(screen.getByText('Team A Won')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  for (const as of ['public', 'member', 'admin']) expect(screen.getByRole('button', { name: `View as ${as}` })).toBeInTheDocument()
 })
 
 it('is a 404 for a league id that does not exist', async () => {

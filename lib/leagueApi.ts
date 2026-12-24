@@ -1,6 +1,7 @@
 // lib/leagueApi.ts
 // Browser-side calls to the league write routes. Each throws an Error whose
 // message is the route's `error` field, so callers can show it as before.
+import type { VisibilityTier } from '@/lib/roles'
 import type { CancelWeekInput, RecordResultInput, SaveLineupInput } from '@/lib/types'
 
 async function send<T>(url: string, method: 'POST' | 'DELETE', body?: unknown): Promise<T> {
@@ -34,4 +35,13 @@ export function recordResult(leagueId: string, weekId: string, input: RecordResu
 /** Platform admins only. `confirm` is the league's address, as typed. */
 export function deletePlatformLeague(leagueId: string, confirm: string): Promise<void> {
   return send(`/api/platform/leagues/${leagueId}`, 'DELETE', { confirm })
+}
+
+/** Platform admins only. Opens the league as that audience sees it, view only, for an hour. */
+export function startViewAs(leagueId: string, as: VisibilityTier): Promise<void> {
+  return send(`/api/platform/leagues/${leagueId}/view`, 'POST', { as })
+}
+
+export function stopViewAs(leagueId: string): Promise<void> {
+  return send(`/api/platform/leagues/${leagueId}/view`, 'DELETE')
 }
