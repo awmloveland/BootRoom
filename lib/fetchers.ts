@@ -1,5 +1,6 @@
 // lib/fetchers.ts
 import { cache } from 'react'
+import { cookies } from 'next/headers'
 import { unstable_cache } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, type SessionUser } from '@/lib/supabase/session'
@@ -13,6 +14,7 @@ import { resolveVisibilityTier } from '@/lib/roles'
 import { parseLineupMetadata } from '@/lib/lineupMetadata'
 import { LEAGUE_CACHE_SECONDS, leagueTag, leagueSlugTag } from '@/lib/leagueCache'
 import { UUID_RE } from '@/lib/shareLinks'
+import { VIEW_AS_COOKIE, readViewAs } from '@/lib/viewAs'
 
 // ── Game ─────────────────────────────────────────────────────────────────────
 
@@ -64,10 +66,17 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
 
 // ── Auth + role ───────────────────────────────────────────────────────────────
 
+/**
+ * The viewer and their role in this league. `viewOnly` is a platform admin
+ * using View as admin (lib/viewAs.ts): `userRole` is then 'admin' so pages
+ * show what an admin sees, but they are not one. Pages must not write on
+ * their behalf, and nothing may use this to allow a change: that is
+ * requireLeagueAdmin's job, which asks the database.
+ */
 export const getAuthAndRole = cache(async (leagueId: string) => {
   try {
     const user = await getUser()
-    if (!user) return { user: null, userRole: null as GameRole | null, isAuthenticated: false }
+    if (!user) return { user: null, userRole: null as GameRole | null, isAuthenticated: false, viewOnly: false }
     // Sequential by necessity: user.id is required to look up the league role.
     const service = createServiceClient()
     const { data: memberRow } = await service
@@ -76,15 +85,23 @@ export const getAuthAndRole = cache(async (leagueId: string) => {
       .eq('game_id', leagueId)
       .eq('user_id', user.id)
       .maybeSingle()
-    return {
-      user,
-      userRole: (memberRow?.role ?? null) as GameRole | null,
-      isAuthenticated: true,
-    }
+    const role = (memberRow?.role ?? null) as GameRole | null
+    const viewOnly = resolveVisibilityTier(role) !== 'admin' && (await isViewingAs(service, user.id, leagueId))
+    return { user, userRole: viewOnly ? ('admin' as GameRole) : role, isAuthenticated: true, viewOnly }
   } catch {
-    return { user: null, userRole: null as GameRole | null, isAuthenticated: false }
+    return { user: null, userRole: null as GameRole | null, isAuthenticated: false, viewOnly: false }
   }
 })
+
+async function isViewingAs(service: ReturnType<typeof createServiceClient>, userId: string, leagueId: string): Promise<boolean> {
+  // Checked first so everyone else's pages do no extra work.
+  if (!isPlatformAdmin(userId)) return false
+  try {
+    return await readViewAs(service, (await cookies()).get(VIEW_AS_COOKIE)?.value, userId, leagueId)
+  } catch {
+    return false
+  }
+}
 
 // ── Navbar session ────────────────────────────────────────────────────────────
 
@@ -266,9 +283,65 @@ export const getMyJoinRequestStatus = cache(async (
 // service client; that table holds nothing get_player_stats_public doesn't
 // already publish, and the member link (which carries emails) comes from
 // get_league_members, so a non-admin caller gets an unlinked roster, not a leak.
+//
+// The database functions refuse a platform admin using View as admin, who has
+// no role in the league, so for them the same rows are read with the service
+// client, once getAuthAndRole has confirmed viewOnly.
+
+type ProfileNameRow = { id: string; email: string; display_name: string | null }
+
+async function readProfiles(userIds: string[]): Promise<Map<string, ProfileNameRow>> {
+  const { data, error } = await createServiceClient().from('profiles').select('id, email, display_name').in('id', userIds)
+  if (error) console.error('[viewAs] profiles read failed', error)
+  return new Map(((data ?? []) as ProfileNameRow[]).map((p) => [p.id, p]))
+}
+
+/** get_player_claims, for View as admin. */
+async function viewPlayerClaims(leagueId: string): Promise<PlayerClaim[]> {
+  const { data, error } = await createServiceClient().from('player_claims').select('*').eq('game_id', leagueId).order('created_at')
+  if (error) console.error('[viewAs] player_claims read failed', error)
+  const claims = (data ?? []) as PlayerClaim[]
+  const profiles = await readProfiles(claims.map((c) => c.user_id))
+  return claims.map((c) => ({ ...c, display_name: profiles.get(c.user_id)?.display_name ?? null, email: profiles.get(c.user_id)?.email }))
+}
+
+const ROLE_ORDER: Record<GameRole, number> = { creator: 0, admin: 1, member: 2 }
+
+/** get_league_members, for View as admin. */
+async function viewLeagueMembers(leagueId: string): Promise<LeagueMember[]> {
+  const [{ data, error }, claims] = await Promise.all([
+    createServiceClient().from('game_members').select('user_id, role, joined_at').eq('game_id', leagueId).order('joined_at'),
+    getAllPlayerClaims(leagueId),
+  ])
+  if (error) console.error('[viewAs] game_members read failed', error)
+  const rows = (data ?? []) as Pick<LeagueMember, 'user_id' | 'role' | 'joined_at'>[]
+  const profiles = await readProfiles(rows.map((m) => m.user_id))
+  const linked = new Map(claims.filter((c) => c.status === 'approved').map((c) => [c.user_id, c.admin_override_name ?? c.player_name]))
+  return rows
+    .flatMap((m) => {
+      const profile = profiles.get(m.user_id)
+      return profile
+        ? [{ ...m, email: profile.email, display_name: profile.display_name, linked_player_name: linked.get(m.user_id) ?? null }]
+        : []
+    })
+    .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role])
+}
+
+/** get_join_requests, for View as admin. */
+async function viewJoinRequests(leagueId: string): Promise<PendingJoinRequest[]> {
+  const { data, error } = await createServiceClient()
+    .from('game_join_requests')
+    .select('id, user_id, email, display_name, message, status, created_at, player_name, played_before')
+    .eq('game_id', leagueId)
+    .eq('status', 'pending')
+    .order('created_at')
+  if (error) console.error('[viewAs] game_join_requests read failed', error)
+  return (data ?? []) as PendingJoinRequest[]
+}
 
 export const getLeagueMembers = cache(async (leagueId: string): Promise<LeagueMember[]> => {
   try {
+    if ((await getAuthAndRole(leagueId)).viewOnly) return await viewLeagueMembers(leagueId)
     const authSupabase = await getAuthClient()
     const { data, error } = await authSupabase.rpc('get_league_members', { p_game_id: leagueId })
     if (error) {
@@ -283,6 +356,7 @@ export const getLeagueMembers = cache(async (leagueId: string): Promise<LeagueMe
 
 export const getAllPlayerClaims = cache(async (leagueId: string): Promise<PlayerClaim[]> => {
   try {
+    if ((await getAuthAndRole(leagueId)).viewOnly) return await viewPlayerClaims(leagueId)
     const authSupabase = await getAuthClient()
     const { data, error } = await authSupabase.rpc('get_player_claims', { p_game_id: leagueId })
     if (error) {
@@ -326,8 +400,9 @@ export const getRosterPlayers = cache(async (leagueId: string): Promise<PlayerAt
 // is not an admin (the RPC raises 'Access denied' which the catch swallows).
 export const getPendingJoinRequests = cache(async (leagueId: string): Promise<PendingJoinRequest[]> => {
   try {
-    const user = await getUser()
+    const { user, viewOnly } = await getAuthAndRole(leagueId)
     if (!user) return []
+    if (viewOnly) return await viewJoinRequests(leagueId)
     const authSupabase = await getAuthClient()
     const { data, error } = await authSupabase.rpc('get_join_requests', {
       p_game_id: leagueId,
@@ -453,7 +528,8 @@ function withoutStrengths(week: Week): Week {
  * Game days before `createdAt` (the league's creation day) are history, never
  * missed games.
  *
- * Not cached: it writes. Callers skip it for the public tier.
+ * Not cached: it writes. Callers skip it for the public tier; it skips itself
+ * for View as admin, which changes nothing.
  */
 export async function ensureUnrecordedWeek(
   leagueId: string,
@@ -466,6 +542,7 @@ export async function ensureUnrecordedWeek(
   // Game days before the league existed are history, imported or not, never missed games.
   if (createdAt && parseWeekDate(recentDate) < startOfLeagueDay(createdAt)) return weeks
   if (weeks.some((w) => w.date === recentDate)) return weeks
+  if ((await getAuthAndRole(leagueId)).viewOnly) return weeks
 
   const season = seasonOfDate(recentDate)
   const week = getNextWeekNumber(weeks, season)

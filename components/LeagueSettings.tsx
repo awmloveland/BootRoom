@@ -30,6 +30,8 @@ interface Props {
   /** Pending claims only. */
   claims: PlayerClaim[]
   features: LeagueFeature[]
+  /** A platform admin using View as admin: no invite links are made for them. */
+  viewOnly?: boolean
 }
 
 function formatExpiry(iso: string | null): string {
@@ -55,6 +57,7 @@ export function LeagueSettings({
   requests,
   claims,
   features,
+  viewOnly = false,
 }: Props) {
   const router = useRouter()
   const [section, setSection] = useState<SettingsSection>(initialSection)
@@ -103,7 +106,7 @@ export function LeagueSettings({
 
   // Both invite links are created when the Members tab is first shown.
   useEffect(() => {
-    if (section !== 'members' || memberLink || adminLink) return
+    if (viewOnly || section !== 'members' || memberLink || adminLink) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches run when the Members tab opens
     fetchInviteLink('member')
     fetchInviteLink('admin')
@@ -184,6 +187,9 @@ export function LeagueSettings({
               <p className="font-plex text-[9px] font-bold uppercase tracking-[.18em] text-[#8ba4c4]">Invite Links</p>
             </div>
             <div className="divide-y divide-[#17263c]">
+              {viewOnly && (
+                <div className="px-[18px] py-2 font-inter-body text-xs text-[#8ba4c4]">Invite links are not made while you view as admin.</div>
+              )}
               {inviteError && (
                 <div className="px-[18px] py-2 font-inter-body text-xs text-[#e2686f]">{inviteError}</div>
               )}
@@ -213,7 +219,7 @@ export function LeagueSettings({
                     </button>
                     <button
                       onClick={() => fetchInviteLink(role)}
-                      disabled={loadingRole === role}
+                      disabled={viewOnly || loadingRole === role}
                       className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded border border-[#223a5c] font-plex text-[9.5px] font-bold uppercase tracking-[.12em] text-[#8ba4c4] hover:border-[#38bdf8] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                       <RefreshCw className={cn('size-3', loadingRole === role && 'animate-spin')} />

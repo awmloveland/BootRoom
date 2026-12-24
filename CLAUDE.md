@@ -73,6 +73,7 @@ BootRoom/
 │   ├── review.ts             # Join request and claim review
 │   ├── roles.ts              # resolveVisibilityTier() — maps GameRole → VisibilityTier
 │   ├── features.ts           # isFeatureEnabled() — checks feature against visibility tier
+│   ├── viewAs.ts             # View as admin: a platform admin's logged, view-only look at a league
 │   ├── usage.ts              # track(): usage events, sent to PostHog without cookies
 │   ├── usageSummary.ts       # Reads the counts back from PostHog for /platform/usage
 │   ├── csp.ts                # The Content-Security-Policy every page is sent (set per request in proxy.ts)
@@ -207,6 +208,7 @@ export interface LeagueMember {
 - **Proxy** (`proxy.ts`, Next 16's name for middleware) guards `/settings` and `/[slug]/settings`
 - Both require a Supabase session with a `profiles` row (checked in the proxy); `/[slug]/settings` also requires a creator or admin role (checked by the page, which redirects members to the league's results)
 - `/platform` and `/api/platform/*` are for platform admins: the user ids in `PLATFORM_ADMIN_IDS`, checked by `isPlatformAdmin()` in `lib/platform.ts`. Each page and route checks it itself and answers 404 to everyone else. They read and delete across leagues with the service-role client; never add an RLS policy for this, and never store the role in the database
+- **View as admin** (`lib/viewAs.ts`): a platform admin can open any league as its admins see it, without joining, for an hour. `getAuthAndRole()` then answers `userRole: 'admin', viewOnly: true`. It is view only: never use `getAuthAndRole()` to allow a write (use `requireLeagueAdmin()`, which asks the database and refuses them), and never write from a page render while `viewOnly`. The cookie only counts if it names a `platform_audit_log` entry, so every visit is logged. `/privacy` says this access exists
 - Unauthenticated → redirect to `/sign-in?redirect=...`; authenticated but no profile → `/profile-required`
 - On every other page the proxy only refreshes a signed-in visitor's session and saves it back to the cookie (server components cannot write cookies, so they must never be the ones to refresh it); `SessionKeepAlive` in the root layout keeps it fresh in the browser while the site is open. Overview, Results and Players render read-only for signed-out visitors; Honours, Records, Line-up Lab and Admin check the session in the page and show a sign-in prompt instead (Admin also requires the admin tier)
 - Game days and kick-off deadlines are read on the league's clock (`leagueNow()` in `lib/utils.ts`, Europe/London), never the server's; Vercel runs functions in UTC and reserves the `TZ` variable

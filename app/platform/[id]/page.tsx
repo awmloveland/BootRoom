@@ -12,6 +12,7 @@ import { formatDay, isPlatformAdmin, leagueStatus } from '@/lib/platform'
 import { formatKickoffTime } from '@/lib/dates'
 import { Cell, Tag } from '@/components/LeagueList'
 import { WinnerBadge } from '@/components/WinnerBadge'
+import { ViewAsAdmin } from '@/components/platform/ViewAsAdmin'
 import { DeleteLeague } from '@/components/platform/DeleteLeague'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
 import { cn } from '@/lib/utils'
@@ -63,6 +64,8 @@ export default async function PlatformLeaguePage({ params }: { params: Promise<{
     .select('id, email, first_name, last_name, display_name')
     .in('id', members.map((m) => m.user_id))
   const profiles = new Map(((profileRows ?? []) as ProfileRow[]).map((p) => [p.id, p]))
+  // Someone who already runs the league opens it as admin without help.
+  const runsLeague = members.some((m) => m.user_id === user.id && m.role !== 'member')
   const kickoff = formatKickoffTime(league.kickoff_time)
 
   return (
@@ -86,6 +89,11 @@ export default async function PlatformLeaguePage({ params }: { params: Promise<{
           craft-football.com/{league.slug}
           <ExternalLink className="size-3.5" />
         </Link>
+        {!runsLeague && (
+          <div className="mt-4">
+            <ViewAsAdmin id={league.id} name={league.name} slug={league.slug} />
+          </div>
+        )}
 
         <div className={cn(CARD, 'mt-6 grid grid-cols-4 divide-x divide-[#17263c]')}>
           <Cell label="Members">{league.members}</Cell>

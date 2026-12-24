@@ -10,8 +10,10 @@ import { notFound } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { getUser } from '@/lib/fetchers'
 import { createServiceClient } from '@/lib/supabase/service'
-import { countSince, daysAgo, formatDay, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
+import { countSince, daysAgo, formatDay, formatDayTime, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
 import { Cell } from '@/components/LeagueList'
+import { ViewAsAdmin } from '@/components/platform/ViewAsAdmin'
+import { VIEW_AS_ACTION } from '@/lib/viewAs'
 import { PlatformHeader } from '@/components/platform/PlatformHeader'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
 import { cn } from '@/lib/utils'
@@ -44,24 +46,28 @@ export default async function PlatformPage() {
   if (!user || !isPlatformAdmin(user.id)) notFound()
 
   const service = createServiceClient()
+  const auditLog = () => service.from('platform_audit_log').select('id, actor_email, game_name, game_slug, created_at')
   const accounts = () => service.from('profiles').select('id', { count: 'exact', head: true })
-  const [leaguesRes, accountsRes, accountsWeekRes, accountsMonthRes, logRes] = await Promise.all([
+  const [leaguesRes, accountsRes, accountsWeekRes, accountsMonthRes, logRes, viewsRes, ownRes] = await Promise.all([
     // shortcut: PostgREST returns at most 1,000 rows, so this lists the newest 1,000 leagues; add paging before then
     service.rpc('platform_leagues'),
     accounts(),
     accounts().gte('created_at', daysAgo(7)),
     accounts().gte('created_at', daysAgo(30)),
-    service
-      .from('platform_audit_log')
-      .select('id, actor_email, game_name, game_slug, created_at')
-      .order('created_at', { ascending: false })
-      .limit(20),
+    // Apart, so a run of views never pushes a deletion off the list.
+    auditLog().neq('action', VIEW_AS_ACTION).order('created_at', { ascending: false }).limit(20),
+    auditLog().eq('action', VIEW_AS_ACTION).order('created_at', { ascending: false }).limit(20),
+    service.from('game_members').select('game_id').eq('user_id', user.id).in('role', ['creator', 'admin']),
   ])
   if (leaguesRes.error) console.error('[platform] platform_leagues failed', leaguesRes.error)
   if (logRes.error) console.error('[platform] audit log read failed', logRes.error)
+  if (viewsRes.error) console.error('[platform] view log read failed', viewsRes.error)
 
   const leagues = (leaguesRes.data ?? []) as PlatformLeague[]
   const log = (logRes.data ?? []) as AuditEntry[]
+  const views = (viewsRes.data ?? []) as AuditEntry[]
+  // Leagues the viewer already runs open as admin without help.
+  const own = new Set((ownRes.data ?? []).map((m) => m.game_id as string))
   const created = leagues.map((l) => l.created_at)
   const statuses = leagues.map((l) => leagueStatus(l))
   const statusCount = (status: (typeof statuses)[number]) => statuses.filter((s) => s === status).length
@@ -116,29 +122,47 @@ export default async function PlatformPage() {
           ) : (
             <div className="flex flex-col gap-2.5">
               {leagues.map((l, i) => (
-                <Link key={l.id} href={`/platform/${l.id}`} className={cn(CARD, 'block transition-colors hover:border-[#38bdf8]')}>
-                  <div className="flex items-center gap-3 p-3.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-base font-bold tracking-[-.02em] text-[#f4f9ff]">{l.name}</p>
-                        <StatusTag status={statuses[i]} />
+                <div key={l.id} className={cn(CARD, 'transition-colors hover:border-[#38bdf8]')}>
+                  <Link href={`/platform/${l.id}`} className="block">
+                    <div className="flex items-center gap-3 p-3.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-base font-bold tracking-[-.02em] text-[#f4f9ff]">{l.name}</p>
+                          <StatusTag status={statuses[i]} />
+                        </div>
+                        <p className="mt-1 truncate font-inter-body text-xs text-[#8ba4c4]">
+                          /{l.slug} · {l.creator_name ?? l.creator_email ?? 'Creator removed'} · {formatDay(l.created_at)}
+                        </p>
                       </div>
-                      <p className="mt-1 truncate font-inter-body text-xs text-[#8ba4c4]">
-                        /{l.slug} · {l.creator_name ?? l.creator_email ?? 'Creator removed'} · {formatDay(l.created_at)}
-                      </p>
+                      <ChevronRight className="size-4 shrink-0 text-[#6f88a8]" />
                     </div>
-                    <ChevronRight className="size-4 shrink-0 text-[#6f88a8]" />
-                  </div>
-                  <div className="grid grid-cols-4 divide-x divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
-                    <Cell label="Members">{l.members}</Cell>
-                    <Cell label="Players">{l.players}</Cell>
-                    <Cell label="Results">{l.results}</Cell>
-                    <Cell label="Last activity">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
-                  </div>
-                </Link>
+                    <div className="grid grid-cols-4 divide-x divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
+                      <Cell label="Members">{l.members}</Cell>
+                      <Cell label="Players">{l.players}</Cell>
+                      <Cell label="Results">{l.results}</Cell>
+                      <Cell label="Last activity">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
+                    </div>
+                  </Link>
+                  {!own.has(l.id) && (
+                    <div className="border-t border-[#17263c] px-3.5 py-2.5">
+                      <ViewAsAdmin id={l.id} name={l.name} slug={l.slug} />
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           )}
+        </Section>
+
+        <Section title="Leagues viewed as admin">
+          <div className={cn(CARD, 'divide-y divide-[#17263c]')}>
+            {views.length === 0 && <p className="px-4 py-2.5 font-inter-body text-[13px] text-[#8ba4c4]">Nothing yet.</p>}
+            {views.map((entry) => (
+              <p key={entry.id} className="px-4 py-2.5 font-inter-body text-[13px] text-[#8ba4c4]">
+                {entry.actor_email ?? 'Someone'} opened {entry.game_name} (/{entry.game_slug}) · {formatDayTime(entry.created_at)}
+              </p>
+            ))}
+          </div>
         </Section>
 
         <Section title="Audit log">

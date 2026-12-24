@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getGameBySlug, getGame, getAuthAndRole } from '@/lib/fetchers'
 import { resolveVisibilityTier } from '@/lib/roles'
+import { ViewAsBanner } from '@/components/platform/ViewAsBanner'
 import { UsagePageViews } from '@/components/UsagePageViews'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -50,15 +51,25 @@ export default async function LeagueLayout({ children, params }: Props) {
     <>
       {children}
       <Suspense fallback={null}>
+        <ViewingAs leagueId={game.id} />
+      </Suspense>
+      <Suspense fallback={null}>
         <LeagueUsage leagueId={game.id} />
       </Suspense>
     </>
   )
 }
 
+/** The banner a platform admin sees while viewing a league as its admin. */
+async function ViewingAs({ leagueId }: { leagueId: string }) {
+  const viewer = await getAuthAndRole(leagueId).catch(() => null)
+  return viewer?.viewOnly ? <ViewAsBanner leagueId={leagueId} /> : null
+}
+
 /** Counts league page views by who is looking: visitor, member or admin. */
 async function LeagueUsage({ leagueId }: { leagueId: string }) {
   // Counting must never break the page: a failed read goes uncounted.
   const viewer = await getAuthAndRole(leagueId).catch(() => null)
-  return viewer && <UsagePageViews audience={resolveVisibilityTier(viewer.userRole)} />
+  // A platform admin looking in (lib/viewAs.ts) is not the league's own traffic.
+  return viewer && !viewer.viewOnly && <UsagePageViews audience={resolveVisibilityTier(viewer.userRole)} />
 }

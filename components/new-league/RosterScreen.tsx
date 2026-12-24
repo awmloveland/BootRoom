@@ -19,8 +19,8 @@ export async function RosterScreen({ slug }: { slug: string }) {
   const game = await getGameBySlug(slug)
   if (!game) notFound()
 
-  const { user, userRole } = await getAuthAndRole(game.id)
-  if (!user || (userRole !== 'creator' && userRole !== 'admin')) {
+  const { user, userRole, viewOnly } = await getAuthAndRole(game.id)
+  if (!user || viewOnly || (userRole !== 'creator' && userRole !== 'admin')) {
     redirect(leagueLandingPath(slug, (await headers()).get('user-agent'), (await cookies()).get(VIEWPORT_COOKIE)?.value))
   }
   // Removing a row here deletes the player and their claim: fine during setup, not for a league that has played.

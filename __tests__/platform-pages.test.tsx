@@ -41,7 +41,7 @@ function mockService() {
   const from = (table: string) => {
     const result = { data: ROWS[table] ?? [], count: 27, error: null }
     const chain: Record<string, unknown> = { then: (resolve: (r: typeof result) => unknown) => resolve(result) }
-    for (const m of ['select', 'eq', 'gte', 'in', 'order', 'limit']) chain[m] = () => chain
+    for (const m of ['select', 'eq', 'neq', 'gte', 'in', 'order', 'limit']) chain[m] = () => chain
     return chain
   }
   ;(createServiceClient as jest.Mock).mockReturnValue({ from, rpc: jest.fn().mockResolvedValue({ data: [LEAGUE], error: null }) })
@@ -89,6 +89,24 @@ it('lists the leagues, totals and audit log for a platform admin', async () => {
   expect(screen.getAllByText('Active').length).toBeGreaterThan(0)
   expect(screen.getByText('27')).toBeInTheDocument()
   expect(screen.getByText(/admin@example.com deleted Test League/)).toBeInTheDocument()
+  expect(screen.getByText(/admin@example.com opened Test League .* 3 Nov 2026, 10:00/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'View Thursday Night Fives as admin' })).toBeInTheDocument()
+})
+
+it('does not offer View as admin for a league the viewer already runs', async () => {
+  ;(getUser as jest.Mock).mockResolvedValue(ADMIN)
+  const saved = ROWS.game_members
+  ROWS.game_members = [{ game_id: 'g1', user_id: ADMIN.id, role: 'creator', joined_at: '2026-11-09T10:00:00Z' }]
+  try {
+    mockService()
+    const { unmount } = render(await PlatformPage())
+    expect(screen.queryByRole('button', { name: /as admin/ })).not.toBeInTheDocument()
+    unmount()
+    render(await PlatformLeaguePage({ params: Promise.resolve({ id: 'g1' }) }))
+    expect(screen.queryByRole('button', { name: /as admin/ })).not.toBeInTheDocument()
+  } finally {
+    ROWS.game_members = saved
+  }
 })
 
 it('has a tab for the overview and one for usage', async () => {

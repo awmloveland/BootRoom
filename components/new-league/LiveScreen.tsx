@@ -16,8 +16,8 @@ export async function LiveScreen({ slug }: { slug: string }) {
   if (!game) notFound()
 
   const landing = leagueLandingPath(slug, (await headers()).get('user-agent'), (await cookies()).get(VIEWPORT_COOKIE)?.value)
-  const { userRole } = await getAuthAndRole(game.id)
-  if (userRole !== 'creator' && userRole !== 'admin') redirect(landing)
+  const { userRole, viewOnly } = await getAuthAndRole(game.id)
+  if (viewOnly || (userRole !== 'creator' && userRole !== 'admin')) redirect(landing)
 
   const service = createServiceClient()
   const [{ data: roster }, { data: claims }, weeks] = await Promise.all([

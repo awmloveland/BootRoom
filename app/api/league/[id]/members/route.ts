@@ -1,11 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
+import { getAuthAndRole, getLeagueMembers } from '@/lib/fetchers'
 import { requireUser, rpcErrorResponse } from '@/lib/apiAuth'
 import { NextResponse } from 'next/server'
 
 // remove_member and update_member_role raise these for people to read.
 const MEMBER_ERRORS = /^(Not an admin of this league|Cannot remove the creator|Cannot change the creator's role|Role must be admin or member)$/
 
-/** GET — returns all members of a league. Admin only (enforced by RPC). */
+/** GET — returns all members of a league. Admin only (enforced by RPC), and platform admins using View as admin. */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -13,6 +14,7 @@ export async function GET(
   const { id } = await params
   const gate = await requireUser()
   if ('response' in gate) return gate.response
+  if ((await getAuthAndRole(id)).viewOnly) return NextResponse.json(await getLeagueMembers(id))
   const supabase = await createClient()
 
   const { data, error } = await supabase.rpc('get_league_members', { p_game_id: id })

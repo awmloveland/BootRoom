@@ -35,3 +35,12 @@ export function recordResult(leagueId: string, weekId: string, input: RecordResu
 export function deletePlatformLeague(leagueId: string, confirm: string): Promise<void> {
   return send(`/api/platform/leagues/${leagueId}`, 'DELETE', { confirm })
 }
+
+/** Platform admins only. Opens the league as its admins see it, view only, for an hour. */
+export function startViewAs(leagueId: string): Promise<void> {
+  return send(`/api/platform/leagues/${leagueId}/view`, 'POST')
+}
+
+export function stopViewAs(leagueId: string): Promise<void> {
+  return send(`/api/platform/leagues/${leagueId}/view`, 'DELETE')
+}
