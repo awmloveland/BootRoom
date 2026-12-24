@@ -48,7 +48,8 @@ BootRoom/
 │   ├── invite/               # Invite accept page (consumes ?token=)
 │   ├── new/                  # League creation wizard: /new, then /new/[slug]/players, results, live (one catch-all page)
 │   ├── team-picker/          # Free team picker, public and indexed; names stay in the browser
-│   ├── platform/             # Platform admin portal: every league, usage, delete (PLATFORM_ADMIN_IDS only)
+│   ├── privacy/              # What is kept, how visits are counted, and the opt-out switch
+│   ├── platform/             # Platform admin portal: every league, delete, and /platform/usage (PLATFORM_ADMIN_IDS only)
 │   ├── api/                  # API routes
 │   └── globals.css           # Tailwind import, theme tokens, font utilities
 ├── components/
@@ -72,6 +73,8 @@ BootRoom/
 │   ├── review.ts             # Join request and claim review
 │   ├── roles.ts              # resolveVisibilityTier() — maps GameRole → VisibilityTier
 │   ├── features.ts           # isFeatureEnabled() — checks feature against visibility tier
+│   ├── usage.ts              # track(): usage events, sent to PostHog without cookies
+│   ├── usageSummary.ts       # Reads the counts back from PostHog for /platform/usage
 │   ├── csp.ts                # The Content-Security-Policy every page is sent (set per request in proxy.ts)
 │   └── supabase/             # Supabase client helpers (client, server, service)
 ├── supabase/migrations/      # SQL migrations — run in order via Supabase SQL Editor
@@ -229,6 +232,8 @@ deploys. `.env.example` lists them with placeholders. Never commit real values.
 | `RESEND_API_KEY` | Server only | Transactional email |
 | `SHARE_SIGNING_SECRET` | Server only | HMAC key for signed share links (line-ups, results, quarters, full years, league) and their preview images (see `docs/superpowers/specs/2026-10-05-lineup-share-preview-image-design.md` and `2026-10-06-share-preview-images-design.md`). Missing → Share falls back to plain links and previews render the generic card. Rotating it invalidates every previously shared preview. |
 | `PLATFORM_ADMIN_IDS` | Server only | Comma-separated Supabase user ids allowed into the platform admin portal at `/platform`. Missing → the portal is a 404 for everyone. |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Public | PostHog project key (`phc_…`). Missing → usage events are not sent. |
+| `POSTHOG_PROJECT_ID` / `POSTHOG_READ_KEY` | Server only | Let `/platform/usage` read the usage counts back. The key is a PostHog service account key (`phx_…`) allowed only "Query: read". Missing → the Usage tab says it is not connected. |
 
 Server-only variables must never be prefixed `NEXT_PUBLIC_` or read in client
 components.
@@ -340,5 +345,6 @@ messages; use commas, colons, full stops, or the `·` dot separator.
 - **Content security policy** — `proxy.ts` sends every page a policy from `lib/csp.ts`: only scripts carrying that request's nonce run, and the browser may only load from this site and talk to this site and Supabase. Next adds the nonce to its own scripts, which only works because every page is rendered per request; a statically prerendered page would load with its scripts refused. Anything new from another origin (an analytics script, a font, an image host, an API called from the browser) must be added to `lib/csp.ts` or the browser blocks it. API routes and files get `default-src 'none'` from `next.config.js`.
 - **Preview images are safe to hammer** — the `/api/og/*` routes redirect away query parameters they do not read (the CDN caches by full address) and serve the generic card from memory. Rate limiting itself belongs in Vercel's firewall, not in code: function instances share no memory.
 - **Visitor counts** — Vercel Web Analytics, loaded by `components/VisitorCounts.tsx` on the live site only. It strips the query from every address first, because invite tokens and signed share links live there; keep it that way. It is served from this site's own origin, so `lib/csp.ts` needs no entry for it.
+- **Usage events** — `track()` in `lib/usage.ts` sends what people do (sign-up steps, league tabs by visitor/member/admin, shares) to PostHog's EU cloud in its cookieless mode, so no cookie banner is needed. Keep it that way: no autocapture, recordings, `identify()`, names, emails or free text, because pages name real players. Events go to `/ingest/e`, which `proxy.ts` passes on without the session cookie. Visitors opt out on `/privacy`, which covers Vercel's counts too; opening `/platform` opts that browser out. A new event goes in the `UsageEvent` type; update `/privacy` if it changes what is collected.
 - **Single domain** — everything runs on `craft-football.com`. `m.craft-football.com` permanently redirects there via `vercel.json`.
 - **Public leagues** — league pages live at `/[slug]` and every league's results and players are public. Signed-out visitors get a read-only view; only league admins record results. They are `noindex` (set in `app/[slug]/layout.tsx`) and left out of the sitemap, because they name real players.

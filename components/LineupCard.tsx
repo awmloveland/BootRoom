@@ -54,7 +54,7 @@ export function useLineupShare({ gameId, leagueSlug, leagueName, week }: {
       teamBRating: week.team_b_rating ?? null,
       shareUrl: signedShareUrl ?? undefined,
     })
-    if (await shareOrCopy(text) === 'copied') {
+    if (await shareOrCopy(text, 'lineup') === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }

@@ -7,6 +7,7 @@ import { autoPick } from '@/lib/autoPick'
 import { parsePickerList } from '@/lib/playerUtils'
 import { ewptScore, manAdvantage, winCopy, winProbability } from '@/lib/rating'
 import { buildPickerShareText, shareOrCopy } from '@/lib/shareText'
+import { track } from '@/lib/usage'
 import type { Player, Strength } from '@/lib/types'
 import { CARD, CONTAINER, GHOST_CTA, Label, PRIMARY_CTA } from '@/components/landing/ui'
 import { StrengthPills } from '@/components/ui/StrengthPills'
@@ -135,7 +136,7 @@ export function TeamPicker() {
         </div>
         <form
           className={cn(CARD, 'mt-8')}
-          onSubmit={(e) => { e.preventDefault(); if (ready) { resetTeams(); setShowTeams(true) } }}
+          onSubmit={(e) => { e.preventDefault(); if (ready) { track('teams_picked', { count }); resetTeams(); setShowTeams(true) } }}
         >
           <div className="flex min-h-14 items-center justify-between gap-3 border-b border-[#1b2c46] bg-[#0c1728] px-5">
             <label htmlFor="picker-names" className="font-plex text-[11px] font-semibold uppercase tracking-[.14em] text-[#cfe0f4]">
@@ -188,7 +189,7 @@ export function TeamPicker() {
   }
 
   async function share() {
-    const outcome = await shareOrCopy(buildPickerShareText(teamA.map((p) => p.name), teamB.map((p) => p.name)))
+    const outcome = await shareOrCopy(buildPickerShareText(teamA.map((p) => p.name), teamB.map((p) => p.name)), 'picker teams')
     // On a phone 'failed' usually means the share sheet was closed, which needs no message.
     if (outcome === 'failed' && 'share' in navigator && window.innerWidth < 768) return
     setShareNote(outcome === 'shared' ? null : outcome)
@@ -196,6 +197,7 @@ export function TeamPicker() {
 
   function save() {
     handOverSquad(players.map((p) => ({ name: p.name, strength: p.strength ?? 'average', mentality: p.mentality })))
+    track('picker_players_saved', { count })
     router.push('/new')
   }
 

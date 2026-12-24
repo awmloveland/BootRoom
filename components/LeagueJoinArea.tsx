@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { JoinRequestDialog } from '@/components/JoinRequestDialog'
 import { AuthDialog } from '@/components/AuthDialog'
 import { leagueShareHref } from '@/lib/utils'
+import { track } from '@/lib/usage'
 import type { JoinRequestStatus } from '@/lib/types'
 
 interface LeagueJoinAreaProps {
@@ -70,7 +71,7 @@ export function LeagueJoinArea({ leagueId, leagueSlug, leagueName, joinStatus, i
 
   function handleShareClick() {
     const href = shareToken ? leagueShareHref(window.location.href, shareToken) : window.location.href
-    navigator.clipboard.writeText(href).catch(() => {})
+    navigator.clipboard.writeText(href).then(() => track('shared', { kind: 'league link' }), () => {})
     setShowToast(true)
   }
 

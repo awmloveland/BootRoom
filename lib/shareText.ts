@@ -6,6 +6,7 @@ import type { QuarterSummary, QuarterlyEntry, SeasonTable } from './sidebar-stat
 import { DAY_SHORT, dayNameToIndex, formatWeekDate, getNextMatchDate, isPastDeadline, parseWeekDate } from './dates'
 import { winCopy, winProbability } from './rating'
 import { computeStandings, ordinalSuffix } from './standings'
+import { track, type ShareKind } from './usage'
 
 /**
  * Builds a formatted plain-text share message for a saved lineup.
@@ -398,9 +399,15 @@ export type ShareOutcome = 'shared' | 'copied' | 'failed'
  * it to the clipboard. Mirrors the long-standing MatchCard behaviour:
  * share-sheet dismissal (AbortError) returns 'failed' with no clipboard
  * fallback — callers show no feedback; any other share failure falls back
- * to the clipboard.
+ * to the clipboard. `kind` is what the usage counts call it.
  */
-export async function shareOrCopy(text: string): Promise<ShareOutcome> {
+export async function shareOrCopy(text: string, kind: ShareKind): Promise<ShareOutcome> {
+  const outcome = await sendText(text)
+  if (outcome !== 'failed') track('shared', { kind })
+  return outcome
+}
+
+async function sendText(text: string): Promise<ShareOutcome> {
   async function copy(): Promise<ShareOutcome> {
     try {
       await navigator.clipboard.writeText(text)

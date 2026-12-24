@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { track } from '@/lib/usage'
 import { OUTLINE_BUTTON, PRIMARY_BUTTON } from './StepShell'
 import { DRAFT_KEY } from './useSessionState'
 
@@ -39,13 +40,14 @@ export function LiveShareCard({ leagueName, url, names, day }: Props) {
     } catch {
       return
     }
+    track('shared', { kind: 'league link' })
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
   }
 
   async function share() {
     if (typeof navigator.share === 'function') {
-      await navigator.share({ title: leagueName, url }).catch(() => {})
+      await navigator.share({ title: leagueName, url }).then(() => track('shared', { kind: 'league link' }), () => {})
     } else {
       await copy()
     }

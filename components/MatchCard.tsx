@@ -253,7 +253,7 @@ function DnfCard({
       teamBRating: week.team_b_rating ?? null,
       notes: week.notes ?? '',
     })
-    if (await shareOrCopy(shareText) === 'copied') {
+    if (await shareOrCopy(shareText, 'result') === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }
@@ -588,7 +588,7 @@ function PlayedCard({
         weeks,
         recordLines: findRecordBreaks(weeks, week),
       })
-      if (await shareOrCopy(withShareLink(shareText, shareUrl)) === 'copied') {
+      if (await shareOrCopy(withShareLink(shareText, shareUrl), 'result') === 'copied') {
         setCopied(true)
         setTimeout(() => setCopied(false), 2000)
       }

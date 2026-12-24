@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { slugCode } from '@/lib/utils'
+import { track } from '@/lib/usage'
 import { NameStep } from './NameStep'
 import { WhereStep } from './WhereStep'
 import { WhenStep } from './WhenStep'
@@ -89,7 +90,10 @@ export function NewLeagueWizard({ stepOffset }: Props) {
       return
     }
     const slug = created?.slug ?? (data.slug as string)
-    if (!created) setDraft((d) => ({ ...d, created: { id: data.id as string, slug } }))
+    if (!created) {
+      track('league_created')
+      setDraft((d) => ({ ...d, created: { id: data.id as string, slug } }))
+    }
     router.push(`/new/${slug}/players`)
   }
 

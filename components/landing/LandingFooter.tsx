@@ -8,6 +8,7 @@ const LINKS = [
   { href: '/#setup', label: 'Get started' },
   { href: '/guides', label: 'Guides' },
   { href: '/#faq', label: 'FAQ' },
+  { href: '/privacy', label: 'Privacy' },
 ]
 
 const linkClass = 'inline-flex h-11 cursor-pointer items-center hover:text-[#eaf2ff]'

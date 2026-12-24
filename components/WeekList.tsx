@@ -10,6 +10,7 @@ import { QuarterCelebration } from '@/components/QuarterCelebration'
 import { YearCelebration } from '@/components/YearCelebration'
 import { celebratedQuarterStartingAt, crownedYearStartingAt, type ResultsCelebration } from '@/lib/sidebar-stats'
 import { getLatestResultWeek, getMonthKey, formatMonthYear, quarterShareKey } from '@/lib/utils'
+import { track } from '@/lib/usage'
 import type { Mentality, Player, Strength, Week } from '@/lib/types'
 
 interface Props {
@@ -67,6 +68,7 @@ export function WeekList({
 
   function handleToggle(weekNum: number) {
     const next = openWeek === weekNum ? null : weekNum
+    if (next !== null) track('match_opened')
     if (isControlled) {
       onOpenWeekChange?.(next)
     } else {

@@ -12,6 +12,7 @@ import { getUser } from '@/lib/fetchers'
 import { createServiceClient } from '@/lib/supabase/service'
 import { countSince, daysAgo, formatDay, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
 import { Cell } from '@/components/LeagueList'
+import { PlatformHeader } from '@/components/platform/PlatformHeader'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
 import { cn } from '@/lib/utils'
 import type { PlatformLeague } from '@/lib/types'
@@ -69,8 +70,7 @@ export default async function PlatformPage() {
   return (
     <main className="px-4 pb-14 pt-9 sm:px-6">
       <div className="mx-auto w-full max-w-2xl">
-        <p className="font-plex text-[9px] font-bold uppercase tracking-[.2em] text-[#bef264]">Developers only</p>
-        <h1 className="mt-2 text-[26px] font-bold leading-none tracking-[-.035em] text-[#f4f9ff] sm:text-[30px]">Platform</h1>
+        <PlatformHeader active="overview" />
 
         {leaguesRes.error && (
           <p className="mt-6 rounded-xl border border-[#e2686f]/40 bg-[#0a1421] px-4 py-3 font-inter-body text-[13px] text-[#e2686f]">

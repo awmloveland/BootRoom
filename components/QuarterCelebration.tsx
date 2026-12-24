@@ -26,7 +26,7 @@ export function QuarterCelebration({ quarter, leagueName, leagueSlug, variant, s
 
   async function handleShare() {
     const text = withShareLink(buildQuarterShareText({ leagueName, leagueSlug, quarter, finalGame: finalGame ?? undefined }), shareUrl)
-    const result = await shareOrCopy(text)
+    const result = await shareOrCopy(text, 'table')
     if (result === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)

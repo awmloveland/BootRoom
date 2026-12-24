@@ -6,6 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { cn, buildResultShareText, buildDnfShareText, enrichPlayersForRating, fetchShareLink, resolveTeamRatingForResult, withShareLink } from '@/lib/utils'
 import type { FinalGameShare } from '@/lib/utils'
 import { recordResult } from '@/lib/leagueApi'
+import { track } from '@/lib/usage'
 import type { Winner, ScheduledWeek, LineupMetadata, Player, Mentality, Week, Strength } from '@/lib/types'
 import { findNewlyCompletedQuarter } from '@/lib/sidebar-stats'
 import { findRecordBreaks } from '@/lib/records'
@@ -201,6 +202,7 @@ export function ResultModal({ scheduledWeek, lineupMetadata, allPlayers, gameId,
     if (typeof navigator !== 'undefined' && navigator.share && window.innerWidth < 768) {
       try {
         await navigator.share({ text })
+        track('shared', { kind: 'result' })
         return
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
@@ -209,6 +211,7 @@ export function ResultModal({ scheduledWeek, lineupMetadata, allPlayers, gameId,
     }
     try {
       await navigator.clipboard.writeText(text)
+      track('shared', { kind: 'result' })
       setShareCopied(true)
       setTimeout(() => setShareCopied(false), 2000)
     } catch {
@@ -220,6 +223,7 @@ export function ResultModal({ scheduledWeek, lineupMetadata, allPlayers, gameId,
   // share the result with the wrap); otherwise fall through to the normal
   // per-game share step.
   function routeAfterSave(savedWeek: Week) {
+    track('result_recorded')
     const weeksAfter = weeks.some(w => w.id === scheduledWeek.id)
       ? weeks.map(w => (w.id === scheduledWeek.id ? savedWeek : w))
       : [...weeks, savedWeek]

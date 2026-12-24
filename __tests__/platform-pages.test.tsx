@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 // __tests__/platform-pages.test.tsx
-// Both platform pages check the viewer themselves: this is the page-level gate.
+// Every platform page checks the viewer itself: this is the page-level gate.
 import { render, screen } from '@testing-library/react'
 import { getUser } from '@/lib/fetchers'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -15,9 +15,11 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
 }))
 jest.mock('@/lib/fetchers', () => ({ getUser: jest.fn() }))
+jest.mock('@/components/platform/UsageSummary', () => ({ UsageSummary: () => <p>Usage charts</p> }))
 jest.mock('@/lib/supabase/service', () => ({ createServiceClient: jest.fn() }))
 
 import PlatformPage from '@/app/platform/page'
+import PlatformUsagePage from '@/app/platform/usage/page'
 import PlatformLeaguePage from '@/app/platform/[id]/page'
 
 const ADMIN = { id: 'admin-1', email: 'admin@example.com' }
@@ -57,6 +59,7 @@ afterAll(() => {
 
 const PAGES = [
   ['/platform', () => PlatformPage()],
+  ['/platform/usage', () => PlatformUsagePage()],
   ['/platform/[id]', () => PlatformLeaguePage({ params: Promise.resolve({ id: 'g1' }) })],
 ] as const
 
@@ -86,6 +89,14 @@ it('lists the leagues, totals and audit log for a platform admin', async () => {
   expect(screen.getAllByText('Active').length).toBeGreaterThan(0)
   expect(screen.getByText('27')).toBeInTheDocument()
   expect(screen.getByText(/admin@example.com deleted Test League/)).toBeInTheDocument()
+})
+
+it('has a tab for the overview and one for usage', async () => {
+  ;(getUser as jest.Mock).mockResolvedValue(ADMIN)
+  render(await PlatformUsagePage())
+  expect(screen.getByText('Usage charts')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Usage' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/platform')
 })
 
 it('shows one league with its members, weeks and the delete control', async () => {

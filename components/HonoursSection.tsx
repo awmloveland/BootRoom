@@ -156,7 +156,7 @@ function ShareTableButton({ text, crowned }: { text: string; crowned: boolean })
   const [copied, setCopied] = useState(false)
 
   async function handleShare() {
-    if (await shareOrCopy(text) === 'copied') {
+    if (await shareOrCopy(text, 'table') === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }

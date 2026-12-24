@@ -30,7 +30,7 @@ describe('shareOrCopy', () => {
     setNavigatorShare(share)
     setClipboardWriteText(writeText)
 
-    await expect(shareOrCopy('hello')).resolves.toBe('copied')
+    await expect(shareOrCopy('hello', 'result')).resolves.toBe('copied')
     expect(writeText).toHaveBeenCalledWith('hello')
     expect(share).not.toHaveBeenCalled()
   })
@@ -42,7 +42,7 @@ describe('shareOrCopy', () => {
     setNavigatorShare(share)
     setClipboardWriteText(writeText)
 
-    await expect(shareOrCopy('hello')).resolves.toBe('shared')
+    await expect(shareOrCopy('hello', 'result')).resolves.toBe('shared')
     expect(share).toHaveBeenCalledWith({ text: 'hello' })
     expect(writeText).not.toHaveBeenCalled()
   })
@@ -54,7 +54,7 @@ describe('shareOrCopy', () => {
     setNavigatorShare(share)
     setClipboardWriteText(writeText)
 
-    await expect(shareOrCopy('hello')).resolves.toBe('failed')
+    await expect(shareOrCopy('hello', 'result')).resolves.toBe('failed')
     expect(writeText).not.toHaveBeenCalled()
   })
 
@@ -65,7 +65,7 @@ describe('shareOrCopy', () => {
     setNavigatorShare(share)
     setClipboardWriteText(writeText)
 
-    await expect(shareOrCopy('hello')).resolves.toBe('copied')
+    await expect(shareOrCopy('hello', 'result')).resolves.toBe('copied')
     expect(writeText).toHaveBeenCalledWith('hello')
   })
 
@@ -75,7 +75,7 @@ describe('shareOrCopy', () => {
     setNavigatorShare(undefined)
     setClipboardWriteText(writeText)
 
-    await expect(shareOrCopy('hello')).resolves.toBe('copied')
+    await expect(shareOrCopy('hello', 'result')).resolves.toBe('copied')
   })
 
   it('returns failed when the clipboard write rejects', async () => {
@@ -83,6 +83,6 @@ describe('shareOrCopy', () => {
     setNavigatorShare(undefined)
     setClipboardWriteText(jest.fn().mockRejectedValue(new Error('no clipboard')))
 
-    await expect(shareOrCopy('hello')).resolves.toBe('failed')
+    await expect(shareOrCopy('hello', 'result')).resolves.toBe('failed')
   })
 })

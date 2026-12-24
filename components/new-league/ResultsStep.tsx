@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { parseWeekDate } from '@/lib/dates'
+import { track } from '@/lib/usage'
 import { ResultChip } from '@/components/WinnerBadge'
 import { PRIMARY_BUTTON, SECONDARY_LINK, StepEyebrow, StepShell } from './StepShell'
 import { ImportGameModal, type DraftGame } from './ImportGameModal'
@@ -82,6 +83,7 @@ export function ResultsStep({ leagueId, slug, roster: initialRoster, imported, l
       setImporting(false)
       return
     }
+    track('past_results_added', { count: drafts.length })
     clear()
     router.refresh()
     router.push(`/new/${slug}/live`)
@@ -115,7 +117,7 @@ export function ResultsStep({ leagueId, slug, roster: initialRoster, imported, l
           {error && pending > 0 && <p role="alert" className="mt-3 text-center font-inter-body text-[13px] text-[#e2686f]">{error}</p>}
         </>
       }
-      secondary={<button type="button" className={SECONDARY_LINK} onClick={() => router.push(`/new/${slug}/live`)}>Skip for now</button>}
+      secondary={<button type="button" className={SECONDARY_LINK} onClick={() => { track('past_results_skipped'); router.push(`/new/${slug}/live`) }}>Skip for now</button>}
     >
       <section className="rounded-lg border border-[#1b2c46] bg-[#0a1421] p-4">
         <div className="flex items-center justify-between gap-4">
