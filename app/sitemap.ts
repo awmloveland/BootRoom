@@ -10,5 +10,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...GUIDES.map(({ slug }) => ({ url: `https://craft-football.com/guides/${slug}` })),
     { url: 'https://craft-football.com/team-picker' },
     { url: 'https://craft-football.com/privacy' },
+    { url: 'https://craft-football.com/support' },
   ]
 }

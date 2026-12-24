@@ -97,6 +97,18 @@ New types go in `lib/types.ts`. Do not create `src/` directories.
 
 ---
 
+## iOS app (`apps/mobile`)
+
+Expo app with its own `package.json` and lockfile; run `npm ci` and `npx expo ...` from that folder. The website's `tsc`, ESLint, Jest and Vercel build all skip `apps/`; CI type-checks and bundles it in the `mobile` job.
+
+- `@/…` imports the website's own `lib/` (and the guides' text in `components/guides/`), so rules, share text and numbers cannot drift. `~/…` is the app's own code. Anything the app imports from `lib/` must stay free of browser and Node APIs
+- Screens mirror the web paths, so universal links work (`app/.well-known/apple-app-site-association`). A new web-only page goes in that file's exclude list
+- `components/guides/{ui,CopyMessage,TeamDraft}` have native versions in `apps/mobile/guides/`, swapped in by `metro.config.js`. Guide articles may only use those blocks and `Link`, never raw HTML tags, which crash the app
+- Changing a page's behaviour on the web usually means changing its app screen too
+- App Store details are in `docs/app-store-listing.md`
+
+---
+
 ## Feature flags: ask, don't assume
 
 **Feature flags are optional, and most changes ship without one.** Before

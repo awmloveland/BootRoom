@@ -87,7 +87,7 @@ export const fairTeams: Guide = {
         <>
           <P>
             Change the teams. In an{' '}
-            <a href={FA_ARTICLE} className={LINK}>FA article on mismatched games</a>,
+            <Link href={FA_ARTICLE} className={LINK}>FA article on mismatched games</Link>,
             coach Jack Walton describes an under-14s match that was 6-0 at half-time. The coaches mixed up the teams, and the
             second half finished 3-3.
           </P>

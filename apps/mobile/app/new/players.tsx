@@ -1,0 +1,58 @@
+import type { AppLeague } from '@/lib/appTypes'
+import { splitPastedNames } from '@/lib/playerUtils'
+import type { Mentality, Strength } from '@/lib/types'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
+import { api, errorText } from '~/lib/api'
+import { useApi } from '~/lib/useApi'
+import { Button, Card, Chips, Field, Label, Notice, Pending, Screen, T } from '~/ui'
+import { MENTALITIES, STRENGTHS } from '~/ui/TeamBuilder'
+
+type Mark = { strength?: Strength; mentality?: Mentality }
+
+export default function NewPlayers() {
+  const { slug } = useLocalSearchParams<{ slug: string }>()
+  const league = useApi<AppLeague>(`/api/app/league/${slug}`)
+  const [text, setText] = useState('')
+  const [marks, setMarks] = useState<Record<string, Mark>>({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!league.data) return <Pending error={league.error} onRetry={league.refresh} />
+  const id = league.data.league.id
+  const names = splitPastedNames(text).map((n) => n.replace(/^\d+[.):-]?\s*/, '').trim()).filter(Boolean)
+
+  async function save() {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`/api/league/${id}/roster`, 'PUT', {
+        players: names.map((name) => ({ name, strength: marks[name]?.strength ?? 'average', mentality: marks[name]?.mentality ?? 'balanced' })),
+      })
+      router.replace(`/new/results?slug=${slug}`)
+    } catch (err) {
+      setError(errorText(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Screen>
+      <Field label="Who plays?" value={text} onChangeText={setText} multiline autoCorrect={false} placeholder="One name per line, or paste from your group chat" style={{ minHeight: 160, textAlignVertical: 'top' }} />
+      {names.length > 0 && <Label>{`${names.length} players · set how each one plays`}</Label>}
+      {names.map((name) => {
+        const set = (m: Mark) => setMarks((all) => ({ ...all, [name]: { ...all[name], ...m } }))
+        return (
+          <Card key={name}>
+            <T weight="bold">{name}</T>
+            <Chips options={MENTALITIES} value={marks[name]?.mentality ?? 'balanced'} onChange={(mentality) => set({ mentality })} />
+            <Chips options={STRENGTHS} value={marks[name]?.strength ?? 'average'} onChange={(strength) => set({ strength })} />
+          </Card>
+        )
+      })}
+      <Button title="Save players" busy={busy} disabled={names.length === 0} onPress={save} />
+      <Button kind="quiet" title="Do this later" onPress={() => router.replace(`/${slug}/overview`)} />
+      <Notice tone="red">{error}</Notice>
+    </Screen>
+  )
+}
