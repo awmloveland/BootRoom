@@ -31,6 +31,7 @@ export function Screen({ children, refreshing, onRefresh, footer }:
     <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <ScrollView
         style={s.fill}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[s.content, { paddingBottom: footer ? 16 : insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={color.sky} /> : undefined}
