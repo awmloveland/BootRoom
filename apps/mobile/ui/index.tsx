@@ -57,9 +57,9 @@ export function Row({ children, style, gap = 8 }: { children: React.ReactNode; s
   return <View style={[s.row, { gap }, style]}>{children}</View>
 }
 
-export function Button({ title, onPress, kind = 'primary', disabled, busy, small, style }: {
+export function Button({ title, onPress, kind = 'primary', disabled, busy, small, icon, style }: {
   title: string; onPress: () => void; kind?: 'primary' | 'outline' | 'danger' | 'quiet'
-  disabled?: boolean; busy?: boolean; small?: boolean; style?: StyleProp<ViewStyle>
+  disabled?: boolean; busy?: boolean; small?: boolean; icon?: React.ReactNode; style?: StyleProp<ViewStyle>
 }) {
   const off = disabled || busy
   return (
@@ -74,9 +74,12 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, small
       {busy ? (
         <ActivityIndicator color={kind === 'primary' ? color.skyInk : color.sky} />
       ) : (
-        <T weight="bold" size={small ? 13 : 15} style={{ color: kind === 'primary' ? color.skyInk : kind === 'danger' ? color.red : kind === 'quiet' ? color.sky : color.text2 }}>
-          {title}
-        </T>
+        <View style={s.label}>
+          {icon}
+          <T weight="bold" size={small ? 13 : 15} style={{ color: kind === 'primary' ? color.skyInk : kind === 'danger' ? color.red : kind === 'quiet' ? color.sky : color.text2 }}>
+            {title}
+          </T>
+        </View>
       )}
     </Pressable>
   )
@@ -160,6 +163,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center' },
   button: { minHeight: 46, borderRadius: 10, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
+  label: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   small: { minHeight: 34, paddingHorizontal: 12, borderRadius: 8 },
   primary: { backgroundColor: color.sky },
   outline: { borderColor: color.borderStrong, backgroundColor: color.surface2 },
