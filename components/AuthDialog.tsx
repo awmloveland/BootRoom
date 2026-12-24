@@ -167,12 +167,13 @@ export function AuthDialog({
                 redirect={redirect}
               />
             ) : mode === 'signin' ? (
-              <SignInForm onSent={handleCodeSent} onSwitchMode={handleSwitchMode} signinOnly={signinOnly} />
+              <SignInForm onSent={handleCodeSent} onSwitchMode={handleSwitchMode} signinOnly={signinOnly} redirect={redirect} />
             ) : (
               <SignUpForm
                 onSent={handleCodeSent}
                 onSwitchMode={handleSwitchMode}
                 leagueName={leagueName}
+                redirect={redirect}
               />
             )}
           </LazyBoundary>

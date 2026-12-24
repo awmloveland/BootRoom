@@ -4,6 +4,7 @@
 // they need is only downloaded when someone opens the sign-in dialog.
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { SocialSignIn } from '@/components/SocialSignIn'
 import { resendCode, sendSignInCode, sendSignUpCode, verifyCode } from '@/lib/supabase/otp'
 import { cn } from '@/lib/utils'
 
@@ -123,10 +124,12 @@ export function SignInForm({
   onSent,
   onSwitchMode,
   signinOnly,
+  redirect = '/',
 }: {
   onSent: (email: string) => void
   onSwitchMode: () => void
   signinOnly?: boolean
+  redirect?: string
 }) {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
@@ -170,6 +173,7 @@ export function SignInForm({
       >
         {loading ? 'Sending…' : 'Send code'}
       </button>
+      <SocialSignIn redirect={redirect} />
       {signinOnly ? (
         <p className="text-xs text-[#6f88a8] text-center">
           Don&apos;t have an account? Ask your admin for an invite or hit &apos;Join League&apos; to request access.
@@ -205,10 +209,12 @@ export function SignUpForm({
   onSent,
   onSwitchMode,
   leagueName,
+  redirect = '/',
 }: {
   onSent: (email: string) => void
   onSwitchMode: () => void
   leagueName?: string
+  redirect?: string
 }) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -289,6 +295,7 @@ export function SignUpForm({
       >
         {loading ? 'Sending…' : 'Send code'}
       </button>
+      <SocialSignIn redirect={redirect} />
       <OrSwitchMode label="I already have an account" onClick={onSwitchMode} />
     </form>
   )

@@ -245,6 +245,19 @@ describe('GET /api/app/account', () => {
   })
 })
 
+describe('leagues nobody else could run', () => {
+  const soleAdmin = async (caller: Caller) => {
+    signIn(caller)
+    return (await (await getAccount()).json()).soleAdminLeagues
+  }
+
+  it('names a league whose only admin is the caller, and no other', async () => {
+    await expect(soleAdmin('outsider')).resolves.toEqual(['Other League'])
+    await expect(soleAdmin('member')).resolves.toEqual([])
+    await expect(soleAdmin('admin')).resolves.toEqual([]) // the creator can still run it
+  })
+})
+
 describe('platform routes', () => {
   const routes = [
     ['overview', () => getPlatform()],

@@ -106,6 +106,8 @@ export interface AccountData {
   lastName: string
   createdAt: string | null
   leagues: { id: string; name: string }[]
+  /** Names of leagues nobody else could run if this account were deleted. */
+  soleAdminLeagues: string[]
   /** Keyed by league id. */
   claims: Record<string, PlayerClaim>
 }

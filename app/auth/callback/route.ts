@@ -10,9 +10,17 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
       await supabase.rpc('claim_profile')
+      // Apple and Google do not always pass on a name.
+      const user = data?.user
+      if (user && user.app_metadata?.provider !== 'email') {
+        const { data: profile } = await supabase.from('profiles').select('first_name').eq('id', user.id).maybeSingle()
+        if (profile && !profile.first_name) {
+          return NextResponse.redirect(`${origin}/your-name?redirect=${encodeURIComponent(redirect)}`)
+        }
+      }
       return NextResponse.redirect(`${origin}${redirect}`)
     }
   }
