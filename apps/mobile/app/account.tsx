@@ -2,7 +2,7 @@ import type { AccountData } from '@/lib/appTypes'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Alert, Linking } from 'react-native'
+import { Alert, Linking, Platform } from 'react-native'
 import { api, errorText } from '~/lib/api'
 import { appleAuthorizationCode, signInWithApple, signInWithGoogle } from '~/lib/auth/signIn'
 import { GOOGLE_WEB_CLIENT_ID, SITE_URL } from '~/lib/env'
@@ -70,7 +70,7 @@ export default function Account() {
           style: 'destructive',
           onPress: () => run(async () => {
             let body: { appleAuthorizationCode: string } | undefined
-            if (providers.includes('apple')) {
+            if (Platform.OS === 'ios' && providers.includes('apple')) {
               const code = await appleAuthorizationCode()
               if (!code) throw new Error('Confirm with Apple to delete this account.')
               body = { appleAuthorizationCode: code }
@@ -126,7 +126,8 @@ export default function Account() {
       <Card>
         <Label>Sign-in methods</Label>
         <T tone="faint" size={12}>An emailed code always works.</T>
-        {providers.includes('apple') ? <T>Apple connected</T> : <Button small kind="outline" title="Connect Apple" onPress={() => link(signInWithApple)} />}
+        {providers.includes('apple') ? <T>Apple connected</T>
+          : Platform.OS === 'ios' ? <Button small kind="outline" title="Connect Apple" onPress={() => link(signInWithApple)} /> : null}
         {providers.includes('google') ? <T>Google connected</T>
           : GOOGLE_WEB_CLIENT_ID ? <Button small kind="outline" title="Connect Google" onPress={() => link(signInWithGoogle)} /> : null}
       </Card>
