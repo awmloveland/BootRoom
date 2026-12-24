@@ -1,7 +1,7 @@
 // components/platform/UsageSummary.tsx
-// The main usage charts on /platform. Anything deeper is explored in PostHog.
+// The main usage charts on /platform/usage. Anything deeper is explored in PostHog.
 import { ExternalLink } from 'lucide-react'
-import { CARD, LABEL, Section } from '@/components/platform/ui'
+import { CARD, LABEL } from '@/components/platform/ui'
 import { ChartCard, DailyChart, FunnelChart, RankedChart, SplitChart } from '@/components/platform/UsageCharts'
 import { UsagePeriod } from '@/components/platform/UsagePeriod'
 import { countUsage, getUsage, type UsageDay, type UsageRow } from '@/lib/usageSummary'
@@ -109,26 +109,24 @@ export async function UsageSummary() {
   const usage = await getUsage()
   if (usage.status !== 'ok') {
     return (
-      <Section title="Usage">
-        <p className={cn(CARD, 'px-4 py-3', NOTE)}>
-          {usage.status === 'failed'
-            ? 'Could not load the usage counts from PostHog. Try again in a minute.'
-            : 'Usage counts are not connected yet. Set POSTHOG_PROJECT_ID and POSTHOG_READ_KEY in Vercel, then deploy.'}
-        </p>
-      </Section>
+      <p className={cn(CARD, 'px-4 py-3', NOTE)}>
+        {usage.status === 'failed'
+          ? 'Could not load the usage counts from PostHog. Try again in a minute.'
+          : 'Usage counts are not connected yet. Set POSTHOG_PROJECT_ID and POSTHOG_READ_KEY in Vercel, then deploy.'}
+      </p>
     )
   }
 
   const { rows, days, url } = usage
   return (
-    <Section title="Usage">
+    <>
       <UsagePeriod
         month={<Charts rows={rows} days={days} period="month" />}
         week={<Charts rows={rows} days={days.slice(-7)} period="week" />}
       />
       <p className={cn('mt-3', NOTE)}>
         Someone who comes back on three days counts three times. People already signed in skip the code steps, and past
-        results are optional. Browsers that have opened this page are left out.
+        results are optional. Browsers that have opened the platform pages are left out.
       </p>
       <a
         href={url}
@@ -139,6 +137,6 @@ export async function UsageSummary() {
         Explore in PostHog
         <ExternalLink className="size-3.5" />
       </a>
-    </Section>
+    </>
   )
 }

@@ -49,7 +49,7 @@ BootRoom/
 │   ├── new/                  # League creation wizard: /new, then /new/[slug]/players, results, live (one catch-all page)
 │   ├── team-picker/          # Free team picker, public and indexed; names stay in the browser
 │   ├── privacy/              # What is kept, how visits are counted, and the opt-out switch
-│   ├── platform/             # Platform admin portal: every league, usage, delete (PLATFORM_ADMIN_IDS only)
+│   ├── platform/             # Platform admin portal: every league, delete, and /platform/usage (PLATFORM_ADMIN_IDS only)
 │   ├── api/                  # API routes
 │   └── globals.css           # Tailwind import, theme tokens, font utilities
 ├── components/
@@ -74,7 +74,7 @@ BootRoom/
 │   ├── roles.ts              # resolveVisibilityTier() — maps GameRole → VisibilityTier
 │   ├── features.ts           # isFeatureEnabled() — checks feature against visibility tier
 │   ├── usage.ts              # track(): usage events, sent to PostHog without cookies
-│   ├── usageSummary.ts       # Reads the counts back from PostHog for /platform
+│   ├── usageSummary.ts       # Reads the counts back from PostHog for /platform/usage
 │   ├── csp.ts                # The Content-Security-Policy every page is sent (set per request in proxy.ts)
 │   └── supabase/             # Supabase client helpers (client, server, service)
 ├── supabase/migrations/      # SQL migrations — run in order via Supabase SQL Editor
@@ -233,7 +233,7 @@ deploys. `.env.example` lists them with placeholders. Never commit real values.
 | `SHARE_SIGNING_SECRET` | Server only | HMAC key for signed share links (line-ups, results, quarters, full years, league) and their preview images (see `docs/superpowers/specs/2026-10-05-lineup-share-preview-image-design.md` and `2026-10-06-share-preview-images-design.md`). Missing → Share falls back to plain links and previews render the generic card. Rotating it invalidates every previously shared preview. |
 | `PLATFORM_ADMIN_IDS` | Server only | Comma-separated Supabase user ids allowed into the platform admin portal at `/platform`. Missing → the portal is a 404 for everyone. |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Public | PostHog project key (`phc_…`). Missing → usage events are not sent. |
-| `POSTHOG_PROJECT_ID` / `POSTHOG_READ_KEY` | Server only | Let `/platform` read the usage counts back. The key is a personal API key (`phx_…`) allowed only "Query: read". Missing → the Usage section says it is not connected. |
+| `POSTHOG_PROJECT_ID` / `POSTHOG_READ_KEY` | Server only | Let `/platform/usage` read the usage counts back. The key is a PostHog service account key (`phx_…`) allowed only "Query: read". Missing → the Usage tab says it is not connected. |
 
 Server-only variables must never be prefixed `NEXT_PUBLIC_` or read in client
 components.
