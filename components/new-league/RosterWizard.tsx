@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import type { Mentality, Strength } from '@/lib/types'
 import { renameSteps, rosterRenames } from '@/lib/playerUtils'
+import { track } from '@/lib/usage'
 import { PlayersStep } from './PlayersStep'
 import { MentalityStep } from './MentalityStep'
 import { StrengthStep } from './StrengthStep'
@@ -143,6 +144,7 @@ export function RosterWizard({ leagueId, slug, initial, stepOffset }: Props) {
     } catch {
       return fail('Could not save the roster. Check your connection and try again.')
     }
+    track('players_added', { count: named.length })
     clear()
     // Back from Live reuses this page from the client cache, which still holds
     // the pre-save roster; refresh drops that entry so Back re-reads the saved list.

@@ -4,6 +4,7 @@
 // does not re-run on every navigation.
 export const dynamic = 'force-dynamic'
 
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -13,6 +14,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { countSince, daysAgo, formatDay, isPlatformAdmin, leagueStatus, platformMilestones } from '@/lib/platform'
 import { Cell } from '@/components/LeagueList'
 import { CARD, LABEL, NONE, Section, StatusTag } from '@/components/platform/ui'
+import { UsageSummary } from '@/components/platform/UsageSummary'
+import { LeaveOutThisBrowser } from '@/components/UsageOptOut'
 import { cn } from '@/lib/utils'
 import type { PlatformLeague } from '@/lib/types'
 
@@ -109,6 +112,17 @@ export default async function PlatformPage() {
             ))}
           </div>
         </Section>
+
+        <Suspense
+          fallback={
+            <Section title="Usage">
+              <p className={cn(CARD, 'px-4 py-3 font-inter-body text-[13px] text-[#8ba4c4]')}>Loading from PostHog…</p>
+            </Section>
+          }
+        >
+          <UsageSummary />
+        </Suspense>
+        <LeaveOutThisBrowser />
 
         <Section title="Leagues">
           {leagues.length === 0 ? (

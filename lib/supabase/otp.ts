@@ -3,6 +3,7 @@
 // an error message for the screen, or null on success. Callers pass emails
 // already trimmed and lower-cased.
 import { createClient } from '@/lib/supabase/client'
+import { track } from '@/lib/usage'
 
 /** Supabase's wording when a sign-in is attempted for an email with no account. */
 const NO_ACCOUNT = /user.not.found|no user|signups not allowed/i
@@ -13,7 +14,9 @@ const NO_ACCOUNT = /user.not.found|no user|signups not allowed/i
  */
 export async function sendSignInCode(email: string): Promise<string | null> {
   const { error } = await createClient().auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-  return error && !NO_ACCOUNT.test(error.message) ? error.message : null
+  if (error && !NO_ACCOUNT.test(error.message)) return error.message
+  track('code_requested', { kind: 'sign in' })
+  return null
 }
 
 export async function sendSignUpCode(firstName: string, lastName: string, email: string): Promise<string | null> {
@@ -24,7 +27,9 @@ export async function sendSignUpCode(firstName: string, lastName: string, email:
       data: { first_name: firstName, last_name: lastName, display_name: `${firstName} ${lastName}`.trim() },
     },
   })
-  return error?.message ?? null
+  if (error) return error.message
+  track('code_requested', { kind: 'sign up' })
+  return null
 }
 
 /**
@@ -38,7 +43,11 @@ export const resendCode = sendSignInCode
 export async function verifyCode(email: string, code: string): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
-  if (error) return 'Invalid or expired code. Try sending a new one.'
+  if (error) {
+    track('code_rejected')
+    return 'Invalid or expired code. Try sending a new one.'
+  }
+  track('code_entered')
   const { error: claimErr } = await supabase.rpc('claim_profile')
   return claimErr ? `Profile setup failed: ${claimErr.message}` : null
 }

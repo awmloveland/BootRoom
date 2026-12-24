@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { track } from '@/lib/usage'
 import { MAX_JOIN_MESSAGE } from '@/lib/review'
 import PlayerClaimPicker from '@/components/PlayerClaimPicker'
 import {
@@ -73,6 +74,7 @@ export function JoinRequestDialog({
       })
 
       if (res.status === 201) {
+        track('join_requested')
         setSubmitted(true)
         return
       }

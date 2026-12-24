@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { resolveVisibilityTier } from '@/lib/roles'
 import { dayNameToIndex, getSeasonPlayedWeekCount, getHeaderSeason } from '@/lib/utils'
@@ -48,6 +49,13 @@ export default async function LeagueTabsLayout({ children, params }: Props) {
             <Suspense fallback={null}>
               <StartLeagueBanner slug={slug} />
             </Suspense>
+            <Link
+              href="/privacy"
+              prefetch={false}
+              className="mx-auto mt-4 flex h-11 w-fit items-center px-3 font-inter-body text-xs text-[#6f88a8] hover:text-[#f4f9ff]"
+            >
+              Privacy
+            </Link>
           </div>
           <LeagueSidebarSwitch>
             <Suspense fallback={<LeagueSidebarSkeleton />}>

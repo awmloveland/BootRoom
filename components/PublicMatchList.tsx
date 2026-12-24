@@ -8,6 +8,7 @@ import { QuarterCelebration } from '@/components/QuarterCelebration'
 import { YearCelebration } from '@/components/YearCelebration'
 import { celebratedQuarterStartingAt, crownedYearStartingAt, type ResultsCelebration } from '@/lib/sidebar-stats'
 import { getLatestResultWeek, getMonthKey, formatMonthYear, getPlayedWeeks, quarterShareKey, sortWeeks } from '@/lib/utils'
+import { track } from '@/lib/usage'
 import type { Week } from '@/lib/types'
 
 interface PublicMatchListProps {
@@ -71,7 +72,10 @@ export function PublicMatchList({ weeks, celebration = null, leagueName, leagueS
             <MatchCard
               week={week}
               isOpen={openWeek === week.week}
-              onToggle={() => setOpenWeek((prev) => (prev === week.week ? null : week.week))}
+              onToggle={() => {
+                if (openWeek !== week.week) track('match_opened')
+                setOpenWeek((prev) => (prev === week.week ? null : week.week))
+              }}
               leagueName={leagueName}
               leagueSlug={leagueSlug}
               weeks={weeks}

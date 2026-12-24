@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/supabase/session'
 import { contentSecurityPolicy, createNonce } from '@/lib/csp'
 
 const SIGN_IN_PATH = '/sign-in'
+const POSTHOG_HOST = 'eu.i.posthog.com'
 
 function getSupabaseUrl() { return process.env.NEXT_PUBLIC_SUPABASE_URL! }
 function getSupabaseAnonKey() {
@@ -13,6 +14,20 @@ function getSupabaseAnonKey() {
 /** True when the browser holds a Supabase session (possibly split across `.0`, `.1` chunks). */
 function hasSessionCookie(request: NextRequest) {
   return request.cookies.getAll().some(({ name }) => name.startsWith('sb-') && name.includes('-auth-token'))
+}
+
+/**
+ * Usage counts (lib/usage.ts) go to PostHog in the EU by way of this site. The
+ * visitor's cookies hold their session, so they stay here.
+ */
+function toPostHog(request: NextRequest) {
+  const headers = new Headers(request.headers)
+  headers.delete('cookie')
+  headers.delete('authorization')
+  headers.set('host', POSTHOG_HOST)
+  const url = new URL(`https://${POSTHOG_HOST}/e/`)
+  url.search = request.nextUrl.search
+  return NextResponse.rewrite(url, { request: { headers } })
 }
 
 const CSP_HEADER = 'Content-Security-Policy'
@@ -50,6 +65,8 @@ function next(request: NextRequest, csp?: string) {
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  if (pathname === '/ingest/e') return toPostHog(request)
 
   // The trailing slash matters: a league at /api-fives-k7x or /authentic-fc-k7x is a page like any other.
   if (/^\/(api|auth|_next)\//.test(pathname)) {
