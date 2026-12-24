@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ContactForm } from '@/components/ContactForm'
 import { LandingFooter } from '@/components/landing/LandingFooter'
 import { CONTAINER, Label } from '@/components/landing/ui'
 import { UsageOptOut } from '@/components/UsageOptOut'
@@ -83,17 +84,25 @@ export default function PrivacyPage() {
             <Block title="Who helps run the site">
               <p className={TEXT}>
                 Supabase stores accounts and leagues, in Ireland. Vercel hosts the site. Resend sends our emails to
-                league admins. They handle this information only to provide those services to us. We do not sell your
-                information or share it with advertisers.
+                league admins, and passes on messages from the form below to our inbox at Google.
+                They handle this information only to provide those services to us. We do not sell your information or
+                share it with advertisers.
               </p>
             </Block>
 
             <Block title="Your rights">
               <p className={TEXT}>
-                Under UK law you can ask for a copy of what we hold about you, or ask us to correct or delete it. If you
-                are unhappy with how we handle it, you can complain to the{' '}
+                Under UK law you can ask for a copy of what we hold about you, or ask us to correct or delete it. Use
+                the form below. If you are unhappy with how we handle it, you can complain to the{' '}
                 <a href="https://ico.org.uk/make-a-complaint/" className={LINK}>Information Commissioner&apos;s Office</a>.
               </p>
+            </Block>
+
+            <Block title="Contact us">
+              <p className={TEXT}>
+                Ask about your information, or anything else about the site. We only use your email address to reply.
+              </p>
+              <ContactForm />
             </Block>
           </div>
         </div>
