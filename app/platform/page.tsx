@@ -132,11 +132,11 @@ export default async function PlatformPage() {
                     </div>
                     <ChevronRight className="size-4 shrink-0 text-[#6f88a8]" />
                   </div>
-                  <div className="grid grid-cols-4 divide-x divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
+                  <div className="grid grid-cols-[1fr_1fr_1fr_auto] divide-x sm:grid-cols-4 [&_p]:whitespace-nowrap divide-[#17263c] border-t border-[#17263c] bg-[#0c1728]/60">
                     <Cell label="Members">{l.members}</Cell>
                     <Cell label="Players">{l.players}</Cell>
                     <Cell label="Results">{l.results}</Cell>
-                    <Cell label="Last activity">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
+                    <Cell label="Last active">{l.last_activity ? formatDay(l.last_activity).slice(0, -5) : NONE}</Cell>
                   </div>
                 </Link>
               ))}

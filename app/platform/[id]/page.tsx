@@ -82,11 +82,11 @@ export default async function PlatformLeaguePage({ params }: { params: Promise<{
         </div>
         <p className="mt-2.5 truncate font-inter-body text-[13px] text-[#8ba4c4]">craft-football.com/{league.slug}</p>
 
-        <div className={cn(CARD, 'mt-6 grid grid-cols-4 divide-x divide-[#17263c]')}>
+        <div className={cn(CARD, 'mt-6 grid grid-cols-[1fr_1fr_1fr_auto] divide-x sm:grid-cols-4 [&_p]:whitespace-nowrap divide-[#17263c]')}>
           <Cell label="Members">{league.members}</Cell>
           <Cell label="Players">{league.players}</Cell>
           <Cell label="Results">{league.results}</Cell>
-          <Cell label="Last activity">{league.last_activity ? formatDay(league.last_activity).slice(0, -5) : NONE}</Cell>
+          <Cell label="Last active">{league.last_activity ? formatDay(league.last_activity).slice(0, -5) : NONE}</Cell>
         </div>
 
         <Section title="View league as">
