@@ -89,17 +89,20 @@ export function FunnelChart({ steps }: { steps: [string, number][] }) {
   )
 }
 
+/** The line that gathers up everything too small to list. */
+export const OTHER = 'Everything else'
+
 /** Busiest first. Anything nobody did is named in one line rather than drawn as an empty bar. */
 export function RankedChart({ items }: { items: [string, number][] }) {
-  const used = items.filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
+  const used = items.filter(([, count]) => count > 0).sort((a, b) => Number(a[0] === OTHER) - Number(b[0] === OTHER) || b[1] - a[1])
   const unused = items.filter(([, count]) => count === 0).map(([label]) => label)
   return (
     <>
       <ul className="flex flex-col gap-3">
         {used.map(([label, count]) => (
           <li key={label} className="grid grid-cols-[9.5rem_1fr_2.25rem] items-center gap-3">
-            <span className={NAME}>{label}</span>
-            <Bar value={percent(count, used[0][1])} />
+            <span className={cn(NAME, 'break-words')}>{label}</span>
+            <Bar value={percent(count, Math.max(...used.map(([, n]) => n)))} />
             <span className={VALUE}>{count}</span>
           </li>
         ))}

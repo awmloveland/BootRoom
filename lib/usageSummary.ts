@@ -21,7 +21,17 @@ export interface UsageDay {
   people: number
 }
 
-export type UsageResult = { status: 'ok'; rows: UsageRow[]; days: UsageDay[]; url: string } | { status: 'not set up' | 'failed' }
+/** Visits that began on one site with one type of device. */
+export interface UsageVisits {
+  source: string
+  device: string
+  week: number
+  month: number
+}
+
+export type UsageResult =
+  | { status: 'ok'; rows: UsageRow[]; days: UsageDay[]; visits: UsageVisits[]; url: string }
+  | { status: 'not set up' | 'failed' }
 
 // Whole days on the league's clock, so the counts and the daily chart cover the same time.
 const DAY = "toDate(toTimeZone(timestamp, 'Europe/London'))"
@@ -46,6 +56,22 @@ FROM events
 WHERE ${DAY} >= ${TODAY} - 29
 GROUP BY day`
 
+// One row per person per day, by where they first came from that day.
+const VISITS = `
+SELECT source, device, countIf(day >= ${TODAY} - 6) AS week, count() AS month
+FROM (
+  SELECT
+    distinct_id,
+    min(${DAY}) AS day,
+    argMin(ifNull(toString(properties.$referring_domain), ''), timestamp) AS source,
+    argMin(ifNull(toString(properties.$device_type), ''), timestamp) AS device
+  FROM events
+  WHERE ${DAY} >= ${TODAY} - 29
+  GROUP BY distinct_id
+)
+GROUP BY source, device
+LIMIT 2000`
+
 async function ask<Row>(project: string, key: string, name: string, query: string): Promise<Row[]> {
   const res = await fetch(`${POSTHOG_APP}/api/projects/${encodeURIComponent(project)}/query/`, {
     method: 'POST',
@@ -56,6 +82,23 @@ async function ask<Row>(project: string, key: string, name: string, query: strin
   })
   if (!res.ok) throw new Error(`PostHog answered ${res.status}`)
   return ((await res.json()) as { results: Row[] }).results
+}
+
+const SOURCES: [pattern: RegExp, name: string][] = [
+  [/(^|\.)craft-football\.com$|^\$direct$|^$/, 'Direct or unknown'],
+  [/(^|\.)mail\.|\.gm$|(^|\.)outlook\./, 'Email'],
+  [/(^|\.)google\.|googlequicksearchbox/, 'Google'],
+  [/(^|\.)bing\.com$/, 'Bing'],
+  [/whatsapp|^wa\.me$/, 'WhatsApp'],
+  [/(^|\.)(facebook\.com|messenger\.com|fb\.me)$/, 'Facebook'],
+  [/(^|\.)instagram\.com$/, 'Instagram'],
+  [/^(t\.co|x\.com|twitter\.com)$/, 'X'],
+  [/(^|\.)reddit\.com$/, 'Reddit'],
+]
+
+/** A site's everyday name, or its address when it has none here. */
+export function sourceName(domain: string): string {
+  return SOURCES.find(([pattern]) => pattern.test(domain))?.[1] ?? domain.replace(/^www\./, '')
 }
 
 /** The last 30 days, oldest first. PostHog leaves out days when nobody came, so they are filled in as 0. */
@@ -75,14 +118,16 @@ export async function getUsage(): Promise<UsageResult> {
   const key = process.env.POSTHOG_READ_KEY
   if (!project || !key) return { status: 'not set up' }
   try {
-    const [counts, daily] = await Promise.all([
+    const [counts, daily, visits] = await Promise.all([
       ask<[string, string, string, string, number, number]>(project, key, 'platform usage counts', COUNTS),
       ask<[string, number]>(project, key, 'platform usage by day', DAILY),
+      ask<[string, string, number, number]>(project, key, 'platform usage visits', VISITS),
     ])
     return {
       status: 'ok',
       rows: counts.map(([event, page, audience, kind, week, month]) => ({ event, page, audience, kind, week, month })),
       days: fillDays(daily),
+      visits: visits.map(([source, device, week, month]) => ({ source: sourceName(source), device: device || 'Unknown', week, month })),
       url: `${POSTHOG_APP}/project/${encodeURIComponent(project)}`,
     }
   } catch (error) {

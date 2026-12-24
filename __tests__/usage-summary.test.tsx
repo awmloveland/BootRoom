@@ -3,6 +3,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { UsageSummary } from '@/components/platform/UsageSummary'
+import { sourceName } from '@/lib/usageSummary'
 
 const fetchMock = jest.fn()
 beforeEach(() => {
@@ -30,10 +31,15 @@ const COUNTS = [
   ['shared', '/[league]/results', 'member', 'result', 0, 3],
 ]
 
-function answer(counts: unknown[], daily: unknown[]) {
+function answer(counts: unknown[], daily: unknown[], visits: unknown[] = []) {
+  const answers: Record<string, unknown[]> = {
+    'platform usage counts': counts,
+    'platform usage by day': daily,
+    'platform usage visits': visits,
+  }
   fetchMock.mockImplementation(async (_url, init) => ({
     ok: true,
-    json: async () => ({ results: JSON.parse(init.body).name === 'platform usage by day' ? daily : counts }),
+    json: async () => ({ results: answers[JSON.parse(init.body).name] }),
   }))
 }
 
@@ -60,6 +66,42 @@ describe('with visits', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://eu.posthog.com/api/projects/42/query/')
   })
 })
+
+it('names where people come from, their devices and the busiest pages', async () => {
+  answer(
+    [...COUNTS, ['$pageview', '/', '', '', 4, 11], ['$pageview', '/guides/nope', '', '', 0, 2]],
+    [[new Date().toISOString().slice(0, 10), 9]],
+    [['www.google.com', 'Mobile', 3, 6], ['www.google.co.uk', 'Desktop', 1, 2], ['$direct', 'Mobile', 2, 5], ['www.pitchfinder.example', 'Desktop', 0, 1]],
+  )
+  render(await UsageSummary())
+  expect(item('Google')).toBe('Google8')
+  expect(item('Direct or unknown')).toBe('Direct or unknown5')
+  expect(item('pitchfinder.example')).toBe('pitchfinder.example1')
+  expect(item('Phone')).toBe('Phone11')
+  expect(item('Computer')).toBe('Computer3')
+  expect(item('League: Results')).toBe('League: Results25')
+  expect(item('Home page')).toBe('Home page11')
+  expect(item('/guides/nope')).toBe('/guides/nope2')
+})
+
+it('gathers the smallest sources into one last line', async () => {
+  const sites = Array.from({ length: 14 }, (_, i) => [`site${i}.example`, 'Mobile', 1, 20 - i])
+  answer([], [[new Date().toISOString().slice(0, 10), 9]], sites)
+  render(await UsageSummary())
+  const list = screen.getByText('site0.example').closest('ul')!
+  expect(list.children).toHaveLength(13)
+  expect(list.lastElementChild!.textContent).toBe('Everything else15')
+})
+
+it.each([
+  ['craft-football.com', 'Direct or unknown'],
+  ['mail.google.com', 'Email'],
+  ['com.google.android.gm', 'Email'],
+  ['l.facebook.com', 'Facebook'],
+  ['com.whatsapp', 'WhatsApp'],
+  ['t.co', 'X'],
+  ['notgoogle.example', 'notgoogle.example'],
+])('calls %s %s', (domain, name) => expect(sourceName(domain)).toBe(name))
 
 it('says so when nobody has visited', async () => {
   answer([], [])
