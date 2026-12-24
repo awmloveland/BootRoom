@@ -11,7 +11,7 @@ import { Button, Card, Chips, Field, Label, Notice, Pending, Row, Sheet, T } fro
 import { send } from '~/ui/share'
 
 export default function Money() {
-  return <LeagueScreen>{(view) => (view.isAdmin ? <Body {...view} /> : <T tone="muted" center>Admins only.</T>)}</LeagueScreen>
+  return <LeagueScreen title="Admin">{(view) => (view.isAdmin ? <Body {...view} /> : <T tone="muted" center>Admins only.</T>)}</LeagueScreen>
 }
 
 function Body({ league, weeks }: LeagueView) {

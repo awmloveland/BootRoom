@@ -16,7 +16,7 @@ import { Button, Card, Chips, Field, Label, Notice, Pending, Row, Sheet, T } fro
 import { send } from '~/ui/share'
 
 export default function Settings() {
-  return <LeagueScreen>{(view) => (view.isAdmin ? <Body {...view} /> : <T tone="muted" center>Admins only.</T>)}</LeagueScreen>
+  return <LeagueScreen title="League settings">{(view) => (view.isAdmin ? <Body {...view} /> : <T tone="muted" center>Admins only.</T>)}</LeagueScreen>
 }
 
 /** Runs one write at a time and shows what went wrong. */

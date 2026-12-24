@@ -5,12 +5,12 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { LeagueScreen, type LeagueView } from '~/ui/LeagueScreen'
 import { Button, Card, Label, Row, T } from '~/ui'
-import { MembersOnly } from './honours'
+import { SignInPrompt } from '~/ui/SignInPrompt'
 
 export default function LineupLab() {
   return (
-    <LeagueScreen>
-      {(view) => (view.isAuthenticated ? <Body {...view} /> : <MembersOnly signedIn={false} />)}
+    <LeagueScreen title="Line-up Lab">
+      {(view) => (view.isAuthenticated ? <Body {...view} /> : <SignInPrompt tab="Line-up Lab" signedIn={false} />)}
     </LeagueScreen>
   )
 }

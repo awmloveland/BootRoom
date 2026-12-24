@@ -39,6 +39,9 @@ const config: ExpoConfig = {
       })),
     },
   },
+  android: {
+    package: 'com.inactra.craftfootball',
+  },
   plugins,
   // metro.config.js resolves @/ and ~/ itself. The tsconfig paths are for type-checking only.
   experiments: { tsconfigPaths: false },

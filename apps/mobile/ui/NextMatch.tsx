@@ -1,23 +1,23 @@
 // The next game on Overview and Results, in every state: not yet picked, line-up
 // set, awaiting its result, or cancelled. Admins run the match from here.
-import {
-  formatKickoffTime, getNextMatchDate, isPastDeadline,
-} from '@/lib/dates'
-import { winCopy, winProbability, manAdvantage } from '@/lib/rating'
+// Mirrors components/NextMatchCard.tsx, overview/NextGameCard.tsx and LineupCard.tsx.
+import { formatFixtureDate, getNextMatchDate, isPastDeadline } from '@/lib/dates'
 import { buildShareText, withShareLink } from '@/lib/shareText'
 import { useLineupBuilder } from '@/lib/useLineupBuilder'
-import { getNextMatchSeed, getNextWeekNumber, seasonOfDate } from '@/lib/utils'
+import { getNextMatchSeed, getNextWeekNumber, getResultsNextMatchSeed, seasonOfDate } from '@/lib/utils'
 import { useState } from 'react'
-import { Alert } from 'react-native'
+import { Alert, StyleSheet, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
 import type { LeagueView } from '~/ui/LeagueScreen'
-import { Button, Card, Label, Notice, Row, Sheet, T } from '~/ui'
+import { alpha, Button, cardShadow, color, Icon, Label, Notice, radius, Row, Sheet, T } from '~/ui'
+import { Format, WeekTitle } from '~/ui/MatchCard'
 import { ResultSheet } from '~/ui/ResultSheet'
 import { send } from '~/ui/share'
 import { TeamBuilder } from '~/ui/TeamBuilder'
-import { Teams } from '~/ui/TeamList'
+import { FaceOff, TeamColumn } from '~/ui/TeamList'
+import { Badge } from '~/ui/Widget'
 
-export function NextMatch(view: LeagueView) {
+export function NextMatch({ view, on }: { view: LeagueView; on: 'overview' | 'results' }) {
   const { league, players, weeks, claim, isAdmin, dayIndex, reload } = view
   const builder = useLineupBuilder({ allPlayers: players, weeks })
   const [building, setBuilding] = useState(false)
@@ -25,13 +25,18 @@ export function NextMatch(view: LeagueView) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const game = getNextMatchSeed(weeks, league.kickoff_time)
+  const overview = on === 'overview'
+  const kickoff = league.kickoff_time
+  // Results lists a game awaiting its result as a week card, so it is not repeated here.
+  const game = (overview ? getNextMatchSeed : getResultsNextMatchSeed)(weeks, kickoff)
   const date = game?.date ?? getNextMatchDate(weeks, dayIndex)
   const season = game?.season ?? seasonOfDate(date)
   const number = game?.week ?? getNextWeekNumber(weeks, season)
   const cancelled = game?.status === 'cancelled'
   const lineup = game?.status === 'scheduled' ? game : null
-  const awaiting = !!lineup && isPastDeadline(lineup.date, league.kickoff_time)
+  const awaiting = !!lineup && isPastDeadline(lineup.date, kickoff)
+  const hasTeams = !!lineup && lineup.teamA.length > 0 && lineup.teamB.length > 0
+  const me = claim.playerName
   const base = `/api/league/${league.id}`
 
   async function write(path: string, method: string, body?: unknown) {
@@ -60,9 +65,9 @@ export function NextMatch(view: LeagueView) {
     if (ok) setBuilding(false)
   }
 
-  const cancelGame = () => Alert.alert(`Cancel week ${number}?`, `The game on ${date} will show as cancelled.`, [
-    { text: 'Keep game', style: 'cancel' },
-    { text: 'Cancel game', style: 'destructive', onPress: () => write(`${base}/weeks/cancel`, 'POST', { season, week: number, date }) },
+  const cancelGame = () => Alert.alert(`Cancel Week ${number}?`, 'This will mark the game as cancelled. You can reactivate it before kick-off if plans change.', [
+    { text: 'Keep it', style: 'cancel' },
+    { text: 'Confirm cancellation', style: 'destructive', onPress: () => write(`${base}/weeks/cancel`, 'POST', { season, week: number, date }) },
   ])
 
   async function share() {
@@ -76,46 +81,142 @@ export function NextMatch(view: LeagueView) {
     await send(withShareLink(text, link?.url))
   }
 
-  const odds = lineup && lineup.team_a_rating != null && lineup.team_b_rating != null
-    ? winCopy(winProbability(lineup.team_a_rating, lineup.team_b_rating, manAdvantage(lineup.teamA.length, lineup.teamB.length)))
-    : null
+  const edit = () => { if (lineup) { builder.loadLineup(lineup); setBuilding(true) } }
+  const when = [date ? formatFixtureDate(date) : null, kickoff].filter(Boolean).join(' · ')
+
+  const buildButton = <Button small title="Build Teams" onPress={() => setBuilding(true)} />
+  const lineupActions = isAdmin && hasTeams && (
+    <>
+      <Button kind="accent" title="Edit Lineups" style={{ flex: 1, paddingHorizontal: 8 }} onPress={edit} />
+      <Button title="Result Game" style={s.result} onPress={() => setResulting(true)} />
+    </>
+  )
+
+  function body() {
+    if (cancelled) {
+      return (
+        <Row style={s.line} gap={12}>
+          <WeekTitle week={number} date={date} />
+          <Badge kind="red">Cancelled</Badge>
+          {isAdmin && game && !isPastDeadline(game.date, kickoff) && (
+            <Button small kind="outline" title="Reactivate" busy={busy} onPress={() => write(`${base}/lineup/${game.id}`, 'DELETE')} />
+          )}
+        </Row>
+      )
+    }
+
+    if (!lineup) {
+      if (!overview) {
+        return (
+          <Row style={s.line}>
+            <WeekTitle week={number} date={date} />
+            {isAdmin && buildButton}
+            {isAdmin && <Button small kind="outline" title="Cancel" disabled={busy} onPress={cancelGame} />}
+          </Row>
+        )
+      }
+      return (
+        <Row style={s.line} gap={12}>
+          <View style={{ flex: 1, gap: 5 }}>
+            <Label>Next game</Label>
+            <T weight="heading" size={15} tone="text" style={{ letterSpacing: -0.3 }}>{`Week ${number}`}</T>
+            {when ? <Label weight="monoRegular" track={0.12} tone="muted">{when}</Label> : null}
+          </View>
+          {isAdmin ? (
+            <Row gap={6}>
+              <Button small kind="danger" title="Cancel" disabled={busy} onPress={cancelGame} />
+              {buildButton}
+            </Row>
+          ) : <Badge kind="dashed">No lineup</Badge>}
+        </Row>
+      )
+    }
+
+    if (!overview) {
+      return (
+        <>
+          <Row style={[s.line, s.under]} gap={12}>
+            <WeekTitle week={number} date={date} format={lineup.format} />
+            <Badge kind="sky" dot>Upcoming</Badge>
+          </Row>
+          <View style={{ paddingHorizontal: 18, paddingVertical: 16 }}>
+            <FaceOff teamA={lineup.teamA} teamB={lineup.teamB} ratingA={lineup.team_a_rating} ratingB={lineup.team_b_rating} winner={null}
+              goalkeepers={players.filter((p) => p.mentality === 'goalkeeper').map((p) => p.name)} me={me} />
+            {lineup.lineupMetadata?.autoPick?.edited && <Badge size={9.5} style={{ marginTop: 12, alignSelf: 'flex-start' }}>Adjusted by hand</Badge>}
+            {hasTeams && (
+              <Row style={s.resultsActions}>
+                {isAdmin && <Button small kind="danger" title="Cancel Game" disabled={busy} onPress={cancelGame} />}
+                <View style={{ flexGrow: 1 }} />
+                {isAdmin && <Button small kind="outline" title="Edit" label="Edit lineups" onPress={edit} />}
+                {isAdmin && <Button small title="Result" label="Result game" onPress={() => setResulting(true)} />}
+                <Button small kind="outline" title="Share" onPress={share} />
+              </Row>
+            )}
+          </View>
+        </>
+      )
+    }
+
+    return (
+      <>
+        <Row style={[s.head, s.under]} gap={12}>
+          <View style={{ flex: 1, gap: 5 }}>
+            <Label>{!awaiting ? 'Next game' : kickoff ? `Kicked off ${kickoff}` : 'Game day'}</Label>
+            <T weight="heading" size={15} tone="text" style={{ letterSpacing: -0.3 }}>{`Week ${number}`}</T>
+          </View>
+          {awaiting ? <Badge kind="warning" dot>Awaiting result</Badge> : <Badge kind="sky" dot>Upcoming</Badge>}
+        </Row>
+
+        {awaiting ? (
+          <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+            {(['A', 'B'] as const).map((team) => (
+              <Row key={team} style={{ alignItems: 'flex-start', paddingVertical: 3 }}>
+                <T weight="heading" size={10.5} tone={team === 'A' ? 'skyLight' : 'violetLight'} style={{ width: 56, letterSpacing: 0.4, textTransform: 'uppercase' }}>{`Team ${team}`}</T>
+                <T size={11.5} tone="text3" numberOfLines={2} style={{ flex: 1 }}>{(team === 'A' ? lineup.teamA : lineup.teamB).join(', ')}</T>
+              </Row>
+            ))}
+          </View>
+        ) : (
+          <>
+            <Row gap={14} style={{ alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 14 }}>
+              <TeamColumn team="A" players={lineup.teamA} me={me} />
+              <TeamColumn team="B" players={lineup.teamB} me={me} />
+            </Row>
+            <Row style={s.where} gap={12}>
+              {(league.location || lineup.format) && (
+                <Row gap={6} style={{ flexShrink: 1 }}>
+                  <Icon name="map-pin" size={11} />
+                  <Label weight="monoRegular" track={0.12} tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {league.location}{league.location && lineup.format ? ' · ' : ''}{lineup.format ? <Format format={lineup.format} /> : null}
+                  </Label>
+                </Row>
+              )}
+              <Row gap={6}>
+                <Icon name="calendar" size={11} />
+                <Label weight="monoRegular" track={0.12} tone="muted">{when}</Label>
+              </Row>
+            </Row>
+          </>
+        )}
+
+        {((hasTeams && !awaiting) || lineupActions) && (
+          <Row style={s.actions}>
+            {hasTeams && !awaiting && (
+              <Button kind="outline" title="Share" icon={<Icon name="share-2" size={15} tint={color.text3} />} style={[{ paddingHorizontal: 14 }, !isAdmin && { flex: 1 }]} onPress={share} />
+            )}
+            {lineupActions}
+          </Row>
+        )}
+      </>
+    )
+  }
 
   return (
-    <Card>
-      <Label tone={cancelled ? 'red' : awaiting ? 'amber' : 'faint'}>
-        {cancelled ? 'Cancelled' : awaiting ? 'Awaiting result' : 'Next game'}
-      </Label>
-      <T weight="heading" size={20} tone="text">{`Week ${number} · ${date}`}</T>
-      <T tone="faint" size={13}>{[formatKickoffTime(league.kickoff_time), league.location, lineup?.format].filter(Boolean).join(' · ')}</T>
-
-      {lineup && <Teams teamA={lineup.teamA} teamB={lineup.teamB} me={claim.playerName} />}
-      {odds && <T tone="muted" size={13}>{odds.text}</T>}
-      {lineup && !awaiting && <Button kind="outline" title="Share line-ups" onPress={share} />}
-
-      {isAdmin && !cancelled && (
-        <>
-          {lineup ? (
-            <>
-              <Button title="Record result" onPress={() => setResulting(true)} />
-              <Row>
-                <Button small kind="outline" title="Edit line-ups" style={{ flex: 1 }} onPress={() => { builder.loadLineup(lineup); setBuilding(true) }} />
-                <Button small kind="danger" title="Cancel game" disabled={busy} onPress={cancelGame} />
-              </Row>
-            </>
-          ) : (
-            <Row>
-              <Button title="Build teams" style={{ flex: 1 }} onPress={() => setBuilding(true)} />
-              <Button kind="danger" title="Cancel" disabled={busy} onPress={cancelGame} />
-            </Row>
-          )}
-        </>
-      )}
-      {isAdmin && cancelled && game && !isPastDeadline(game.date, league.kickoff_time) && (
-        <Button kind="outline" title="Reactivate" busy={busy} onPress={() => write(`${base}/lineup/${game.id}`, 'DELETE')} />
-      )}
+    <>
+      <View style={[s.card, lineup && (awaiting || !overview) && { borderColor: color.borderActive }]}>{body()}</View>
       {!building && <Notice tone="red">{error}</Notice>}
 
-      <Sheet visible={building} title={`Week ${number} · ${date}`} onClose={() => setBuilding(false)}>
+      <Sheet visible={building} title={`Week ${number}`} meta={date} onClose={() => { setError(null); builder.reset(); setBuilding(false) }}>
         <TeamBuilder builder={builder} players={players} saving={busy} error={error} onConfirm={confirm} />
       </Sheet>
       {resulting && lineup && (
@@ -125,6 +226,17 @@ export function NextMatch(view: LeagueView) {
           onClose={() => { setResulting(false); builder.clearAddedPlayers(); reload() }}
         />
       )}
-    </Card>
+    </>
   )
 }
+
+const s = StyleSheet.create({
+  card: { borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden', boxShadow: cardShadow },
+  line: { paddingHorizontal: 16, paddingVertical: 12 },
+  head: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: color.surface2 },
+  under: { borderBottomWidth: 1, borderColor: color.border },
+  where: { justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 6, borderTopWidth: 1, borderColor: color.border, backgroundColor: color.surface2, paddingHorizontal: 16, paddingVertical: 10 },
+  actions: { borderTopWidth: 1, borderColor: color.border, backgroundColor: alpha(color.sky, 6), paddingHorizontal: 16, paddingVertical: 12 },
+  result: { flex: 1.4, paddingHorizontal: 8, boxShadow: '0 8px 22px rgba(56,189,248,.25)' },
+  resultsActions: { flexWrap: 'wrap', marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderColor: color.border },
+})
