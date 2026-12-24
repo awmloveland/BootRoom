@@ -60,10 +60,10 @@ export default async function LeagueLayout({ children, params }: Props) {
   )
 }
 
-/** The banner a platform admin sees while viewing a league as its admin. */
+/** The banner a platform admin sees while viewing a league as someone else. */
 async function ViewingAs({ leagueId }: { leagueId: string }) {
   const viewer = await getAuthAndRole(leagueId).catch(() => null)
-  return viewer?.viewOnly ? <ViewAsBanner leagueId={leagueId} /> : null
+  return viewer?.viewOnly ? <ViewAsBanner leagueId={leagueId} as={resolveVisibilityTier(viewer.userRole)} /> : null
 }
 
 /** Counts league page views by who is looking: visitor, member or admin. */

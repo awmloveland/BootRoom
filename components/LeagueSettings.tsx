@@ -30,7 +30,7 @@ interface Props {
   /** Pending claims only. */
   claims: PlayerClaim[]
   features: LeagueFeature[]
-  /** A platform admin using View as admin: no invite links are made for them. */
+  /** A platform admin viewing as an admin: no invite links are made for them. */
   viewOnly?: boolean
 }
 
@@ -188,7 +188,7 @@ export function LeagueSettings({
             </div>
             <div className="divide-y divide-[#17263c]">
               {viewOnly && (
-                <div className="px-[18px] py-2 font-inter-body text-xs text-[#8ba4c4]">Invite links are not made while you view as admin.</div>
+                <div className="px-[18px] py-2 font-inter-body text-xs text-[#8ba4c4]">Invite links are not made while you are only viewing.</div>
               )}
               {inviteError && (
                 <div className="px-[18px] py-2 font-inter-body text-xs text-[#e2686f]">{inviteError}</div>

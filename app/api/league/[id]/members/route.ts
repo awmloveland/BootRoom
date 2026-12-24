@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server'
 // remove_member and update_member_role raise these for people to read.
 const MEMBER_ERRORS = /^(Not an admin of this league|Cannot remove the creator|Cannot change the creator's role|Role must be admin or member)$/
 
-/** GET — returns all members of a league. Admin only (enforced by RPC), and platform admins using View as admin. */
+/** GET — returns all members of a league. Admin only (enforced by RPC), and platform admins viewing as one. */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }

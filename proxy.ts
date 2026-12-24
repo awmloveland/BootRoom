@@ -69,8 +69,8 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === '/ingest/e') return toPostHog(request)
 
-  // View as admin (lib/viewAs.ts). The database refuses an admin's changes
-  // anyway; this also stops what any signed-in visitor can do, such as asking to join.
+  // View league as (lib/viewAs.ts). requireLeagueAdmin refuses an admin's
+  // changes anyway; this also stops what any signed-in visitor can do, such as asking to join.
   if (isViewOnlyWrite(request.method, pathname, request.cookies.get(VIEW_AS_COOKIE)?.value)) {
     return NextResponse.json({ error: VIEW_ONLY_MESSAGE }, { status: 403 })
   }

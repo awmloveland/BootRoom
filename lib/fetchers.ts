@@ -10,7 +10,7 @@ import { DEFAULT_FEATURES } from '@/lib/defaults'
 import { isPlatformAdmin } from '@/lib/platform'
 import type { GameRole, LeagueFeature, NavSession, Player, Week, JoinRequestStatus, PendingJoinRequest, PendingRequestSummary, PlayerClaimStatus, LeagueMember, PlayerAttribute, PlayerClaim } from '@/lib/types'
 import { ratingToStrength } from '@/lib/strength'
-import { resolveVisibilityTier } from '@/lib/roles'
+import { resolveVisibilityTier, type VisibilityTier } from '@/lib/roles'
 import { parseLineupMetadata } from '@/lib/lineupMetadata'
 import { LEAGUE_CACHE_SECONDS, leagueTag, leagueSlugTag } from '@/lib/leagueCache'
 import { UUID_RE } from '@/lib/shareLinks'
@@ -68,10 +68,10 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
 
 /**
  * The viewer and their role in this league. `viewOnly` is a platform admin
- * using View as admin (lib/viewAs.ts): `userRole` is then 'admin' so pages
- * show what an admin sees, but they are not one. Pages must not write on
- * their behalf, and nothing may use this to allow a change: that is
- * requireLeagueAdmin's job, which asks the database.
+ * using View league as (lib/viewAs.ts): the rest is then that of whoever they
+ * are viewing as, a signed-out visitor included, so pages show what that
+ * person sees. Pages must not write on their behalf, and nothing may use this
+ * to allow a change: that is requireLeagueAdmin's job.
  */
 export const getAuthAndRole = cache(async (leagueId: string) => {
   try {
@@ -79,27 +79,28 @@ export const getAuthAndRole = cache(async (leagueId: string) => {
     if (!user) return { user: null, userRole: null as GameRole | null, isAuthenticated: false, viewOnly: false }
     // Sequential by necessity: user.id is required to look up the league role.
     const service = createServiceClient()
+    const as = await viewingAs(service, user.id, leagueId)
+    if (as === 'public') return { user: null, userRole: null as GameRole | null, isAuthenticated: false, viewOnly: true }
+    if (as) return { user, userRole: as as GameRole | null, isAuthenticated: true, viewOnly: true }
     const { data: memberRow } = await service
       .from('game_members')
       .select('role')
       .eq('game_id', leagueId)
       .eq('user_id', user.id)
       .maybeSingle()
-    const role = (memberRow?.role ?? null) as GameRole | null
-    const viewOnly = resolveVisibilityTier(role) !== 'admin' && (await isViewingAs(service, user.id, leagueId))
-    return { user, userRole: viewOnly ? ('admin' as GameRole) : role, isAuthenticated: true, viewOnly }
+    return { user, userRole: (memberRow?.role ?? null) as GameRole | null, isAuthenticated: true, viewOnly: false }
   } catch {
     return { user: null, userRole: null as GameRole | null, isAuthenticated: false, viewOnly: false }
   }
 })
 
-async function isViewingAs(service: ReturnType<typeof createServiceClient>, userId: string, leagueId: string): Promise<boolean> {
+async function viewingAs(service: ReturnType<typeof createServiceClient>, userId: string, leagueId: string): Promise<VisibilityTier | null> {
   // Checked first so everyone else's pages do no extra work.
-  if (!isPlatformAdmin(userId)) return false
+  if (!isPlatformAdmin(userId)) return null
   try {
     return await readViewAs(service, (await cookies()).get(VIEW_AS_COOKIE)?.value, userId, leagueId)
   } catch {
-    return false
+    return null
   }
 }
 
@@ -284,9 +285,9 @@ export const getMyJoinRequestStatus = cache(async (
 // already publish, and the member link (which carries emails) comes from
 // get_league_members, so a non-admin caller gets an unlinked roster, not a leak.
 //
-// The database functions refuse a platform admin using View as admin, who has
-// no role in the league, so for them the same rows are read with the service
-// client, once getAuthAndRole has confirmed viewOnly.
+// The database functions go by the caller's real role, not the one a platform
+// admin is viewing as. For them the same rows are read with the service
+// client when viewing as admin, and are empty for the other views.
 
 type ProfileNameRow = { id: string; email: string; display_name: string | null }
 
@@ -341,7 +342,8 @@ async function viewJoinRequests(leagueId: string): Promise<PendingJoinRequest[]>
 
 export const getLeagueMembers = cache(async (leagueId: string): Promise<LeagueMember[]> => {
   try {
-    if ((await getAuthAndRole(leagueId)).viewOnly) return await viewLeagueMembers(leagueId)
+    const { viewOnly, userRole } = await getAuthAndRole(leagueId)
+    if (viewOnly) return userRole === 'admin' ? await viewLeagueMembers(leagueId) : []
     const authSupabase = await getAuthClient()
     const { data, error } = await authSupabase.rpc('get_league_members', { p_game_id: leagueId })
     if (error) {
@@ -356,7 +358,8 @@ export const getLeagueMembers = cache(async (leagueId: string): Promise<LeagueMe
 
 export const getAllPlayerClaims = cache(async (leagueId: string): Promise<PlayerClaim[]> => {
   try {
-    if ((await getAuthAndRole(leagueId)).viewOnly) return await viewPlayerClaims(leagueId)
+    const { viewOnly, userRole } = await getAuthAndRole(leagueId)
+    if (viewOnly) return userRole === 'admin' ? await viewPlayerClaims(leagueId) : []
     const authSupabase = await getAuthClient()
     const { data, error } = await authSupabase.rpc('get_player_claims', { p_game_id: leagueId })
     if (error) {
@@ -400,9 +403,9 @@ export const getRosterPlayers = cache(async (leagueId: string): Promise<PlayerAt
 // is not an admin (the RPC raises 'Access denied' which the catch swallows).
 export const getPendingJoinRequests = cache(async (leagueId: string): Promise<PendingJoinRequest[]> => {
   try {
-    const { user, viewOnly } = await getAuthAndRole(leagueId)
+    const { user, userRole, viewOnly } = await getAuthAndRole(leagueId)
     if (!user) return []
-    if (viewOnly) return await viewJoinRequests(leagueId)
+    if (viewOnly) return userRole === 'admin' ? await viewJoinRequests(leagueId) : []
     const authSupabase = await getAuthClient()
     const { data, error } = await authSupabase.rpc('get_join_requests', {
       p_game_id: leagueId,
@@ -529,7 +532,7 @@ function withoutStrengths(week: Week): Week {
  * missed games.
  *
  * Not cached: it writes. Callers skip it for the public tier; it skips itself
- * for View as admin, which changes nothing.
+ * for View league as, which changes nothing.
  */
 export async function ensureUnrecordedWeek(
   leagueId: string,

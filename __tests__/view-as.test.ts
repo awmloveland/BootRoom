@@ -1,5 +1,5 @@
-// __tests__/view-as-admin.test.ts
-// View as admin (lib/viewAs.ts): who gets in, that every visit is logged, and
+// __tests__/view-as.test.ts
+// View league as (lib/viewAs.ts): who gets in, that every visit is logged, and
 // that nothing can be changed. The database is a small in-memory stand-in
 // that applies the filters it is given, so a missing check shows up here.
 import { NextRequest } from 'next/server'
@@ -16,6 +16,8 @@ jest.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn, revalidate
 import { DELETE, POST } from '@/app/api/platform/leagues/[id]/view/route'
 import { GET as getMembers } from '@/app/api/league/[id]/members/route'
 import { GET as getPlayers, POST as addPlayer } from '@/app/api/league/[id]/players/route'
+import { POST as createInvite } from '@/app/api/invites/route'
+import { requireLeagueAdmin } from '@/lib/apiAuth'
 import {
   ensureUnrecordedWeek, getAllPlayerClaims, getAuthAndRole, getLeagueMembers, getPendingJoinRequests, getPendingRequests, getPlayerStats,
 } from '@/lib/fetchers'
@@ -59,20 +61,20 @@ function from(table: string) {
   return q
 }
 
-/** Signs `user` in. The database answers their own session as it does a stranger's: not an admin. */
-function signIn(user: typeof WILL | null, cookie?: string) {
-  const rpc = jest.fn(async (name: string) => (name === 'is_game_admin' ? { data: false, error: null } : { data: [], error: null }))
+/** Signs `user` in. Unless they run the league, the database answers them as it does a stranger. */
+function signIn(user: typeof WILL | null, cookie?: string, runsLeague = false) {
+  const rpc = jest.fn(async (name: string) => (name === 'is_game_admin' ? { data: runsLeague, error: null } : { data: [], error: null }))
   ;(createClient as jest.Mock).mockResolvedValue({ auth: mockAuthNamespace(user), rpc, from })
   ;(cookies as jest.Mock).mockResolvedValue({ get: (n: string) => (n === VIEW_AS_COOKIE && cookie ? { value: cookie } : undefined) })
   return rpc
 }
 
 const logEntry = (over: Row = {}): Row => ({
-  id: ENTRY, action: 'view_league', actor_id: WILL.id, game_id: LEAGUE, created_at: new Date().toISOString(), ...over,
+  id: ENTRY, action: 'view_league_admin', actor_id: WILL.id, game_id: LEAGUE, created_at: new Date().toISOString(), ...over,
 })
 const COOKIE = `${LEAGUE}.${ENTRY}`
 const params = { params: Promise.resolve({ id: LEAGUE }) }
-const post = () => POST(new Request('http://localhost', { method: 'POST' }), params)
+const post = (body: unknown = { as: 'admin' }) => POST(new Request('http://localhost', { method: 'POST', body: JSON.stringify(body) }), params)
 
 const saved = process.env.PLATFORM_ADMIN_IDS
 beforeEach(() => {
@@ -123,7 +125,7 @@ describe('starting and stopping', () => {
     expect(res.status).toBe(200)
     expect(tables.platform_audit_log).toEqual([
       expect.objectContaining({
-        action: 'view_league', actor_id: WILL.id, actor_email: WILL.email, game_id: LEAGUE, game_slug: 'thursday-fives-k7x', game_name: 'Thursday Fives',
+        action: 'view_league_admin', actor_id: WILL.id, actor_email: WILL.email, game_id: LEAGUE, game_slug: 'thursday-fives-k7x', game_name: 'Thursday Fives',
       }),
     ])
     expect(writes).toEqual(['platform_audit_log'])
@@ -138,6 +140,18 @@ describe('starting and stopping', () => {
     const res = await post()
     expect(res.status).toBe(500)
     expect(res.headers.get('set-cookie')).toBeNull()
+  })
+
+  it.each([[{}], [{ as: 'creator' }], [{ as: 'toString' }], [null]])('refuses %j as a view', async (body) => {
+    signIn(WILL)
+    expect((await post(body)).status).toBe(400)
+    expect(writes).toEqual([])
+  })
+
+  it.each(['public', 'member'])('logs which view was opened: %s', async (as) => {
+    signIn(WILL)
+    expect((await post({ as })).status).toBe(200)
+    expect(tables.platform_audit_log[0].action).toBe(`view_league_${as}`)
   })
 
   it('is a 404 for a league that does not exist', async () => {
@@ -176,11 +190,16 @@ describe('who counts as viewing', () => {
     await expect(getAuthAndRole(league)).resolves.toMatchObject({ userRole: null, viewOnly: false })
   })
 
-  it("leaves a real admin's own role alone", async () => {
-    signIn(WILL, COOKIE)
-    tables.platform_audit_log = [logEntry()]
+  it.each([
+    ['public', { user: null, userRole: null, isAuthenticated: false, viewOnly: true }],
+    ['member', { user: WILL, userRole: 'member', isAuthenticated: true, viewOnly: true }],
+    ['admin', { user: WILL, userRole: 'admin', isAuthenticated: true, viewOnly: true }],
+  ])('sees what the %s sees, even in a league they run', async (as, expected) => {
+    signIn(WILL, COOKIE, true)
+    tables.platform_audit_log = [logEntry({ action: `view_league_${as}` })]
+    await expect(getAuthAndRole(LEAGUE)).resolves.toEqual(expected)
     tables.game_members.push({ game_id: LEAGUE, user_id: WILL.id, role: 'creator' })
-    await expect(getAuthAndRole(LEAGUE)).resolves.toMatchObject({ userRole: 'creator', viewOnly: false })
+    await expect(getAuthAndRole(LEAGUE)).resolves.toEqual(expected)
   })
 })
 
@@ -209,6 +228,18 @@ describe('what the viewer sees', () => {
     expect(await res.json()).toEqual([expect.objectContaining({ name: 'Priya N', linked_display_name: 'Priya Nair' })])
   })
 
+  it.each(['public', 'member'])('shows no admin data when viewing as %s, even in a league they run', async (as) => {
+    signIn(WILL, COOKIE, true)
+    tables.platform_audit_log = [logEntry({ action: `view_league_${as}` })]
+    serviceRpc.mockResolvedValue({ data: [{ name: 'Priya N', rating: 3, played: 1 }], error: null })
+    expect(await getLeagueMembers(LEAGUE)).toEqual([])
+    expect(await getAllPlayerClaims(LEAGUE)).toEqual([])
+    expect(await getPendingJoinRequests(LEAGUE)).toEqual([])
+    expect((await getPlayerStats(LEAGUE))[0].strength).toBeNull()
+    expect(await (await getMembers(new Request('http://localhost'), params)).json()).toEqual([])
+    expect((await getPlayers(new Request('http://localhost'), params)).status).toBe(403)
+  })
+
   it('shows none of it to the same person once they stop', async () => {
     signIn(WILL)
     expect(await getPendingRequests(LEAGUE)).toEqual({ joinNames: [], claimNames: [] })
@@ -230,12 +261,19 @@ describe('nothing can be changed', () => {
     }
   })
 
-  it('is refused by an admin route even if the request gets past the proxy', async () => {
-    const rpc = signIn(WILL, COOKIE)
+  it.each([['a league they do not run', false], ['a league they run', true]])('is refused by the admin routes in %s, even past the proxy', async (_l, runs) => {
+    const rpc = signIn(WILL, COOKIE, runs)
     tables.platform_audit_log = [logEntry()]
-    const res = await addPlayer(new Request('http://localhost', { method: 'POST', body: '{"name":"New"}' }), params)
-    expect(res.status).toBe(403)
-    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['is_game_admin'])
+    const add = await addPlayer(new Request('http://localhost', { method: 'POST', body: '{"name":"New"}' }), params)
+    const invite = await createInvite(new Request('http://localhost', { method: 'POST', body: JSON.stringify({ gameId: LEAGUE, role: 'admin' }) }))
+    expect([add.status, invite.status]).toEqual([403, 403])
+    expect(rpc).not.toHaveBeenCalled()
+    expect(writes).toEqual([])
+  })
+
+  it('leaves their other leagues editable', async () => {
+    signIn(WILL, COOKIE, true)
+    await expect(requireLeagueAdmin(OTHER_LEAGUE)).resolves.toEqual({ user: WILL })
   })
 
   const send = (method: string, path: string, cookie = COOKIE) =>

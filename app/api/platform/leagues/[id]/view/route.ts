@@ -2,19 +2,21 @@
 import { NextResponse } from 'next/server'
 import { dbErrorResponse, requirePlatformAdmin } from '@/lib/apiAuth'
 import { createServiceClient } from '@/lib/supabase/service'
-import { VIEW_AS_ACTION, VIEW_AS_COOKIE, VIEW_AS_SECONDS, viewAsCookieValue } from '@/lib/viewAs'
+import { VIEW_AS_ACTIONS, VIEW_AS_COOKIE, VIEW_AS_SECONDS, isViewAs, viewAsCookieValue } from '@/lib/viewAs'
 
 const COOKIE = { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' } as const
 
 /**
- * POST: platform admins only. Starts viewing this league as its admins see
- * it, view only, for an hour. The visit is logged first; if that fails there
+ * POST: platform admins only. Body: { as: 'public' | 'member' | 'admin' }.
+ * Starts viewing this league as they see it, view only, for an hour. The visit is logged first; if that fails there
  * is no cookie. See lib/viewAs.ts.
  */
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requirePlatformAdmin()
   if ('response' in gate) return gate.response
   const { id } = await params
+  const body = (await req.json().catch(() => null)) as { as?: unknown } | null
+  if (!isViewAs(body?.as)) return NextResponse.json({ error: 'as must be public, member or admin' }, { status: 400 })
 
   const service = createServiceClient()
   // An id that is not a uuid fails this look-up and lands on the 404 too.
@@ -24,7 +26,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const { data: entry, error } = await service
     .from('platform_audit_log')
     .insert({
-      action: VIEW_AS_ACTION,
+      action: VIEW_AS_ACTIONS[body.as],
       actor_id: gate.user.id,
       actor_email: gate.user.email,
       game_id: game.id,
