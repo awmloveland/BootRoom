@@ -34,7 +34,7 @@ export function ViewLeagueAs({ id, slug }: { id: string; slug: string }) {
 
   return (
     <>
-      <div className={cn(CARD, 'grid grid-cols-3 divide-x divide-[#17263c]')}>
+      <div className="grid gap-2.5 sm:grid-cols-3">
         {VIEWS.map(({ as, label, who, Icon }) => (
           <button
             key={as}
@@ -42,9 +42,9 @@ export function ViewLeagueAs({ id, slug }: { id: string; slug: string }) {
             disabled={busy}
             onClick={() => open(as)}
             aria-label={`View as ${as}`}
-            className="group flex items-center gap-3 px-3 py-3.5 text-left transition-colors hover:bg-[#101d31] focus-visible:bg-[#101d31] focus-visible:outline-none disabled:opacity-50 sm:px-4"
+            className={cn(CARD, 'group flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:border-[#38bdf8] focus-visible:border-[#38bdf8] focus-visible:outline-none disabled:opacity-50')}
           >
-            <Icon className="hidden size-4 shrink-0 text-[#38bdf8] sm:block" />
+            <Icon className="size-4 shrink-0 text-[#38bdf8]" />
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold tracking-[-.02em] text-[#f4f9ff]">{label}</span>
               <span className="mt-0.5 block font-inter-body text-xs text-[#8ba4c4]">{who}</span>
