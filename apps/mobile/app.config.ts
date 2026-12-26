@@ -41,6 +41,12 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.inactra.craftfootball',
+    // Without this, Android shrinks the square icon onto a white circle.
+    adaptiveIcon: {
+      foregroundImage: './assets/icon-android.png',
+      monochromeImage: './assets/icon-android.png',
+      backgroundColor: '#060b14',
+    },
   },
   plugins,
   // metro.config.js resolves @/ and ~/ itself. The tsconfig paths are for type-checking only.
