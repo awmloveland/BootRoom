@@ -1,4 +1,4 @@
-import { seasonOfDate, getNextWeekNumber, computeYearStats, sortWeeks, getSeasonPlayedWeekCount, getHeaderSeason } from '@/lib/utils'
+import { seasonOfDate, getNextWeekNumber, computeYearStats, sortWeeks, getSeasonProgress, getResultsSeasons, getLastSeason } from '@/lib/utils'
 import type { Week } from '@/lib/types'
 
 function makeWeek(overrides: Partial<Week>): Week {
@@ -204,76 +204,86 @@ describe('computeYearStats', () => {
   })
 })
 
-describe('getSeasonPlayedWeekCount', () => {
-  const currentYear = String(new Date().getFullYear())
-  const prevYear = String(new Date().getFullYear() - 1)
+describe('the turn of the year', () => {
+  const MONDAY = 1
+  const final2026 = makeWeek({ season: '2026', week: 52, date: '28 Dec 2026', status: 'played' })
+  const at = (iso: string) => jest.useFakeTimers().setSystemTime(new Date(iso))
+  afterEach(() => jest.useRealTimers())
 
-  it('returns max week number from current year played weeks', () => {
-    const weeks = [
-      makeWeek({ season: currentYear, week: 3, status: 'played' }),
-      makeWeek({ season: currentYear, week: 5, status: 'played' }),
-    ]
-    expect(getSeasonPlayedWeekCount(weeks)).toBe(5)
+  describe('getResultsSeasons', () => {
+    it('opens the new year once the last game of the old one is settled', () => {
+      at('2026-12-29T12:00:00Z')
+      expect(getResultsSeasons([final2026], MONDAY)).toEqual(['2027', '2026'])
+      expect(getResultsSeasons([{ ...final2026, status: 'cancelled' }], MONDAY)).toEqual(['2027', '2026'])
+      expect(getResultsSeasons([{ ...final2026, status: 'dnf' }], MONDAY)).toEqual(['2027', '2026'])
+    })
+
+    it('infers the game day from the last played game when the league has none', () => {
+      at('2026-12-29T12:00:00Z')
+      expect(getResultsSeasons([final2026])).toEqual(['2027', '2026'])
+    })
+
+    it('waits while the last game has no result, even into January', () => {
+      at('2027-01-02T12:00:00Z')
+      expect(getResultsSeasons([{ ...final2026, status: 'unrecorded' }], MONDAY)).toEqual(['2026'])
+      expect(getResultsSeasons([{ ...final2026, status: 'scheduled' }], MONDAY)).toEqual(['2026'])
+    })
+
+    it('waits while there is another game to play this year', () => {
+      at('2026-12-22T12:00:00Z')
+      expect(getResultsSeasons([makeWeek({ season: '2026', week: 51, date: '21 Dec 2026' })], MONDAY)).toEqual(['2026'])
+    })
+
+    it('lists the new year once when it already has a week', () => {
+      at('2026-12-30T12:00:00Z')
+      const next = makeWeek({ season: '2027', week: 1, date: '04 Jan 2027', status: 'scheduled' })
+      expect(getResultsSeasons([next, final2026], MONDAY)).toEqual(['2027', '2026'])
+    })
+
+    it('opens nothing for a league with no weeks', () => {
+      expect(getResultsSeasons([], MONDAY)).toEqual([])
+    })
   })
 
-  it('includes cancelled weeks in the count', () => {
-    const weeks = [
-      makeWeek({ season: currentYear, week: 3, status: 'played' }),
-      makeWeek({ season: currentYear, week: 4, status: 'cancelled' }),
-    ]
-    expect(getSeasonPlayedWeekCount(weeks)).toBe(4)
+  describe('getLastSeason', () => {
+    const seasons = ['2027', '2026']
+    it('is the season before until the new one has a result', () => {
+      const cancelled = makeWeek({ season: '2027', week: 1, date: '04 Jan 2027', status: 'cancelled' })
+      expect(getLastSeason([final2026], seasons, '2027')).toBe('2026')
+      expect(getLastSeason([cancelled, final2026], seasons, '2027')).toBe('2026')
+      expect(getLastSeason([{ ...cancelled, status: 'played' }, final2026], seasons, '2027')).toBeNull()
+    })
+    it('is null for the first season', () => {
+      expect(getLastSeason([], ['2026'], '2026')).toBeNull()
+    })
   })
 
-  it('includes dnf weeks in the count', () => {
-    const weeks = [
-      makeWeek({ season: currentYear, week: 3, status: 'played' }),
-      makeWeek({ season: currentYear, week: 4, status: 'dnf' }),
-    ]
-    expect(getSeasonPlayedWeekCount(weeks)).toBe(4)
-  })
+  describe('getSeasonProgress', () => {
+    it('counts the highest settled week, cancelled and unfinished games included', () => {
+      at('2026-02-10T12:00:00Z')
+      const weeks = [
+        makeWeek({ season: '2026', week: 5, date: '02 Feb 2026', status: 'dnf' }),
+        makeWeek({ season: '2026', week: 4, date: '26 Jan 2026', status: 'played' }),
+        makeWeek({ season: '2026', week: 7, date: '16 Feb 2026', status: 'scheduled' }),
+      ]
+      expect(getSeasonProgress(weeks, MONDAY)).toEqual({ season: '2026', played: 5, total: 52, pct: 10 })
+    })
 
-  it('excludes unrecorded and scheduled weeks from the count', () => {
-    const weeks = [
-      makeWeek({ season: currentYear, week: 3, status: 'played' }),
-      makeWeek({ season: currentYear, week: 5, status: 'unrecorded' }),
-      makeWeek({ season: currentYear, week: 6, status: 'scheduled' }),
-    ]
-    expect(getSeasonPlayedWeekCount(weeks)).toBe(3)
-  })
+    it('moves to the new year with the Results tab', () => {
+      at('2026-12-29T12:00:00Z')
+      expect(getSeasonProgress([final2026], MONDAY)).toEqual({ season: '2027', played: 0, total: 52, pct: 0 })
+      expect(getSeasonProgress([{ ...final2026, status: 'unrecorded' }], MONDAY).season).toBe('2026')
+    })
 
-  it('falls back to previous year when current year has no relevant weeks', () => {
-    const weeks = [
-      makeWeek({ season: prevYear, week: 40, status: 'played' }),
-    ]
-    expect(getSeasonPlayedWeekCount(weeks)).toBe(40)
-  })
+    it('counts 53 weeks in a year with 53 game days', () => {
+      at('2026-12-31T23:00:00Z')
+      const week = makeWeek({ season: '2026', week: 52, date: '24 Dec 2026', status: 'played' })
+      expect(getSeasonProgress([week], 4)).toEqual({ season: '2026', played: 52, total: 53, pct: 98 })
+    })
 
-  it('returns 0 when no relevant weeks exist at all', () => {
-    expect(getSeasonPlayedWeekCount([])).toBe(0)
-  })
-})
-
-describe('getHeaderSeason', () => {
-  const currentYear = String(new Date().getFullYear())
-  const prevYear = String(new Date().getFullYear() - 1)
-
-  it('returns the current year when it has played weeks', () => {
-    const weeks = [
-      makeWeek({ season: prevYear, week: 50, status: 'played' }),
-      makeWeek({ season: currentYear, week: 2, status: 'played' }),
-    ]
-    expect(getHeaderSeason(weeks)).toBe(currentYear)
-  })
-
-  it('falls back to the previous year when the current year has no results yet', () => {
-    const weeks = [
-      makeWeek({ season: prevYear, week: 50, status: 'played' }),
-      makeWeek({ season: currentYear, week: 1, status: 'scheduled' }),
-    ]
-    expect(getHeaderSeason(weeks)).toBe(prevYear)
-  })
-
-  it('returns the current year when there are no weeks at all', () => {
-    expect(getHeaderSeason([])).toBe(currentYear)
+    it('starts a league with no weeks on this year', () => {
+      at('2026-06-01T12:00:00Z')
+      expect(getSeasonProgress([])).toEqual({ season: '2026', played: 0, total: 52, pct: 0 })
+    })
   })
 })

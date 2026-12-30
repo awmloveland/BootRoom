@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { cn, getSeasons, resolveSelectedYear, writeYearParam } from '@/lib/utils'
+import { cn, getLastSeason, getResultsSeasons, resolveSelectedYear, writeYearParam } from '@/lib/utils'
 import type { Week } from '@/lib/types'
 
 interface YearTabsProps {
@@ -65,9 +65,9 @@ export function YearTabs({ years, selected, onSelect }: YearTabsProps) {
  * included. It is read only in the useState initialiser so our own later
  * replaceState calls don't fight the state.
  */
-export function useResultsYear(weeks: Week[]) {
+export function useResultsYear(weeks: Week[], leagueDayIndex?: number) {
   const param = useSearchParams().get('year')
-  const seasons = getSeasons(weeks)
+  const seasons = getResultsSeasons(weeks, leagueDayIndex)
   const defaultYear = resolveSelectedYear(seasons, null)
   const [picked, setPicked] = useState<string | null>(() => {
     const fromUrl = resolveSelectedYear(seasons, param)
@@ -80,5 +80,9 @@ export function useResultsYear(weeks: Week[]) {
     writeYearParam(next, defaultYear)
   }
 
-  return { seasons, year, isDefaultYear: year === defaultYear, selectYear }
+  const isDefaultYear = year === defaultYear
+  // Set while the newest season has no results: its champion fills the page until then.
+  const lastSeason = isDefaultYear ? getLastSeason(weeks, seasons, year) : null
+
+  return { seasons, year, isDefaultYear, lastSeason, selectYear }
 }

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getLatestResultWeek } from '@/lib/utils'
+import { getLatestResultWeek, hasListedWeek } from '@/lib/utils'
 import { NextMatchCard } from '@/components/NextMatchCard'
+import { LastSeason } from '@/components/LastSeason'
 import { WeekList } from '@/components/WeekList'
 import { YearTabs, useResultsYear } from '@/components/YearTabs'
 import type { Player, ScheduledWeek, Week } from '@/lib/types'
@@ -48,7 +49,7 @@ export function ResultsSection({
   kickoffTime = null,
 }: Props) {
   const router = useRouter()
-  const { seasons, year, isDefaultYear, selectYear } = useResultsYear(weeks)
+  const { seasons, year, isDefaultYear, lastSeason, selectYear } = useResultsYear(weeks, leagueDayIndex)
 
   const [openWeek, setOpenWeek] = useState<number | null>(() => latestResultIn(weeks, year))
 
@@ -101,7 +102,7 @@ export function ResultsSection({
         />
       </div>
       {/* Members on an empty league still get WeekList's "No results yet." */}
-      {(weeks.length > 0 || !isAdmin) && (
+      {(lastSeason ? hasListedWeek(weeks, year, kickoffTime) : weeks.length > 0 || !isAdmin) && (
         <WeekList
           weeks={weeks}
           season={year}
@@ -120,6 +121,7 @@ export function ResultsSection({
           kickoffTime={kickoffTime}
         />
       )}
+      {lastSeason && <LastSeason season={lastSeason} celebration={celebration} onOpen={() => handleYearSelect(lastSeason)} />}
     </div>
   )
 }

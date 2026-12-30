@@ -1,7 +1,7 @@
 // The league's name, season and details above each tab (components/LeaguePageHeader.tsx).
 import { formatKickoffTime } from '@/lib/dates'
 import { pendingRequestsBannerText } from '@/lib/review'
-import { getHeaderSeason, getSeasonPlayedWeekCount, isLeagueDetailsFilled } from '@/lib/utils'
+import { getSeasonProgress, isLeagueDetailsFilled } from '@/lib/utils'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -11,12 +11,10 @@ import { JoinSheet } from '~/ui/JoinCard'
 import type { LeagueView } from '~/ui/LeagueScreen'
 import { leagueUrl, send } from '~/ui/share'
 
-const TOTAL_WEEKS = 52
-
 export function LeagueHeader(view: LeagueView) {
-  const { league, weeks, players, isAdmin, isAuthenticated, joinStatus, pendingRequests, share } = view
+  const { league, weeks, players, isAdmin, isAuthenticated, joinStatus, pendingRequests, share, dayIndex } = view
   const [joining, setJoining] = useState(false)
-  const played = getSeasonPlayedWeekCount(weeks)
+  const { season, played, total, pct } = getSeasonProgress(weeks, dayIndex)
   const details = { location: league.location, day: league.day, kickoff_time: league.kickoff_time, bio: league.bio, player_count: players.length }
   const filled = isLeagueDetailsFilled(details)
   const when = [league.day?.slice(0, 3), formatKickoffTime(league.kickoff_time)].filter(Boolean).join(' @ ')
@@ -31,10 +29,10 @@ export function LeagueHeader(view: LeagueView) {
         <View style={{ flex: 1, gap: 8 }}>
           <Row>
             <View style={{ width: 18, height: 2, backgroundColor: color.lime }} />
-            <Label tone="lime" track={0.2}>{`Season ${getHeaderSeason(weeks)}`}</Label>
+            <Label tone="lime" track={0.2}>{`Season ${season}`}</Label>
           </Row>
           <H size={26}>{league.name}</H>
-          <Label weight="monoRegular" size={10} track={0.12}>{`${played} of ${TOTAL_WEEKS} weeks · ${Math.round((played / TOTAL_WEEKS) * 100)}% complete`}</Label>
+          <Label weight="monoRegular" size={10} track={0.12}>{`${played} of ${total} weeks · ${pct}% complete`}</Label>
         </View>
         <Row style={{ paddingTop: 20 }}>
           {member ? (

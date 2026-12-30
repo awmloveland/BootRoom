@@ -3,11 +3,11 @@ import { findRecordBreaks } from '@/lib/records'
 import { buildDnfShareText, buildQuarterShareText, buildResultShareText, playerStatsAsOf, quarterShareKey, weeksUpTo, withShareLink } from '@/lib/shareText'
 import { celebratedFrom, celebratedQuarterStartingAt, computeAllQuarters, crownedYearStartingAt, crownedYearsFrom } from '@/lib/sidebar-stats'
 import type { ScheduledWeek, Week } from '@/lib/types'
-import { getLatestResultWeek, getSeasons, resolveSelectedYear } from '@/lib/utils'
+import { getLastSeason, getLatestResultWeek, getResultsSeasons, resolveSelectedYear } from '@/lib/utils'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { Chips, Label, type ScrollHandle, T } from '~/ui'
+import { Button, Chips, Label, type ScrollHandle, T } from '~/ui'
 import { QuarterCelebration, YearCelebration } from '~/ui/Celebration'
 import { LeagueScreen, type LeagueView } from '~/ui/LeagueScreen'
 import { ListDivider, MatchCard } from '~/ui/MatchCard'
@@ -52,7 +52,7 @@ function Body({ view, onJump }: { view: LeagueView; onJump: (y: number) => void 
     // Not on `weeks`: a reload must not reopen it.
   }, [linked])
 
-  const seasons = getSeasons(weeks)
+  const seasons = getResultsSeasons(weeks, dayIndex)
   const year = resolveSelectedYear(seasons, picked)
   // A scheduled game still ahead belongs to the next match card, not the list.
   const list = weeks.filter((w) => w.season === year && (w.status !== 'scheduled' || isPastDeadline(w.date, league.kickoff_time)))
@@ -62,7 +62,12 @@ function Body({ view, onJump }: { view: LeagueView; onJump: (y: number) => void 
   const honours = computeAllQuarters(weeks, undefined, dayIndex)
   const quarters = celebratedFrom(honours)
   const years = crownedYearsFrom(honours)
+  // A new season shows last season's champion until its first result.
+  const lastSeason = year === seasons[0] ? getLastSeason(weeks, seasons, year) : null
+  const lastCrowned = years.find((y) => String(y.year) === lastSeason)
   const goalkeepers = players.filter((p) => p.mentality === 'goalkeeper').map((p) => p.name)
+
+  const seasonsTab = (open: string) => () => router.navigate({ pathname: '/[slug]/honours', params: { slug: league.slug, open } })
 
   async function shareWeek(week: Week) {
     const base = {
@@ -85,14 +90,13 @@ function Body({ view, onJump }: { view: LeagueView; onJump: (y: number) => void 
     <>
       {seasons.length > 1 && <Chips options={seasons.map((y) => ({ value: y, label: y }))} value={year} onChange={(v) => { setPicked(v); setOpen(null) }} />}
       {(year === seasons[0] || seasons.length === 0) && <NextMatch view={view} on="results" />}
-      {list.length === 0 && <T tone="muted">No results yet.</T>}
+      {list.length === 0 && !lastSeason && <T tone="muted">No results yet.</T>}
       {list.map((week, i) => {
         const key = keyOf(week)
         const quarter = celebratedQuarterStartingAt(list, i, quarters)
         const crowned = crownedYearStartingAt(list, i, years)
         const newMonth = i > 0 && getMonthKey(week.date) !== getMonthKey(list[i - 1].date)
         const shareable = (week.status === 'played' && !!week.winner) || week.status === 'dnf'
-        const seasonsTab = (open: string) => () => router.navigate({ pathname: '/[slug]/honours', params: { slug: league.slug, open } })
         return (
           <Fragment key={key}>
             {crowned && <YearCelebration annual={crowned} onOpen={seasonsTab(String(crowned.year))} />}
@@ -127,6 +131,13 @@ function Body({ view, onJump }: { view: LeagueView; onJump: (y: number) => void 
           </Fragment>
         )
       })}
+      {lastSeason && (
+        <>
+          <ListDivider label="Last season" />
+          {lastCrowned && <YearCelebration annual={lastCrowned} onOpen={seasonsTab(lastSeason)} />}
+          <Button kind="outline" title={`See all ${lastSeason} results`} onPress={() => { setPicked(lastSeason); setOpen(null) }} />
+        </>
+      )}
       {!isAuthenticated && <Label weight="monoRegular" track={0.14} tone="ghost" style={{ textAlign: 'center', paddingTop: 8 }}>Sign in for full access to your league.</Label>}
       {editing && <WeekEditor leagueId={league.id} week={editing} players={players} onClose={() => { setEditing(null); reload() }} />}
       {resulting && <ResultSheet league={view} game={asScheduled(resulting)} onClose={() => { setResulting(null); reload() }} />}

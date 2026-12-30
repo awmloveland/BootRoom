@@ -178,7 +178,7 @@ describe('resultShareUrlFor', () => {
 
   it('signs a played week', () => {
     const url = resultShareUrlFor('the-boot-room', WEEK)
-    expect(url).toMatch(/^https:\/\/craft-football\.com\/the-boot-room\?result=[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}$/)
+    expect(url).toMatch(/^https:\/\/craft-football\.com\/the-boot-room\?result=[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}&year=2026$/)
   })
 
   it('never throws on a week id that is not a UUID', () => {
@@ -194,7 +194,7 @@ describe('resultShareUrlFor', () => {
     ;(getGame as jest.Mock).mockResolvedValue(GAME)
     ;(getWeeks as jest.Mock).mockResolvedValue([week])
     mockTables({ weeks: { game_id: GAME_ID, status: 'played', winner: 'teamA', goal_difference: null, team_a: A, team_b: B } })
-    const loaded = await loadSharedResult(url.split('?result=')[1])
+    const loaded = await loadSharedResult(new URL(url).searchParams.get('result'))
     expect(loaded).toEqual(expect.objectContaining({ week: 3, winner: 'teamA', goalDifference: 0 }))
   })
 
