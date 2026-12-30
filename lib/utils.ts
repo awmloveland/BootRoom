@@ -4,7 +4,7 @@ import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { LeagueDetails, PlayerClaimStatus, ScheduledWeek, Week } from './types'
 import type { VisibilityTier } from './roles'
-import { formatWeekDate, isAwaitingWindowOver, isPastDeadline, leagueNow, sortWeeks } from './dates'
+import { formatWeekDate, getNextMatchDate, getPlayedWeeks, isAwaitingWindowOver, isPastDeadline, leagueNow, parseWeekDate, sortWeeks } from './dates'
 import { formatWinner } from './standings'
 
 // Domain modules. Import from them directly in new code; these re-exports
@@ -55,40 +55,70 @@ export function getNextWeekNumber(weeks: Week[], season: string): number {
   return Math.max(...inSeason.map((w) => w.week)) + 1
 }
 
-/**
- * Returns the played-week count for the current season used in the
- * "X of 52 weeks · N% complete" header. Uses the max `week` from the current
- * year's played/cancelled weeks, falling back to the previous year if the
- * current year has none yet.
- */
-export function getSeasonPlayedWeekCount(weeks: Week[]): number {
-  const relevant = weeks.filter((w) => w.status === 'played' || w.status === 'cancelled' || w.status === 'dnf')
-  const currentYear = String(leagueNow().getFullYear())
-  const currentYearWeeks = relevant.filter((w) => w.season === currentYear)
-  if (currentYearWeeks.length > 0) {
-    return Math.max(...currentYearWeeks.map((w) => w.week))
-  }
-  const prevYear = String(leagueNow().getFullYear() - 1)
-  const prevYearWeeks = relevant.filter((w) => w.season === prevYear)
-  return prevYearWeeks.length > 0 ? Math.max(...prevYearWeeks.map((w) => w.week)) : 0
-}
-
-/**
- * Season (year) the "X of 52 weeks" header count refers to — the current year,
- * or the previous year while the current year has no played/cancelled weeks.
- * Mirrors the fallback in getSeasonPlayedWeekCount.
- */
-export function getHeaderSeason(weeks: Week[]): string {
-  const relevant = weeks.filter((w) => w.status === 'played' || w.status === 'cancelled' || w.status === 'dnf')
-  const currentYear = String(leagueNow().getFullYear())
-  if (relevant.some((w) => w.season === currentYear)) return currentYear
-  const prevYear = String(leagueNow().getFullYear() - 1)
-  return relevant.some((w) => w.season === prevYear) ? prevYear : currentYear
-}
-
 /** Distinct seasons across all weeks (any status), newest first, e.g. ['2026', '2025']. */
 export function getSeasons(weeks: Week[]): string[] {
   return Array.from(new Set(weeks.map((w) => w.season))).sort((a, b) => Number(b) - Number(a))
+}
+
+/**
+ * The year the next game opens, or null while that game still belongs to the
+ * newest season. Lets a new season start as soon as last year's final game is
+ * settled, rather than leaving Week 1 under the old year. Waits while the
+ * latest game has no result, so the card asking for it stays in view.
+ */
+function getOpeningSeason(weeks: Week[], leagueDayIndex?: number): string | null {
+  const latest = sortWeeks(weeks)[0]
+  if (!latest || latest.status === 'scheduled' || latest.status === 'unrecorded') return null
+  // Without a game day or a played game to infer one from, the next date is a guess.
+  if (leagueDayIndex === undefined && !weeks.some((w) => w.status === 'played')) return null
+  const next = seasonOfDate(getNextMatchDate(weeks, leagueDayIndex))
+  return Number(next) > Number(getSeasons(weeks)[0]) ? next : null
+}
+
+/** The seasons the Results tab offers, newest first: every season with a week, plus the one the next game opens. */
+export function getResultsSeasons(weeks: Week[], leagueDayIndex?: number): string[] {
+  const opening = getOpeningSeason(weeks, leagueDayIndex)
+  return opening ? [opening, ...getSeasons(weeks)] : getSeasons(weeks)
+}
+
+/**
+ * The season before `year` while `year` has no results yet, else null. The
+ * Results tab shows its champion there, so a new season does not open on a
+ * near-empty page.
+ */
+export function getLastSeason(weeks: Week[], seasons: string[], year: string): string | null {
+  if (getLatestResultWeek(weeks.filter((w) => w.season === year))) return null
+  return seasons[seasons.indexOf(year) + 1] ?? null
+}
+
+/** Whether a season has a card to list. A game still ahead is shown by the next match card instead. */
+export function hasListedWeek(weeks: Week[], season: string, kickoffTime?: string | null): boolean {
+  return weeks.some((w) => w.season === season && (w.status !== 'scheduled' || isPastDeadline(w.date, kickoffTime)))
+}
+
+/** How many times a weekday (0=Sun…6=Sat) falls in a year: 52 or 53. */
+function gameDaysInYear(year: number, dayIndex: number): number {
+  const first = (dayIndex - new Date(year, 0, 1).getDay() + 7) % 7
+  const days = new Date(year, 1, 29).getMonth() === 1 ? 366 : 365
+  return Math.ceil((days - first) / 7)
+}
+
+/**
+ * The league header's "Season 2026 · 40 of 52 weeks · 77% complete", for the
+ * season the Results tab opens on. `played` is the highest week number that is
+ * settled, so cancelled and unfinished games count.
+ */
+export function getSeasonProgress(
+  weeks: Week[],
+  leagueDayIndex?: number
+): { season: string; played: number; total: number; pct: number } {
+  const season = resolveSelectedYear(getResultsSeasons(weeks, leagueDayIndex), null)
+  const settled = weeks.filter((w) => w.season === season && w.status !== 'scheduled' && w.status !== 'unrecorded')
+  const played = Math.max(0, ...settled.map((w) => w.week))
+  const lastPlayed = getPlayedWeeks(sortWeeks(weeks))[0]
+  const day = leagueDayIndex ?? (lastPlayed && parseWeekDate(lastPlayed.date).getDay())
+  const total = Math.max(played, day === undefined ? 52 : gameDaysInYear(Number(season), day))
+  return { season, played, total, pct: Math.round((played / total) * 100) }
 }
 
 /**

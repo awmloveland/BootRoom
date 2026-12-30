@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { resolveVisibilityTier } from '@/lib/roles'
-import { dayNameToIndex, getSeasonPlayedWeekCount, getHeaderSeason } from '@/lib/utils'
+import { dayNameToIndex, getSeasonProgress } from '@/lib/utils'
 import { getGameBySlug, getAuthAndRole, getPlayerStats, getWeeks, getMyJoinRequestStatus, getPendingRequests, getMyClaimInfo } from '@/lib/fetchers'
 import { leagueShareTokenFor } from '@/lib/shareLinksServer'
 import { LeaguePageHeader } from '@/components/LeaguePageHeader'
@@ -17,8 +17,6 @@ interface Props {
   children: React.ReactNode
   params: Promise<{ slug: string }>
 }
-
-const TOTAL_WEEKS = 52
 
 /**
  * Shared shell for the league tabs. Next.js keeps a layout mounted across
@@ -86,7 +84,7 @@ async function LeagueHeader({ slug }: { slug: string }) {
   // Only members and admins see Share, so only they get a signed token.
   const shareToken = tier === 'public' ? null : leagueShareTokenFor(leagueId)
 
-  const playedCount = getSeasonPlayedWeekCount(weeks)
+  const progress = getSeasonProgress(weeks, dayNameToIndex(game.day ?? null) ?? undefined)
   const details: LeagueDetails = {
     location: game.location ?? null,
     day: game.day ?? null,
@@ -100,10 +98,10 @@ async function LeagueHeader({ slug }: { slug: string }) {
       leagueName={game.name}
       leagueId={leagueId}
       leagueSlug={slug}
-      playedCount={playedCount}
-      totalWeeks={TOTAL_WEEKS}
-      pct={Math.round((playedCount / TOTAL_WEEKS) * 100)}
-      season={getHeaderSeason(weeks)}
+      playedCount={progress.played}
+      totalWeeks={progress.total}
+      pct={progress.pct}
+      season={progress.season}
       isAdmin={tier === 'admin'}
       details={details}
       joinStatus={joinStatus}

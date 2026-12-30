@@ -225,12 +225,15 @@ export async function loadInvitePreview(token: string | null | undefined): Promi
 
 // ── Signing for server-rendered pages ─────────────────────────────────────────
 
-/** Signed link for a played result, or null (not played, no winner, not configured). Never throws. */
+/**
+ * Signed link for a played result, or null (not played, no winner, not configured). Never throws.
+ * Names the result's year, so it still opens on that result once the next season has started.
+ */
 export function resultShareUrlFor(slug: string, week: Week | null | undefined): string | null {
   const secret = getShareSecret()
   if (!secret || !week?.id || !UUID_RE.test(week.id) || week.status !== 'played') return null
   const fields = resultFieldsOf(week)
-  return fields ? resultShareUrl(slug, signResultToken(secret, week.id, fields)) : null
+  return fields ? `${resultShareUrl(slug, signResultToken(secret, week.id, fields))}&year=${week.season}` : null
 }
 
 /** Signed links for quarters, keyed by quarterShareKey. Empty when not configured. Never throws. */

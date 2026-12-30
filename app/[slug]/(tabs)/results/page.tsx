@@ -98,6 +98,7 @@ export default async function LeagueResultsPage({ params }: Props) {
             celebration={celebration}
             resultShareUrl={resultShareUrl}
             kickoffTime={game.kickoff_time ?? null}
+            leagueDayIndex={leagueDayIndex}
           />
           {!isAuthenticated && (
             <p className="pt-2 font-plex text-[9px] uppercase tracking-[.14em] text-[#4f688a] text-center">
