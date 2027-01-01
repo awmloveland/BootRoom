@@ -10,13 +10,17 @@ jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
 
-// The newest tab is the current year, so pin the clock to the year these weeks are in.
-beforeAll(() => { jest.useFakeTimers({ doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick', 'performance'], now: new Date(2026, 0, 10, 12) }) })
-afterAll(() => { jest.useRealTimers() })
-
 function makeWeek(season: string, week: number): Week {
   return { id: `${season}-${week}`, season, week, date: `01 Jan ${season}`, status: 'played', teamA: [], teamB: [], winner: null }
 }
+
+// These leagues are in their 2026 season, so the clock has to be too.
+beforeAll(() => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 3, 10, 10))
+})
+afterAll(() => {
+  jest.useRealTimers()
+})
 
 describe('YearTabs', () => {
   it('renders nothing for a single season', () => {

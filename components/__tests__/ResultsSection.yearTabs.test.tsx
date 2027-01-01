@@ -19,10 +19,6 @@ jest.mock('@/components/MatchCard', () => ({
   ),
 }))
 
-// The newest tab is the current year, so pin the clock to the year these weeks are in.
-beforeAll(() => { jest.useFakeTimers({ doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick', 'performance'], now: new Date(2026, 0, 10, 12) }) })
-afterAll(() => { jest.useRealTimers() })
-
 function makeWeek(season: string, week: number, date: string, status: WeekStatus = 'played'): Week {
   return { id: `${season}-${week}`, season, week, date, status, teamA: [], teamB: [], winner: 'teamA' }
 }
@@ -52,6 +48,14 @@ function renderSection(props: Partial<React.ComponentProps<typeof ResultsSection
 function ids(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('[data-testid^="week-"]')).map((el) => el.getAttribute('data-testid')!)
 }
+
+// These leagues are in their 2026 season, so the clock has to be too.
+beforeAll(() => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 3, 10, 10))
+})
+afterAll(() => {
+  jest.useRealTimers()
+})
 
 beforeEach(() => window.history.replaceState(null, '', '/craft-football/results'))
 
