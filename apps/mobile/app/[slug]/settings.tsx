@@ -3,7 +3,7 @@
 import type { AppLeagueSettings } from '@/lib/appTypes'
 import { LEAGUE_BIO_MAX, LEAGUE_LOCATION_MAX, LEAGUE_NAME_MAX } from '@/lib/leagueDetails'
 import { buildReviewItems } from '@/lib/review'
-import { dayNameToIndex, nextOccurrenceAfterToday } from '@/lib/utils'
+import { dayNameToIndex, nextOccurrenceAfterToday, parseWeekDate } from '@/lib/utils'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
@@ -67,12 +67,6 @@ function Body(view: LeagueView) {
 
 const shortDay = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 
-/** '07 Jan 2027' as a date. */
-function weekDate(text: string): Date {
-  const [day, month, year] = text.split(' ')
-  return new Date(`${month} ${day} ${year}`)
-}
-
 function Details({ league, weeks, players, reload }: LeagueView) {
   const [name, setName] = useState(league.name)
   const [location, setLocation] = useState(league.location ?? '')
@@ -115,7 +109,7 @@ function Details({ league, weeks, players, reload }: LeagueView) {
     const index = dayNameToIndex(day)
     if (day === league.day || !scheduled?.id || index === null || index === undefined) return save()
     const date = nextOccurrenceAfterToday(index)
-    setMove({ id: scheduled.id, from: shortDay(weekDate(scheduled.date)), to: shortDay(weekDate(date)), date })
+    setMove({ id: scheduled.id, from: shortDay(parseWeekDate(scheduled.date)), to: shortDay(parseWeekDate(date)), date })
   }
 
   return (

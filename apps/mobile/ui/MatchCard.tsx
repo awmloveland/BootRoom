@@ -8,7 +8,7 @@ import { Badge } from '~/ui/Widget'
 
 export function WeekTitle({ week, date, format, muted }: { week: number; date: string; format?: string | null; muted?: boolean }) {
   return (
-    <View style={{ flex: 1, gap: 3 }}>
+    <View style={{ flex: 1, minWidth: 110, gap: 3 }}>
       <T weight="heading" size={14} tone={muted ? 'muted' : 'text'} style={{ letterSpacing: -0.14 }}>{`Week ${week}`}</T>
       <Label weight="monoRegular" size={9.5} track={0.14}>
         {date}

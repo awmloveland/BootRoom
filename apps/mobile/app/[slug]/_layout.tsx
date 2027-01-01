@@ -14,6 +14,7 @@ export default function LeagueLayout() {
           headerShown: false,
           tabBarActiveTintColor: color.sky,
           tabBarInactiveTintColor: color.faint,
+          tabBarAllowFontScaling: false,
           tabBarLabelStyle: { fontFamily: font.mono, fontSize: 8.5, letterSpacing: 0.7, textTransform: 'uppercase' },
           tabBarStyle: { backgroundColor: color.bg, borderTopColor: color.border },
         }}

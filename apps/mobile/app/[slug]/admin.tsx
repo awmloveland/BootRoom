@@ -215,8 +215,8 @@ function Outstanding({ data, onShare, onDefaultFee }: { data: AdminMoneyData; on
   )
   return (
     <Widget title="Outstanding" right={<Label size={8.5} track={0.14} tone="ghost">{data.span}</Label>} bodyStyle={{ gap: 13 }}>
-      <Row gap={12} style={{ justifyContent: 'space-between' }}>
-        <View style={{ flexShrink: 1, gap: 6 }}>
+      <Row gap={12} style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <View style={{ gap: 6 }}>
           <T weight="heading" size={40} tone={owed > 0 ? 'red' : 'lime'} maxFontSizeMultiplier={1.3} style={{ letterSpacing: -1.6, lineHeight: 46 }}>{formatMoney(owed)}</T>
           <Label weight="monoRegular" size={9.5} track={0.12}>{data.debtors.length ? `Owed by ${plural(data.debtors.length, 'player')}` : 'Everyone is square'}</Label>
         </View>

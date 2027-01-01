@@ -11,7 +11,7 @@ export function Widget({ title, right, header, children, bodyStyle }: {
       <View style={s.head}>
         {header ?? (
           <>
-            <Label accessibilityRole="header" style={{ flexShrink: 1 }}>{title}</Label>
+            <Label accessibilityRole="header">{title}</Label>
             {right}
           </>
         )}
@@ -78,7 +78,7 @@ export function EmptyState({ message }: { message: string }) {
 
 const s = StyleSheet.create({
   widget: { backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: radius.card, overflow: 'hidden', boxShadow: cardShadow },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 36, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.borderSoft },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', minHeight: 36, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.borderSoft },
   body: { paddingHorizontal: 16, paddingVertical: 14 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 10, paddingVertical: 5 },
   badgeSmall: { borderRadius: 3, paddingHorizontal: 6, paddingVertical: 3 },

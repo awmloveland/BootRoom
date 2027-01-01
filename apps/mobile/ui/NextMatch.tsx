@@ -117,7 +117,7 @@ export function NextMatch({ view, on }: { view: LeagueView; on: 'overview' | 're
       }
       return (
         <Row style={s.line} gap={12}>
-          <View style={{ flex: 1, gap: 5 }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 140, gap: 5 }}>
             <Label>Next game</Label>
             <T weight="heading" size={15} tone="text" style={{ letterSpacing: -0.3 }}>{`Week ${number}`}</T>
             {when ? <Label weight="monoRegular" track={0.12} tone="muted">{when}</Label> : null}
@@ -249,7 +249,8 @@ export function NextMatch({ view, on }: { view: LeagueView; on: 'overview' | 're
 
 const s = StyleSheet.create({
   card: { borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden', boxShadow: cardShadow },
-  line: { paddingHorizontal: 16, paddingVertical: 12 },
+  // Buttons drop below the week when large text leaves no room beside it.
+  line: { flexWrap: 'wrap', rowGap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   head: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: color.surface2 },
   under: { borderBottomWidth: 1, borderColor: color.border },
   where: { justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 6, borderTopWidth: 1, borderColor: color.border, backgroundColor: color.surface2, paddingHorizontal: 16, paddingVertical: 10 },
