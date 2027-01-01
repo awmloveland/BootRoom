@@ -31,7 +31,7 @@ const CHIP: Record<NonNullable<Winner>, { label: string; tone: Tone; border: str
   draw: { label: 'Drawn', tone: 'muted', border: color.borderStrong },
 }
 
-function ResultChip({ winner, goalDifference }: { winner: Winner; goalDifference?: number | null }) {
+export function ResultChip({ winner, goalDifference }: { winner: Winner; goalDifference?: number | null }) {
   // Old rows can be marked played without a winner.
   if (!winner) return <Badge kind="dashed" size={10}>No result</Badge>
   const chip = CHIP[winner]

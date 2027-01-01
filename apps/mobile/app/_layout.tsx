@@ -49,10 +49,10 @@ export default function RootLayout() {
               <Stack.Screen name="[slug]" options={{ headerShown: false }} />
               <Stack.Screen name="invite" options={{ title: 'Invite' }} />
               <Stack.Screen name="team-picker" options={{ title: 'Team picker' }} />
-              <Stack.Screen name="new/index" options={{ title: 'Start a league' }} />
-              <Stack.Screen name="new/players" options={{ title: 'Players' }} />
-              <Stack.Screen name="new/results" options={{ title: 'Past results' }} />
-              <Stack.Screen name="new/live" options={{ title: 'Your league is live' }} />
+              <Stack.Screen name="new/index" options={{ title: 'Create a league' }} />
+              <Stack.Screen name="new/players" options={{ title: 'Create a league' }} />
+              <Stack.Screen name="new/results" options={{ title: 'Create a league' }} />
+              <Stack.Screen name="new/live" options={{ title: 'League created' }} />
               <Stack.Screen name="guides/index" options={{ title: 'Guides' }} />
               <Stack.Screen name="guides/[guide]" options={{ title: 'Guide' }} />
               <Stack.Screen name="contact" options={{ title: 'Contact us' }} />

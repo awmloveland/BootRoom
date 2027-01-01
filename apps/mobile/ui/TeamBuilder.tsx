@@ -15,18 +15,6 @@ import { Format } from '~/ui/MatchCard'
 import { NewPlayerDialog } from '~/ui/PlayerEditor'
 import { Badge } from '~/ui/Widget'
 
-export const STRENGTHS: { value: Strength; label: string }[] = [
-  { value: 'below', label: 'Below average' },
-  { value: 'average', label: 'Average' },
-  { value: 'above', label: 'Above average' },
-]
-export const MENTALITIES: { value: Mentality; label: string }[] = [
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'attacking', label: 'Attacking' },
-  { value: 'defensive', label: 'Defensive' },
-  { value: 'goalkeeper', label: 'Goalkeeper' },
-]
-
 export function TeamBuilder({ builder, players, week, date, saving, error, onClose, onCancel, onConfirm }: {
   builder: LineupBuilderState; players: Player[]; week: number; date: string; saving: boolean; error: string | null
   /** The cross: empties the squad, then leaves. */

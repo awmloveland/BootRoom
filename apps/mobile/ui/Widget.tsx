@@ -1,5 +1,5 @@
 // The website's stat card and the small marks used inside cards.
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { alpha, cardShadow, color, Label, radius, T, type Tone } from '~/ui'
 
 /** A card with a darker title band. Pass `header` to draw the band's contents yourself. */
@@ -57,6 +57,19 @@ export function SplitBar({ parts, height = 10, gap = 2 }: { parts: { value: numb
 
 export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[{ height: 1, backgroundColor: color.borderSoft }, style]} />
+}
+
+/** The bright blue invitation at the foot of public pages. */
+export function SkyCta({ title, body, button, onPress }: { title: string; body: string; button: string; onPress: () => void }) {
+  return (
+    <View style={{ marginTop: 12, borderRadius: radius.card, backgroundColor: color.sky, paddingHorizontal: 20, paddingVertical: 26 }}>
+      <T accessibilityRole="header" weight="heading" size={27} tone="skyInk" style={{ letterSpacing: -0.8, lineHeight: 30 }}>{title}</T>
+      <T size={16} style={{ color: '#0b2a3f', lineHeight: 25, marginTop: 12, marginBottom: 22 }}>{body}</T>
+      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, paddingHorizontal: 26, backgroundColor: pressed ? color.surface3 : color.skyInk })}>
+        <T weight="heading" size={15} tone="text">{button}</T>
+      </Pressable>
+    </View>
+  )
 }
 
 export function EmptyState({ message }: { message: string }) {
