@@ -14,6 +14,14 @@ function makeWeek(season: string, week: number): Week {
   return { id: `${season}-${week}`, season, week, date: `01 Jan ${season}`, status: 'played', teamA: [], teamB: [], winner: null }
 }
 
+// These leagues are in their 2026 season, so the clock has to be too.
+beforeAll(() => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 3, 10, 10))
+})
+afterAll(() => {
+  jest.useRealTimers()
+})
+
 describe('YearTabs', () => {
   it('renders nothing for a single season', () => {
     const { container } = render(<YearTabs years={['2026']} selected="2026" onSelect={() => {}} />)
