@@ -6,10 +6,11 @@ import { buildShareText, withShareLink } from '@/lib/shareText'
 import { useLineupBuilder } from '@/lib/useLineupBuilder'
 import { getNextMatchSeed, getNextWeekNumber, getResultsNextMatchSeed, seasonOfDate } from '@/lib/utils'
 import { useState } from 'react'
-import { Alert, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
 import type { LeagueView } from '~/ui/LeagueScreen'
-import { alpha, Button, cardShadow, color, Icon, Label, Notice, radius, Row, Sheet, T } from '~/ui'
+import { alpha, Button, cardShadow, color, Icon, Label, Notice, radius, Row, T } from '~/ui'
+import { Dialog } from '~/ui/Dialog'
 import { Format, WeekTitle } from '~/ui/MatchCard'
 import { ResultSheet } from '~/ui/ResultSheet'
 import { send } from '~/ui/share'
@@ -22,6 +23,7 @@ export function NextMatch({ view, on }: { view: LeagueView; on: 'overview' | 're
   const builder = useLineupBuilder({ allPlayers: players, weeks })
   const [building, setBuilding] = useState(false)
   const [resulting, setResulting] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -65,10 +67,8 @@ export function NextMatch({ view, on }: { view: LeagueView; on: 'overview' | 're
     if (ok) setBuilding(false)
   }
 
-  const cancelGame = () => Alert.alert(`Cancel Week ${number}?`, 'This will mark the game as cancelled. You can reactivate it before kick-off if plans change.', [
-    { text: 'Keep it', style: 'cancel' },
-    { text: 'Confirm cancellation', style: 'destructive', onPress: () => write(`${base}/weeks/cancel`, 'POST', { season, week: number, date }) },
-  ])
+  const cancelGame = () => { setError(null); setCancelling(true) }
+  const closeCancel = () => { setError(null); setCancelling(false) }
 
   async function share() {
     if (!lineup) return
@@ -213,12 +213,29 @@ export function NextMatch({ view, on }: { view: LeagueView; on: 'overview' | 're
 
   return (
     <>
-      <View style={[s.card, lineup && (awaiting || !overview) && { borderColor: color.borderActive }]}>{body()}</View>
-      {!building && <Notice tone="red">{error}</Notice>}
-
-      <Sheet visible={building} title={`Week ${number}`} meta={date} onClose={() => { setError(null); builder.reset(); setBuilding(false) }}>
-        <TeamBuilder builder={builder} players={players} saving={busy} error={error} onConfirm={confirm} />
-      </Sheet>
+      <View style={[s.card, (building || (lineup && (awaiting || !overview))) && { borderColor: color.borderActive }]}>
+        {building ? (
+          <TeamBuilder
+            builder={builder} players={players} week={number} date={date} saving={busy} error={error} onConfirm={confirm}
+            onClose={() => { setError(null); builder.reset(); setBuilding(false) }}
+            onCancel={() => { setError(null); setBuilding(false) }}
+          />
+        ) : body()}
+      </View>
+      {!building && !cancelling && <Notice tone="red">{error}</Notice>}
+      {cancelling && (
+        <Dialog band={false} title={`Cancel Week ${number}?`} busy={busy} onClose={closeCancel} footer={
+          <>
+            <Button kind="outline" title="Keep it" disabled={busy} onPress={closeCancel} />
+            <Button kind="danger" title="Confirm Cancellation" busy={busy} onPress={async () => {
+              if (await write(`${base}/weeks/cancel`, 'POST', { season, week: number, date })) setCancelling(false)
+            }} />
+          </>
+        }>
+          <T size={13} tone="muted" style={{ lineHeight: 20 }}>This will mark the game as cancelled. You can reactivate it before kick-off if plans change.</T>
+          {error ? <T size={12} tone="red">{error}</T> : null}
+        </Dialog>
+      )}
       {resulting && lineup && (
         <ResultSheet
           league={view}

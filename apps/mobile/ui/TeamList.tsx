@@ -1,6 +1,7 @@
+import { isGuestName } from '@/lib/guestName'
 import type { Winner } from '@/lib/types'
-import { StyleSheet, View } from 'react-native'
-import { color, radius, Row, T } from '~/ui'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { alpha, color, Label, radius, Row, T } from '~/ui'
 import { You } from '~/ui/QuarterTable'
 
 const SIDE = {
@@ -13,9 +14,11 @@ function TeamTitle({ team }: { team: 'A' | 'B' }) {
 }
 
 /** Both teams in one grid: Team A, row number, Team B (components/TeamList.tsx). The losing side dims. */
-export function FaceOff({ teamA, teamB, ratingA, ratingB, winner, goalkeepers, me }: {
+export function FaceOff({ teamA, teamB, ratingA, ratingB, winner, goalkeepers, me, onNameGuest }: {
   teamA: string[]; teamB: string[]; ratingA?: number | null; ratingB?: number | null
   winner: Winner; goalkeepers: string[]; me: string | null
+  /** Puts "+ Add" beside each guest, to swap them for a real player. */
+  onNameGuest?: (guest: string) => void
 }) {
   const dim = { A: winner === 'teamB', B: winner === 'teamA' }
 
@@ -29,12 +32,22 @@ export function FaceOff({ teamA, teamB, ratingA, ratingB, winner, goalkeepers, m
   const cell = (team: 'A' | 'B', name: string | undefined) => {
     if (name === undefined) return <View style={{ flex: 1 }} />
     const a = team === 'A'
+    const add = onNameGuest && isGuestName(name) && (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Add player: ${name}`} hitSlop={12} onPress={() => onNameGuest(name)}>
+        <Label size={8.5} track={0.12} tone={SIDE[team].light}>+ Add</Label>
+      </Pressable>
+    )
     return (
-      <View style={[s.player, { backgroundColor: SIDE[team].bg, borderColor: SIDE[team].accent }, a ? s.playerA : s.playerB, dim[team] && s.dim]}>
+      <View style={[
+        s.player, { backgroundColor: SIDE[team].bg, borderColor: SIDE[team].accent }, a ? s.playerA : s.playerB, dim[team] && s.dim,
+        add && { justifyContent: 'space-between', outlineWidth: 1, outlineOffset: -1, outlineStyle: 'dashed', outlineColor: alpha(SIDE[team].accent, 50) },
+      ]}>
+        {a && add}
         {name === me && <You tint={SIDE[team].accent} />}
         <T weight="medium" size={12} tone={SIDE[team].text} style={{ flexShrink: 1, textAlign: a ? 'right' : 'left' }}>
           {goalkeepers.includes(name) ? `${name} 🧤` : name}
         </T>
+        {!a && add}
       </View>
     )
   }

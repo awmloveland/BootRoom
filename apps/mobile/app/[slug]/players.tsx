@@ -88,7 +88,7 @@ function Body({ league, players, weeks, isAdmin, reload }: LeagueView) {
           onToggle={() => setOpen(open === p.name ? null : p.name)} onEdit={isAdmin ? () => setEditing(p) : undefined} />
       ))}
       {list.length === 0 && <T size={13} tone="faint" center style={{ paddingVertical: 16 }}>{query ? 'No players match your search' : 'No players'}</T>}
-      {editing && <PlayerEditor leagueId={league.id} player={editing === 'new' ? null : editing} onClose={() => { setEditing(null); reload() }} />}
+      {editing && <PlayerEditor leagueId={league.id} name={editing === 'new' ? null : editing.name} existing={players.map((p) => p.name)} onClose={() => { setEditing(null); reload() }} />}
     </>
   )
 }

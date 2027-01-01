@@ -63,10 +63,10 @@ function MarginBar({ winner, goalDifference, viewerWon }: { winner: NonNullable<
   )
 }
 
-export function MatchCard({ week, open, onToggle, me, goalkeepers, onEdit, onRecord, onShare }: {
+export function MatchCard({ week, open, onToggle, me, goalkeepers, onEdit, onRecord, onShare, onNameGuest }: {
   week: Week; open: boolean; onToggle: () => void; me: string | null; goalkeepers: string[]
   /** Each action is left out when the viewer cannot do it. */
-  onEdit?: () => void; onRecord?: () => void; onShare?: () => void
+  onEdit?: () => void; onRecord?: () => void; onShare?: () => void; onNameGuest?: (guest: string) => void
 }) {
   if (week.status === 'cancelled' || week.status === 'unrecorded') {
     const cancelled = week.status === 'cancelled'
@@ -101,7 +101,7 @@ export function MatchCard({ week, open, onToggle, me, goalkeepers, onEdit, onRec
       </Pressable>
       {open && (
         <View style={s.body}>
-          <FaceOff teamA={week.teamA} teamB={week.teamB} ratingA={week.team_a_rating} ratingB={week.team_b_rating} winner={played ? week.winner : null} goalkeepers={goalkeepers} me={me} />
+          <FaceOff teamA={week.teamA} teamB={week.teamB} ratingA={week.team_a_rating} ratingB={week.team_b_rating} winner={played ? week.winner : null} goalkeepers={goalkeepers} me={me} onNameGuest={onNameGuest} />
           {played && week.winner && <MarginBar winner={week.winner} goalDifference={week.goal_difference} viewerWon={!!me && winners.includes(me)} />}
           {(notes || onEdit || onRecord || onShare) && (
             <View style={s.foot}>

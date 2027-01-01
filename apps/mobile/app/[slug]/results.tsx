@@ -12,6 +12,7 @@ import { QuarterCelebration, YearCelebration } from '~/ui/Celebration'
 import { LeagueScreen, type LeagueView } from '~/ui/LeagueScreen'
 import { ListDivider, MatchCard } from '~/ui/MatchCard'
 import { NextMatch } from '~/ui/NextMatch'
+import { NameGuest } from '~/ui/PlayerEditor'
 import { ResultSheet } from '~/ui/ResultSheet'
 import { send } from '~/ui/share'
 import { WeekEditor } from '~/ui/WeekEditor'
@@ -39,6 +40,7 @@ function Body({ view, onJump }: { view: LeagueView; onJump: (y: number) => void 
   const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState<Week | null>(null)
   const [resulting, setResulting] = useState<Week | null>(null)
+  const [naming, setNaming] = useState<{ week: Week; guest: string } | null>(null)
 
   // Records links to its biggest win as '2025-14': show that year with the week open.
   const { week: linked } = useLocalSearchParams<{ week?: string }>()
@@ -125,6 +127,7 @@ function Body({ view, onJump }: { view: LeagueView; onJump: (y: number) => void 
                 goalkeepers={goalkeepers}
                 onEdit={isAdmin && week.status !== 'scheduled' ? () => setEditing(week) : undefined}
                 onRecord={isAdmin && week.status === 'scheduled' ? () => setResulting(week) : undefined}
+                onNameGuest={isAdmin && week.id ? (guest) => setNaming({ week, guest }) : undefined}
                 onShare={shareable && latest && key === keyOf(latest) ? () => shareWeek(week) : undefined}
               />
             </View>
@@ -140,7 +143,8 @@ function Body({ view, onJump }: { view: LeagueView; onJump: (y: number) => void 
       )}
       {!isAuthenticated && <Label weight="monoRegular" track={0.14} tone="ghost" style={{ textAlign: 'center', paddingTop: 8 }}>Sign in for full access to your league.</Label>}
       {editing && <WeekEditor leagueId={league.id} week={editing} players={players} onClose={() => { setEditing(null); reload() }} />}
-      {resulting && <ResultSheet league={view} game={asScheduled(resulting)} onClose={() => { setResulting(null); reload() }} />}
+      {naming && <NameGuest leagueId={league.id} week={naming.week} guest={naming.guest} existing={players.map((p) => p.name)} onClose={() => { setNaming(null); reload() }} />}
+      {resulting &&<ResultSheet league={view} game={asScheduled(resulting)} onClose={() => { setResulting(null); reload() }} />}
     </>
   )
 }
