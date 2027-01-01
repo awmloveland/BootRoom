@@ -54,7 +54,7 @@ export function SheetPanel({ title, meta, left, onClose, children, closeButton =
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(3,7,16,.66)', opacity: open }]}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={close} />
       </Animated.View>
-      <KeyboardAvoidingView pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView pointerEvents="box-none" behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Animated.View
           accessibilityViewIsModal
           style={[s.panel, { maxHeight: height - insets.top - 12, transform: [{ translateY: Animated.add(drag, open.interpolate({ inputRange: [0, 1], outputRange: [height, 0] })) }] }]}
@@ -98,7 +98,7 @@ export function FullScreen({ children, onClose }: { children: React.ReactNode; o
 }
 
 const s = StyleSheet.create({
-  panel: { backgroundColor: color.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderTopWidth: 1, borderColor: color.borderStrong, overflow: 'hidden' },
+  panel: { flexShrink: 1, backgroundColor: color.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderTopWidth: 1, borderColor: color.borderStrong, overflow: 'hidden' },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 8, backgroundColor: 'rgba(235,235,245,.3)' },
   head: { paddingHorizontal: 20, paddingTop: 16, alignItems: 'flex-start' },
 })

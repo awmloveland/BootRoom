@@ -131,7 +131,7 @@ export function Page({
   )
 
   return (
-    <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={s.fill} behavior="padding">
       <Animated.ScrollView
         ref={scroll}
         style={s.fill}

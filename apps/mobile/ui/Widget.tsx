@@ -65,7 +65,7 @@ export function EmptyState({ message }: { message: string }) {
 
 const s = StyleSheet.create({
   widget: { backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: radius.card, overflow: 'hidden', boxShadow: cardShadow },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 43, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.border },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minHeight: 43, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.border },
   body: { paddingHorizontal: 16, paddingVertical: 14 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: radius.badge, minHeight: 26, paddingHorizontal: 9, paddingVertical: 3 },
   badgeSmall: { minHeight: 0, paddingHorizontal: 6 },

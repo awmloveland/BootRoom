@@ -7,7 +7,7 @@ import { buildPickerShareText } from '@/lib/shareText'
 import type { Player, Strength } from '@/lib/types'
 import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { View } from 'react-native'
+import { Keyboard, View } from 'react-native'
 import { saveDraft, SQUAD_KEY, type Squad } from '~/lib/useDraft'
 import { Button, Card, Chips, Field, Label, Row, T } from '~/ui'
 import { Page } from '~/ui/Page'
@@ -64,7 +64,7 @@ export default function TeamPicker() {
           {suggestions.length > 1 && <Button kind="outline" title="Shuffle" onPress={() => setIndex(index + 1)} />}
         </Card>
       ) : (
-        <Button title={players.length > 30 ? '30 names is the most' : ready ? `Pick teams for ${players.length} players` : 'Add at least 4 names'} disabled={!ready} onPress={() => setPicked(true)} />
+        <Button title={players.length > 30 ? '30 names is the most' : ready ? `Pick teams for ${players.length} players` : 'Add at least 4 names'} disabled={!ready} onPress={() => { Keyboard.dismiss(); setPicked(true) }} />
       )}
       {ready && <Button kind="outline" title="Save these players in a new league" onPress={async () => {
         const squad: Squad = {

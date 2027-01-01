@@ -1,6 +1,6 @@
 import type { AppLeague } from '@/lib/appTypes'
 import { latestPlayedMatchDay, nextDraftDate, sidesFormat } from '@/components/new-league/confidence'
-import { dayNameToIndex } from '@/lib/dates'
+import { dayNameToIndex, getPlayedWeeks } from '@/lib/dates'
 import type { Winner } from '@/lib/types'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -24,17 +24,24 @@ export default function NewResults() {
   if (!league.data) return <Page title="Past results" back={() => openLeague(slug)}><Pending error={league.error} onRetry={league.refresh} /></Page>
   const { id, day, kickoff_time } = league.data.league
   const roster = league.data.players.map((p) => p.name).sort((a, b) => a.localeCompare(b))
+  // A draft on a date the league already holds is an import whose reply was lost: it landed.
+  const imported = getPlayedWeeks(league.data.weeks).map((w) => w.date)
+  const drafts = games.filter((g) => !imported.includes(g.date))
+  const taken = [...imported, ...drafts.map((g) => g.date)]
+  // The import adds a player for any name it does not know, so hold back a game that lists someone since removed.
+  const strangers = [...new Set(drafts.flatMap((g) => [...g.teamA, ...g.teamB]))].filter((n) => !roster.includes(n))
   const done = () => router.replace(`/new/live?slug=${slug}`)
 
   async function importAll() {
     setBusy(true)
     setError(null)
     try {
-      if (games.length) await api(`/api/league/${id}/weeks/import`, 'POST', { games })
+      if (drafts.length) await api(`/api/league/${id}/weeks/import`, 'POST', { games: drafts })
       await clear()
       done()
     } catch (err) {
       setError(errorText(err))
+      league.refresh()
       setBusy(false)
     }
   }
@@ -53,11 +60,11 @@ export default function NewResults() {
   return (
     <Page title="Past results" back={() => openLeague(slug)}>
       <T tone="muted">Every game you add makes your first line-ups fairer. Five games is the sweet spot.</T>
-      {games.map((g, i) => (
+      {drafts.map((g) => (
         <Card key={g.date}>
           <Row>
             <T style={{ flex: 1 }}>{`${g.date} · ${sidesFormat(g.teamA.length, g.teamB.length)} · ${g.winner === 'draw' ? 'Draw' : g.winner === 'teamA' ? 'Team A' : 'Team B'}`}</T>
-            <Button small kind="danger" title="Remove" onPress={() => setGames(games.filter((_, j) => j !== i))} />
+            <Button small kind="danger" title="Remove" onPress={() => setGames(drafts.filter((d) => d !== g))} />
           </Row>
         </Card>
       ))}
@@ -74,15 +81,16 @@ export default function NewResults() {
           </Row>
           <Chips options={[{ value: 'teamA', label: 'Team A won' }, { value: 'draw', label: 'Draw' }, { value: 'teamB', label: 'Team B won' }]} value={draft.winner} onChange={(winner) => setDraft({ ...draft, winner })} />
           {draft.winner !== 'draw' && <Field label="Winning margin" value={String(draft.goalDifference || '')} keyboardType="number-pad" onChangeText={(v) => setDraft({ ...draft, goalDifference: Number(v.replace(/\D/g, '').slice(0, 2)) })} />}
-          <Button title="Add game" disabled={!draft.teamA.length || !draft.teamB.length || games.some((g) => g.date === draft.date)}
-            onPress={() => { setGames([...games, { ...draft, goalDifference: draft.winner === 'draw' ? 0 : draft.goalDifference }]); setDraft(null) }} />
+          <Button title="Add game" disabled={!draft.teamA.length || !draft.teamB.length || taken.includes(draft.date)}
+            onPress={() => { setGames([...drafts, { ...draft, goalDifference: draft.winner === 'draw' ? 0 : draft.goalDifference }]); setDraft(null) }} />
           <Button kind="link" title="Cancel" onPress={() => setDraft(null)} />
         </Card>
       ) : (
-        <Button kind="outline" title={games.length ? 'Add another game' : 'Add a game'}
-          onPress={() => setDraft({ date: nextDraftDate(games.map((g) => g.date), latestPlayedMatchDay(dayNameToIndex(day), kickoff_time)), teamA: [], teamB: [], winner: 'teamA', goalDifference: 1 })} />
+        <Button kind="outline" title={taken.length ? 'Add another game' : 'Add a game'}
+          onPress={() => setDraft({ date: nextDraftDate(taken, latestPlayedMatchDay(dayNameToIndex(day), kickoff_time)), teamA: [], teamB: [], winner: 'teamA', goalDifference: 1 })} />
       )}
-      <Button title={games.length ? `Import ${games.length} and finish` : 'Finish'} busy={busy} onPress={importAll} />
+      <Button title={drafts.length ? `Import ${drafts.length} and finish` : 'Finish'} busy={busy} disabled={strangers.length > 0} onPress={importAll} />
+      {strangers.length > 0 && <Notice tone="redLight">{`${strangers.join(', ')} ${strangers.length === 1 ? 'is' : 'are'} no longer in the league. Remove the game and add it again.`}</Notice>}
       <Notice tone="redLight">{error}</Notice>
     </Page>
   )

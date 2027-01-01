@@ -4,7 +4,7 @@ import { formatKickoffTime } from '@/lib/dates'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 import { useRef, useState } from 'react'
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg'
 import { api } from '~/lib/api'
@@ -35,8 +35,8 @@ export function Start({ pending = [], onAccount }: { pending?: HomePendingLeague
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 12 }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.bg }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 12 }}>
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}><CornerLight /></View>
         <View style={{ height: 44, marginTop: top, alignItems: 'center', justifyContent: 'center' }}>
           {onAccount ? null : <View style={{ position: 'absolute', left: 0 }}><RoundButton icon="chevron-left" label="Back" onPress={goBack} /></View>}
@@ -60,7 +60,7 @@ export function Start({ pending = [], onAccount }: { pending?: HomePendingLeague
         <View style={{ flex: 1 }} />
         {!userId && <TallButton title="I already have an account" outline onPress={() => router.push('/sign-in')} />}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   )
 }
 

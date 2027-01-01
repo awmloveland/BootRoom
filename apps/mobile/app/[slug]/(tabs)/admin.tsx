@@ -70,8 +70,8 @@ function Body({ league, weeks }: LeagueView) {
           </Pressable>
         </Row>
         <View style={{ padding: 16 }}>
-          <Row style={{ minHeight: 44 }}>
-            <H size={44} maxFontSizeMultiplier={1.1} style={{ flex: 1, lineHeight: 48 }}>{formatMoney(owed)}</H>
+          <Row style={{ flexWrap: 'wrap', minHeight: 44 }}>
+            <H size={44} maxFontSizeMultiplier={1.1} style={{ flexGrow: 1, lineHeight: 48 }}>{formatMoney(owed)}</H>
             {owed > 0 && <ShareButton kind="primary" title="Send a reminder" onPress={() => send(buildShareText(data, league.name))} />}
           </Row>
           <View style={s.track}><View style={{ height: 8, width: `${expected ? (collected / expected) * 100 : 0}%`, backgroundColor: color.lime }} /></View>
