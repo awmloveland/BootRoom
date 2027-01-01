@@ -49,6 +49,14 @@ function ids(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('[data-testid^="week-"]')).map((el) => el.getAttribute('data-testid')!)
 }
 
+// These leagues are in their 2026 season, so the clock has to be too.
+beforeAll(() => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 3, 10, 10))
+})
+afterAll(() => {
+  jest.useRealTimers()
+})
+
 beforeEach(() => window.history.replaceState(null, '', '/craft-football/results'))
 
 describe('ResultsSection year tabs', () => {
