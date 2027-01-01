@@ -28,7 +28,7 @@ export function LeagueScreen({ children, footer, title, claimBanner, scrollRef }
     <View style={{ flex: 1 }}>
       <AppHeader slug={data?.league.slug} />
       {/* Signing in or out changes what is shown, so start again from the top. */}
-      <Screen key={userId ?? 'signed-out'} scrollRef={scrollRef} refreshing={refreshing} onRefresh={refresh} footer={footer}>
+      <Screen key={userId ?? 'signed-out'} keyboardOffset={0} scrollRef={scrollRef} refreshing={refreshing} onRefresh={refresh} footer={footer}>
         {view ? (
           <>
             {title ? <SubpageHeader title={title} league={view.league} /> : <LeagueHeader {...view} />}

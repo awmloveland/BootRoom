@@ -28,7 +28,7 @@ function useFresh<T>(path: string | null) {
 }
 
 /** Strength stops feeding Auto-Pick once a player has this many games. */
-const STRENGTH_GAMES = 10
+export const STRENGTH_GAMES = 10
 
 export interface NewPlayer { name: string; strength: Strength; mentality: Mentality }
 

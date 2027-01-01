@@ -35,11 +35,11 @@ export function Label({ children, tone = 'faint', size = 9, track = 0.18, weight
   )
 }
 
-export function Screen({ children, refreshing, onRefresh, footer, plain, scrollRef }:
-  { scrollRef?: React.Ref<ScrollHandle>; children: React.ReactNode; refreshing?: boolean; onRefresh?: () => void; footer?: React.ReactNode; plain?: boolean }) {
+export function Screen({ children, refreshing, onRefresh, footer, plain, scrollRef, keyboardOffset = 90 }:
+  { /** Height of a native title bar above the screen. */ keyboardOffset?: number; scrollRef?: React.Ref<ScrollHandle>; children: React.ReactNode; refreshing?: boolean; onRefresh?: () => void; footer?: React.ReactNode; plain?: boolean }) {
   const insets = useSafeAreaInsets()
   return (
-    <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView style={s.fill} behavior="padding" keyboardVerticalOffset={keyboardOffset}>
       <ScrollView
         ref={scrollRef}
         style={s.fill}

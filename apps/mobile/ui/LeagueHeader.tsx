@@ -15,13 +15,11 @@ export function LeagueHeader(view: LeagueView) {
   const { league, weeks, players, isAdmin, isAuthenticated, joinStatus, pendingRequests, share, dayIndex } = view
   const [joining, setJoining] = useState(false)
   const { season, played, total, pct } = getSeasonProgress(weeks, dayIndex)
-  const details = { location: league.location, day: league.day, kickoff_time: league.kickoff_time, bio: league.bio, player_count: players.length }
-  const filled = isLeagueDetailsFilled(details)
-  const when = [league.day?.slice(0, 3), formatKickoffTime(league.kickoff_time)].filter(Boolean).join(' @ ')
+  const filled = isLeagueDetailsFilled({ location: league.location, day: league.day, kickoff_time: league.kickoff_time, bio: league.bio, player_count: players.length })
   const pending = pendingRequests.joinNames.length + pendingRequests.claimNames.length
   const banner = isAdmin ? pendingRequestsBannerText(pendingRequests) : null
   const member = joinStatus === 'member' || joinStatus === 'approved'
-  const settings = () => router.navigate(`/${league.slug}/settings`)
+  const settings = () => router.navigate(`/${league.slug}/settings?tab=${pending ? 'members' : 'details'}`)
 
   return (
     <View style={{ gap: 14, marginBottom: 4 }}>
@@ -42,7 +40,7 @@ export function LeagueHeader(view: LeagueView) {
             <Label tone="muted" track={0.1}>Request pending</Label>
           ) : (
             <Button small title="Join League" icon={<Icon name="user-plus" size={13} tint={color.skyInk} />}
-              onPress={() => (isAuthenticated ? setJoining(true) : router.push('/sign-in'))} />
+              onPress={() => (isAuthenticated ? setJoining(true) : router.push({ pathname: '/sign-in', params: { mode: 'signup', league: league.name } }))} />
           )}
           {isAdmin && (
             <Pressable accessibilityRole="button" accessibilityLabel={pending ? `League settings, ${pending} pending` : 'League settings'} hitSlop={6} onPress={settings} style={s.gear}>
@@ -54,14 +52,7 @@ export function LeagueHeader(view: LeagueView) {
       </Row>
 
       {filled ? (
-        <View style={{ gap: 10 }}>
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {league.location ? <Pill icon="map-pin">{league.location}</Pill> : null}
-            {when ? <Pill icon="calendar">{when}</Pill> : null}
-            <Pill icon="users">{`${players.length} players`}</Pill>
-          </Row>
-          {league.bio ? <T size={12} tone="faint" style={{ lineHeight: 18.5 }}>{league.bio}</T> : null}
-        </View>
+        <LeagueInfo details={league} playerCount={players.length} />
       ) : isAdmin ? (
         <Pressable accessibilityRole="button" onPress={settings} style={s.empty}>
           <T size={12} tone="faint" style={{ flex: 1 }}>Add your league details: location, schedule and a short bio.</T>
@@ -80,6 +71,23 @@ export function LeagueHeader(view: LeagueView) {
         </Row>
       )}
       <JoinSheet view={view} visible={joining} onClose={() => setJoining(false)} />
+    </View>
+  )
+}
+
+/** Where and when a league plays, its size and its bio (components/LeagueInfoBar.tsx). */
+export function LeagueInfo({ details, playerCount }: {
+  details: { location: string | null; day: string | null; kickoff_time: string | null; bio: string | null }; playerCount: number
+}) {
+  const when = [details.day?.slice(0, 3), formatKickoffTime(details.kickoff_time)].filter(Boolean).join(' @ ')
+  return (
+    <View style={{ gap: 10 }}>
+      <Row gap={6} style={{ flexWrap: 'wrap' }}>
+        {details.location ? <Pill icon="map-pin">{details.location}</Pill> : null}
+        {when ? <Pill icon="calendar">{when}</Pill> : null}
+        <Pill icon="users">{`${playerCount} players`}</Pill>
+      </Row>
+      {details.bio ? <T size={12} tone="faint" style={{ lineHeight: 18.5 }}>{details.bio}</T> : null}
     </View>
   )
 }
