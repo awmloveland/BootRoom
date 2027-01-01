@@ -4,13 +4,14 @@ import { formatDay, leagueStatus, platformMilestones } from '@/lib/platform'
 import { router } from 'expo-router'
 import { viewOfAction } from '@/lib/viewAs'
 import { useApi } from '~/lib/useApi'
-import { Button, Card, Label, Notice, Pending, Row, Screen, T } from '~/ui'
+import { Button, Card, Label, Notice, Pending, Row, T } from '~/ui'
+import { Page } from '~/ui/Page'
 
 export default function Platform() {
   const { data, error: loadError, refresh } = useApi<PlatformOverview>('/api/app/platform')
-  if (!data) return <Pending error={loadError} onRetry={refresh} />
+  if (!data) return <Page title="Platform" back><Pending error={loadError} onRetry={refresh} /></Page>
   return (
-    <Screen>
+    <Page title="Platform" back>
       <Card>
         <Label>Accounts</Label>
         <T weight="heading" tone="text" size={28}>{String(data.accounts.total)}</T>
@@ -23,7 +24,7 @@ export default function Platform() {
         ))}
       </Card>
       <Button kind="outline" title="Usage" onPress={() => router.push('/platform/usage')} />
-      {data.leaguesFailed && <Notice tone="red">The leagues could not be read.</Notice>}
+      {data.leaguesFailed && <Notice tone="redLight">The leagues could not be read.</Notice>}
       {data.leagues.map((l) => (
         <Card key={l.id} label={l.name} onPress={() => router.push(`/platform/${l.id}`)}>
           <Row><T weight="bold" style={{ flex: 1 }}>{l.name}</T><Label>{leagueStatus(l)}</Label></Row>
@@ -38,6 +39,6 @@ export default function Platform() {
       {data.log.map((e) => (
         <T key={e.id} tone="muted" size={12}>{`${formatDay(e.created_at)} · ${e.game_name ?? e.game_slug} · ${e.actor_email}`}</T>
       ))}
-    </Screen>
+    </Page>
   )
 }

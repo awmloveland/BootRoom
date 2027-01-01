@@ -1,34 +1,20 @@
-import { Tabs, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
+import { useEffect } from 'react'
+import { rememberLeague } from '~/lib/lastLeague'
+import { GameProvider } from '~/providers/GameProvider'
 import { LeagueProvider } from '~/providers/LeagueProvider'
-import { color, font, Icon, type IconName } from '~/ui'
 
-const icon = (name: IconName) => ({ color: tint }: { color: unknown }) => <Icon name={name} size={20} tint={tint as string} />
+// A link straight to the settings still has the league to go back to.
+export const unstable_settings = { initialRouteName: '(tabs)' }
 
 export default function LeagueLayout() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
+  useEffect(() => { rememberLeague(slug) }, [slug])
   return (
     <LeagueProvider slug={slug}>
-      <Tabs
-        screenOptions={{
-          // Each screen draws the website's bar itself (ui/AppHeader.tsx).
-          headerShown: false,
-          tabBarActiveTintColor: color.sky,
-          tabBarInactiveTintColor: color.faint,
-          tabBarLabelStyle: { fontFamily: font.mono, fontSize: 8.5, letterSpacing: 0.7, textTransform: 'uppercase' },
-          tabBarStyle: { backgroundColor: color.bg, borderTopColor: color.border },
-        }}
-      >
-        <Tabs.Screen name="overview" options={{ title: 'Overview', tabBarIcon: icon('layout-grid') }} />
-        <Tabs.Screen name="results" options={{ title: 'Results', tabBarIcon: icon('clipboard-list') }} />
-        <Tabs.Screen name="players" options={{ title: 'Players', tabBarIcon: icon('users') }} />
-        <Tabs.Screen name="honours" options={{ title: 'Seasons', tabBarIcon: icon('calendar') }} />
-        <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: icon('ellipsis') }} />
-        <Tabs.Screen name="records" options={{ href: null }} />
-        <Tabs.Screen name="lineup-lab" options={{ href: null }} />
-        <Tabs.Screen name="admin" options={{ href: null }} />
-        <Tabs.Screen name="settings" options={{ href: null }} />
-        <Tabs.Screen name="index" options={{ href: null }} />
-      </Tabs>
+      <GameProvider>
+        <Stack screenOptions={{ headerShown: false }} />
+      </GameProvider>
     </LeagueProvider>
   )
 }

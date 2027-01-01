@@ -1,17 +1,17 @@
 import { autoPick } from '@/lib/autoPick'
 import { enrichPlayersForRating, ewptScore, manAdvantage, winCopy, winProbability } from '@/lib/rating'
 import type { Player } from '@/lib/types'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { LeagueScreen, type LeagueView } from '~/ui/LeagueScreen'
+import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
 import { Button, Card, Label, Row, T } from '~/ui'
-import { SignInPrompt } from '~/ui/SignInPrompt'
 
 export default function LineupLab() {
   return (
-    <LeagueScreen title="Line-up Lab">
-      {(view) => (view.isAuthenticated ? <Body {...view} /> : <SignInPrompt tab="Line-up Lab" signedIn={false} />)}
-    </LeagueScreen>
+    <LeaguePage title="Line-up Lab" back bar={false}>
+      {(view) => (view.isAuthenticated ? <Body {...view} /> : <Button title="Log in to try it" onPress={() => router.push('/sign-in')} />)}
+    </LeaguePage>
   )
 }
 

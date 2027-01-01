@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { api, errorText } from '~/lib/api'
 import { useApi } from '~/lib/useApi'
-import { Button, Card, Field, Label, Notice, Pending, Row, Screen, T } from '~/ui'
+import { Button, Card, Field, Label, Notice, Pending, Row, T } from '~/ui'
+import { Page } from '~/ui/Page'
 
 export default function PlatformLeaguePage() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -12,7 +13,7 @@ export default function PlatformLeaguePage() {
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  if (!data) return <Pending error={loadError} onRetry={refresh} />
+  if (!data) return <Page title="League" back><Pending error={loadError} onRetry={refresh} /></Page>
   const { league } = data
 
   async function remove() {
@@ -27,9 +28,8 @@ export default function PlatformLeaguePage() {
   }
 
   return (
-    <Screen>
+    <Page title={league.name} back>
       <Card>
-        <T weight="heading" tone="text" size={22}>{league.name}</T>
         <T tone="muted">{`/${league.slug} · ${leagueStatus(league)}`}</T>
         <T tone="muted">{`Created ${formatDay(league.created_at)} by ${league.creator_name ?? league.creator_email ?? 'unknown'}`}</T>
         <T tone="muted">{`${league.members} members · ${league.players} players · ${league.results} results`}</T>
@@ -42,12 +42,12 @@ export default function PlatformLeaguePage() {
       <Label>Latest weeks</Label>
       {data.weeks.map((w) => <T key={w.id} tone="muted">{`${w.date} · ${w.status}`}</T>)}
       <Card>
-        <T tone="red" weight="bold">Delete this league</T>
+        <T tone="redLight" weight="bold">Delete this league</T>
         <T tone="muted">{`Type ${league.slug} to confirm. This cannot be undone.`}</T>
         <Field value={confirm} onChangeText={setConfirm} autoCapitalize="none" autoCorrect={false} />
         <Button kind="danger" title="Delete league" busy={busy} disabled={confirm !== league.slug} onPress={remove} />
-        <Notice tone="red">{error}</Notice>
+        <Notice tone="redLight">{error}</Notice>
       </Card>
-    </Screen>
+    </Page>
   )
 }

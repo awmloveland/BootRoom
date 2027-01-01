@@ -16,7 +16,7 @@ import { useEffect } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider } from '~/providers/AuthProvider'
 import { NavProvider } from '~/providers/NavProvider'
-import { color, font } from '~/ui'
+import { color } from '~/ui'
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
@@ -41,24 +41,9 @@ export default function RootLayout() {
         <AuthProvider>
           <NavProvider>
             <StatusBar style="light" />
-            <Stack screenOptions={{ headerTitleStyle: { fontFamily: font.heading }, headerBackButtonDisplayMode: 'minimal' }}>
-              <Stack.Screen name="index" options={{ title: 'Craft Football', headerShown: false }} />
-              <Stack.Screen name="sign-in" options={{ title: 'Sign in', presentation: 'modal' }} />
-              <Stack.Screen name="your-name" options={{ title: 'Your name' }} />
-              <Stack.Screen name="account" options={{ title: 'Account' }} />
-              <Stack.Screen name="[slug]" options={{ headerShown: false }} />
-              <Stack.Screen name="invite" options={{ title: 'Invite' }} />
-              <Stack.Screen name="team-picker" options={{ title: 'Team picker' }} />
-              <Stack.Screen name="new/index" options={{ title: 'Start a league' }} />
-              <Stack.Screen name="new/players" options={{ title: 'Players' }} />
-              <Stack.Screen name="new/results" options={{ title: 'Past results' }} />
-              <Stack.Screen name="new/live" options={{ title: 'Your league is live' }} />
-              <Stack.Screen name="guides/index" options={{ title: 'Guides' }} />
-              <Stack.Screen name="guides/[guide]" options={{ title: 'Guide' }} />
-              <Stack.Screen name="contact" options={{ title: 'Contact us' }} />
-              <Stack.Screen name="platform/index" options={{ title: 'Platform' }} />
-              <Stack.Screen name="platform/[id]" options={{ title: 'League' }} />
-              <Stack.Screen name="platform/usage" options={{ title: 'Usage' }} />
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" options={{ animation: 'fade' }} />
+              <Stack.Screen name="sign-in" options={{ presentation: 'transparentModal', animation: 'fade' }} />
             </Stack>
           </NavProvider>
         </AuthProvider>

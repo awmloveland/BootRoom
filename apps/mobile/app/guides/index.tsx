@@ -1,10 +1,11 @@
 import { GUIDES } from '@/components/guides/guides'
 import { router } from 'expo-router'
-import { Card, Label, Screen, T } from '~/ui'
+import { Card, Label, T } from '~/ui'
+import { Page } from '~/ui/Page'
 
 export default function Guides() {
   return (
-    <Screen>
+    <Page title="Guides" back>
       {GUIDES.map((g) => (
         <Card key={g.slug} label={g.title} onPress={() => router.push(`/guides/${g.slug}`)}>
           <Label tone="sky">{g.topic}</Label>
@@ -12,6 +13,6 @@ export default function Guides() {
           <T tone="muted">{g.summary}</T>
         </Card>
       ))}
-    </Screen>
+    </Page>
   )
 }

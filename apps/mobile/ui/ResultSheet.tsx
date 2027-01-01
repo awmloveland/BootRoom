@@ -1,23 +1,73 @@
 // Record how the scheduled game went, then share it. The same request, rating
 // rules and share text as the website's ResultModal.
+import type { AppLeagueMoney } from '@/lib/appTypes'
+import { DEFAULT_FEE_PER_PLAYER, formatMoney, weekPayers } from '@/lib/fees'
 import { validateNameGuestInput } from '@/lib/guestName'
 import { enrichPlayersForRating, resolveTeamRatingForResult } from '@/lib/rating'
 import { findRecordBreaks } from '@/lib/records'
-import { buildDnfShareText, buildQuarterShareText, buildResultShareText } from '@/lib/shareText'
+import { buildDnfShareText, buildQuarterShareText, buildResultShareText, computeResultHighlights } from '@/lib/shareText'
 import { findNewlyCompletedQuarter } from '@/lib/sidebar-stats'
+import { compareStandings, computeStandings } from '@/lib/standings'
 import { strengthToRating } from '@/lib/strength'
-import type { AppLeague } from '@/lib/appTypes'
 import type { Mentality, Player, ScheduledWeek, Strength, Week, Winner } from '@/lib/types'
-import { useState } from 'react'
+import { router } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
-import { Button, Card, Chips, Field, Label, Notice, Row, Sheet, T } from '~/ui'
+import type { LeagueView } from '~/providers/LeagueProvider'
+import { Button, Choice, color, Field, H, Icon, Label, Notice, Num, Panel, Row, T } from '~/ui'
+import { FullTime, type Fact } from '~/ui/FullTime'
+import { Sheet } from '~/ui/Sheet'
 import { send, sendWithLink } from '~/ui/share'
 import { MENTALITIES, STRENGTHS } from '~/ui/TeamBuilder'
 
 type Outcome = NonNullable<Winner> | 'dnf'
 interface GuestState { name: string; strength: Strength; goalkeeper: boolean; rosterName: string; add: boolean }
 
-export function ResultSheet({ league, game, onClose }: { league: AppLeague; game: ScheduledWeek; onClose: () => void }) {
+const inQuarterOf = (week: Week) => {
+  const key = (date: string) => `${date.slice(-4)}-${Math.floor('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(date.slice(3, 6)) / 9)}`
+  return (w: Week) => key(w.date) === key(week.date)
+}
+
+/** Alone at the top of the week's quarter, and by how much. */
+function leaderAfter(weeks: Week[], week: Week) {
+  const [first, second] = computeStandings(weeks.filter(inQuarterOf(week)))
+  if (!first || first.played === 0 || (second && compareStandings(first, second) === 0)) return null
+  return { ...first, second }
+}
+
+const STREAK = ['', '', '', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+
+/** Up to three things worth knowing: the table, a run or milestone, and the money. */
+function factsOf(before: Week[], after: Week[], week: Week, players: Player[], fee: number | null): Fact[] {
+  const facts: Fact[] = []
+  const quarter = Math.floor('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(week.date.slice(3, 6)) / 9) + 1
+  const leader = week.status === 'played' ? leaderAfter(after, week) : null
+  if (leader) {
+    const clear = leader.second ? leader.points - leader.second.points : 0
+    const first = leader.name.split(' ')[0]
+    facts.push({
+      icon: 'trophy', tint: color.lime,
+      title: leaderAfter(before, week)?.name === leader.name ? `${first} stays top of the Q${quarter} table` : `${first} goes top of the Q${quarter} table`,
+      detail: `${leader.points} points, ${clear > 0 && leader.second ? `${clear} clear of ${leader.second.name.split(' ')[0]}` : 'ahead on goal difference'}`,
+    })
+  }
+  if (week.winner) {
+    const item = computeResultHighlights({
+      date: week.date, teamA: week.teamA, teamB: week.teamB, winner: week.winner,
+      teamARating: week.team_a_rating ?? 0, teamBRating: week.team_b_rating ?? 0, players, weeks: after,
+    }).items[0]
+    if (item?.kind === 'win_streak') facts.push({ icon: 'trending-up', tint: color.skyLight, title: `${STREAK[item.count] ?? item.count} wins in a row for ${item.player.split(' ')[0]}`, detail: 'The run goes on' })
+    if (item?.kind === 'unbeaten_ended') facts.push({ icon: 'trending-up', tint: color.skyLight, title: `${item.player.split(' ')[0]}’s unbeaten run is over`, detail: `It lasted ${item.count} games` })
+    if (item?.kind === 'upset') facts.push({ icon: 'trending-up', tint: color.skyLight, title: 'An upset', detail: `${item.strongerTeam} were stronger on paper` })
+    if (item?.kind === 'milestone') facts.push({ icon: 'award', tint: color.skyLight, title: `${item.games} games for ${item.player.split(' ')[0]}`, detail: 'A milestone reached' })
+  }
+  const payers = weekPayers(week).length
+  if (fee && payers) facts.push({ icon: 'wallet', tint: color.skyLight, title: `${formatMoney(fee * payers)} to collect`, detail: `${formatMoney(fee)} each from ${payers} players` })
+  return facts
+}
+
+export function ResultSheet({ league, game, onClose }: { league: LeagueView; game: ScheduledWeek; onClose: () => void }) {
   const { players, weeks } = league
   const [outcome, setOutcome] = useState<Outcome | ''>('')
   const [margin, setMargin] = useState(1)
@@ -28,7 +78,14 @@ export function ResultSheet({ league, game, onClose }: { league: AppLeague; game
   const [news, setNews] = useState((game.lineupMetadata?.new_players ?? []).map((p) => ({ name: p.name, strength: p.strength, mentality: p.mentality as Mentality })))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState<{ share: () => Promise<void>; wrap: string | null } | null>(null)
+  const [saved, setSaved] = useState<{ week: Week; facts: Fact[]; share: () => Promise<void>; wrap: string | null } | null>(null)
+  const [fee, setFee] = useState<number | null>(null)
+
+  // Only for a line on the full time page, so a failure just leaves it out.
+  useEffect(() => {
+    api<AppLeagueMoney>(`/api/app/league/${encodeURIComponent(league.league.slug)}/money`)
+      .then((m) => setFee(m.fees[game.id] ?? m.defaultFee ?? DEFAULT_FEE_PER_PLAYER)).catch(() => {})
+  }, [league.league.slug, game.id])
 
   async function save() {
     const roster = guests.filter((g) => g.add)
@@ -61,7 +118,7 @@ export function ResultSheet({ league, game, onClose }: { league: AppLeague; game
 
     const week: Week = {
       id: game.id, week: game.week, season: game.season, date: game.date, status: dnf ? 'dnf' : 'played',
-      format: game.format ?? undefined, teamA, teamB, winner,
+      format: game.format ?? undefined, teamA, teamB, winner, lineupMetadata: game.lineupMetadata ?? undefined,
       goal_difference: dnf ? null : goalDifference, team_a_rating: teamARating, team_b_rating: teamBRating,
     }
     const before = weeks
@@ -89,6 +146,8 @@ export function ResultSheet({ league, game, onClose }: { league: AppLeague; game
 
     const clinched = findNewlyCompletedQuarter(before, after, new Date())
     setSaved({
+      week,
+      facts: factsOf(before, after, week, players, fee),
       share: () => (result
         ? sendWithLink(result.shareText, league.league.id, { kind: 'result', weekId: game.id })
         : send(buildDnfShareText({ ...base, teamARating: null, teamBRating: null, notes: notes.trim() }))),
@@ -100,59 +159,79 @@ export function ResultSheet({ league, game, onClose }: { league: AppLeague; game
       }),
     })
     setBusy(false)
+    league.reload()
   }
 
+  function finish() {
+    onClose()
+    router.navigate(`/${league.league.slug}/overview`)
+  }
+
+  const won = outcome === 'teamA' || outcome === 'teamB'
   return (
-    <Sheet visible title={`Week ${game.week} result`} onClose={onClose}>
-      {saved ? (
-        <>
-          <T weight="bold" tone="lime" center>Result saved.</T>
-          {saved.wrap && <Card><T weight="bold">That result wraps up the quarter.</T><Button title="Share the champion" onPress={() => send(saved.wrap!)} /></Card>}
-          <Button title="Share result" onPress={saved.share} />
-          <Button kind="outline" title="Done" onPress={onClose} />
-        </>
-      ) : (
-        <>
-          <Label>Who won?</Label>
-          <Chips options={[{ value: 'teamA', label: 'Team A' }, { value: 'draw', label: 'Draw' }, { value: 'teamB', label: 'Team B' }, { value: 'dnf', label: 'Did not finish' }]} value={outcome} onChange={setOutcome} />
-          {(outcome === 'teamA' || outcome === 'teamB') && (
-            <Row>
-              <T style={{ flex: 1 }}>Winning margin</T>
-              <Button small kind="outline" title="−" disabled={margin <= 1} onPress={() => setMargin(margin - 1)} />
-              <T weight="mono" size={20}>{String(margin)}</T>
-              <Button small kind="outline" title="+" disabled={margin >= 20} onPress={() => setMargin(margin + 1)} />
-            </Row>
-          )}
-          <Field label="Notes (optional)" value={notes} onChangeText={setNotes} multiline />
-          {guests.map((g, i) => {
-            const set = (patch: Partial<GuestState>) => setGuests(guests.map((x, j) => (j === i ? { ...x, ...patch } : x)))
-            return (
-              <Card key={g.name}>
-                <T weight="bold">{g.name}</T>
-                <Chips options={[{ value: 'no', label: 'Keep as guest' }, { value: 'yes', label: 'Add to roster' }]} value={g.add ? 'yes' : 'no'} onChange={(v) => set({ add: v === 'yes' })} />
-                {g.add && (
-                  <>
-                    <Field label="Player name" value={g.rosterName} onChangeText={(rosterName) => set({ rosterName })} maxLength={50} />
-                    <Chips options={STRENGTHS} value={g.strength} onChange={(strength) => set({ strength })} />
-                  </>
-                )}
-              </Card>
-            )
-          })}
-          {news.map((p, i) => {
-            const set = (patch: Partial<typeof p>) => setNews(news.map((x, j) => (j === i ? { ...x, ...patch } : x)))
-            return (
-              <Card key={p.name}>
-                <T weight="bold">{`${p.name} · joins the roster`}</T>
-                <Chips options={MENTALITIES} value={p.mentality} onChange={(mentality) => set({ mentality })} />
-                <Chips options={STRENGTHS} value={p.strength} onChange={(strength) => set({ strength })} />
-              </Card>
-            )
-          })}
-          <Button title="Save result" busy={busy} disabled={!outcome} onPress={save} />
-          <Notice tone="red">{error}</Notice>
-        </>
+    <Sheet
+      title="Who won?"
+      left={null}
+      meta={<Label size={11}>{`Week ${game.week}`}</Label>}
+      onClose={saved ? finish : onClose}
+      cover={saved && <FullTime week={saved.week} facts={saved.facts} onShare={saved.share} onShareChampion={saved.wrap ? () => send(saved.wrap!) : undefined} onClose={finish} />}
+    >
+      <Choice columns={2} height={66} value={outcome} onChange={setOutcome}
+        options={[{ value: 'teamA', label: 'Team A' }, { value: 'teamB', label: 'Team B' }, { value: 'draw', label: 'Draw' }, { value: 'dnf', label: 'Didn’t finish' }]} />
+      {won && (
+        <Row gap={10} style={{ paddingHorizontal: 4, paddingVertical: 4 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <H header={false}>Winning margin</H>
+            <T size={14} tone="muted">We don’t keep the score</T>
+          </View>
+          <Step icon="minus" label="One fewer" disabled={margin <= 1} onPress={() => setMargin(margin - 1)} />
+          <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Won by ${margin}`} style={{ minWidth: 42, alignItems: 'center' }}><Num size={34}>{margin}</Num></View>
+          <Step icon="plus" label="One more" disabled={margin >= 20} onPress={() => setMargin(margin + 1)} />
+        </Row>
       )}
+      <Field label="Note (optional)" value={notes} onChangeText={setNotes} placeholder="What happened?" />
+      {guests.map((g, i) => {
+        const set = (patch: Partial<GuestState>) => setGuests(guests.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+        return (
+          <Panel key={g.name} title={g.name} right="Guest">
+            <View style={s.extra}>
+              <Choice options={[{ value: 'no', label: 'Just this week' }, { value: 'yes', label: 'Add to players' }]} value={g.add ? 'yes' : 'no'} onChange={(v) => set({ add: v === 'yes' })} />
+              {g.add && (
+                <>
+                  <Field label="Their name" value={g.rosterName} onChangeText={(rosterName) => set({ rosterName })} maxLength={50} />
+                  <Choice label="Strength" options={STRENGTHS} value={g.strength} onChange={(strength) => set({ strength })} />
+                </>
+              )}
+            </View>
+          </Panel>
+        )
+      })}
+      {news.map((p, i) => {
+        const set = (patch: Partial<typeof p>) => setNews(news.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+        return (
+          <Panel key={p.name} title={p.name} right="New player">
+            <View style={s.extra}>
+              <Choice label="Plays best" options={MENTALITIES} value={p.mentality} onChange={(mentality) => set({ mentality })} />
+              <Choice label="Strength" options={STRENGTHS} value={p.strength} onChange={(strength) => set({ strength })} />
+            </View>
+          </Panel>
+        )
+      })}
+      <Button title="Save result" busy={busy} disabled={!outcome} onPress={save} />
+      <Notice tone="redLight">{error}</Notice>
     </Sheet>
   )
 }
+
+function Step({ icon, label, disabled, onPress }: { icon: 'minus' | 'plus'; label: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [s.step, (disabled || pressed) && { opacity: 0.45 }]}>
+      <Icon name={icon} size={20} tint="#fff" stroke={2.2} />
+    </Pressable>
+  )
+}
+
+const s = StyleSheet.create({
+  extra: { padding: 16, gap: 14 },
+  step: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: color.borderStrong, backgroundColor: color.surface2, alignItems: 'center', justifyContent: 'center' },
+})

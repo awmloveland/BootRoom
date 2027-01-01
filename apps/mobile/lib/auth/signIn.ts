@@ -6,24 +6,14 @@ import * as Crypto from 'expo-crypto'
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '../env'
 import { supabase } from '../supabase'
 
-const NO_ACCOUNT = /user.not.found|no user|signups not allowed/i
-
 async function createProfile(): Promise<string | null> {
   const { error } = await supabase.rpc('claim_profile')
   return error ? `Profile setup failed: ${error.message}` : null
 }
 
-/** Answers an unknown email exactly as a sent code, so nobody can test who has an account. */
-export async function sendSignInCode(email: string): Promise<string | null> {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-  return error && !NO_ACCOUNT.test(error.message) ? error.message : null
-}
-
-export async function sendSignUpCode(first: string, last: string, email: string): Promise<string | null> {
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: true, data: { first_name: first, last_name: last, display_name: `${first} ${last}`.trim() } },
-  })
+/** Logs in, or makes an account for an email we have not seen, so nobody has to know which they need. */
+export async function sendCode(email: string): Promise<string | null> {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
   return error?.message ?? null
 }
 

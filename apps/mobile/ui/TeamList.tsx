@@ -1,6 +1,6 @@
 import type { Winner } from '@/lib/types'
 import { StyleSheet, View } from 'react-native'
-import { color, radius, Row, T } from '~/ui'
+import { alpha, color, NameList, Num, radius, Row, T } from '~/ui'
 import { You } from '~/ui/QuarterTable'
 
 const SIDE = {
@@ -8,8 +8,32 @@ const SIDE = {
   B: { title: 'Team B', accent: color.violet, light: 'violetLight', text: 'violetText', bg: color.teamB },
 } as const
 
-function TeamTitle({ team }: { team: 'A' | 'B' }) {
-  return <T weight="heading" size={12} tone={SIDE[team].light} style={{ letterSpacing: 0.48, textTransform: 'uppercase' }}>{SIDE[team].title}</T>
+export function TeamTitle({ team }: { team: 'A' | 'B' }) {
+  return <T weight="heading" size={13} tone={SIDE[team].light} style={{ letterSpacing: 0.52, textTransform: 'uppercase' }}>{SIDE[team].title}</T>
+}
+
+/** A name on a tag in its team's colour. */
+export function NameTag({ team, large, picked, children }: { team: 'A' | 'B' | null; large?: boolean; picked?: boolean; children: string }) {
+  const side = team && SIDE[team]
+  return (
+    <View style={[s.tag, large && s.tagLarge, side && { borderColor: alpha(side.accent, team === 'A' ? 45 : 40), backgroundColor: side.bg }, picked && s.tagPicked]}>
+      <T weight="medium" size={large ? 15 : 14} tone={side ? side.text : 'text3'} numberOfLines={1}>{children}</T>
+    </View>
+  )
+}
+
+/** Each side's first names on a line, for a game that has kicked off. */
+export function TeamLines({ teamA, teamB, me }: { teamA: string[]; teamB: string[]; me: string | null }) {
+  return (
+    <View>
+      {(['A', 'B'] as const).map((team) => (
+        <Row key={team} style={[s.teamLine, team === 'B' && { borderTopWidth: 1, borderColor: color.borderSoft }]}>
+          <View style={{ width: 66, paddingTop: 2 }}><TeamTitle team={team} /></View>
+          <NameList names={team === 'A' ? teamA : teamB} me={me} />
+        </Row>
+      ))}
+    </View>
+  )
 }
 
 /** Both teams in one grid: Team A, row number, Team B (components/TeamList.tsx). The losing side dims. */
@@ -20,9 +44,9 @@ export function FaceOff({ teamA, teamB, ratingA, ratingB, winner, goalkeepers, m
   const dim = { A: winner === 'teamB', B: winner === 'teamA' }
 
   const head = (team: 'A' | 'B', rating?: number | null) => (
-    <Row gap={6} style={[s.head, { flexDirection: team === 'A' ? 'row-reverse' : 'row' }, dim[team] && s.dim]}>
+    <Row gap={6} style={[s.head, { flexDirection: team === 'A' ? 'row-reverse' : 'row' }]}>
       <TeamTitle team={team} />
-      {rating != null && <T weight="mono" size={14} tone={SIDE[team].light} maxFontSizeMultiplier={1.2}>{rating.toFixed(3)}</T>}
+      {rating != null && <Num size={16} tone={SIDE[team].light}>{rating.toFixed(1)}</Num>}
     </Row>
   )
 
@@ -32,7 +56,7 @@ export function FaceOff({ teamA, teamB, ratingA, ratingB, winner, goalkeepers, m
     return (
       <View style={[s.player, { backgroundColor: SIDE[team].bg, borderColor: SIDE[team].accent }, a ? s.playerA : s.playerB, dim[team] && s.dim]}>
         {name === me && <You tint={SIDE[team].accent} />}
-        <T weight="medium" size={12} tone={SIDE[team].text} style={{ flexShrink: 1, textAlign: a ? 'right' : 'left' }}>
+        <T weight="medium" size={14} tone={SIDE[team].text} numberOfLines={2} style={{ flexShrink: 1, textAlign: a ? 'right' : 'left' }}>
           {goalkeepers.includes(name) ? `${name} 🧤` : name}
         </T>
       </View>
@@ -43,7 +67,7 @@ export function FaceOff({ teamA, teamB, ratingA, ratingB, winner, goalkeepers, m
     <View style={{ gap: 5 }}>
       <Row gap={6}>
         {head('A', ratingA)}
-        <T weight="mono" size={9} tone="ghost" center style={s.index}>v</T>
+        <T weight="mono" size={10} tone="ghost" center style={s.index}>v</T>
         {head('B', ratingB)}
       </Row>
       {Array.from({ length: Math.max(teamA.length, teamB.length) }, (_, i) => (
@@ -57,31 +81,15 @@ export function FaceOff({ teamA, teamB, ratingA, ratingB, winner, goalkeepers, m
   )
 }
 
-/** One side of the Overview's next game card. */
-export function TeamColumn({ team, players, me }: { team: 'A' | 'B'; players: string[]; me: string | null }) {
-  const side = SIDE[team]
-  return (
-    <View style={{ flex: 1, gap: 5 }}>
-      <Row style={s.columnHead}>
-        <TeamTitle team={team} />
-        {me !== null && players.includes(me) && <You tint={side.accent}>Your team</You>}
-      </Row>
-      {players.map((name) => (
-        <View key={name} style={[s.player, s.playerB, { justifyContent: 'space-between', backgroundColor: side.bg, borderColor: side.accent }]}>
-          <T weight={name === me ? 'bold' : 'medium'} size={12} tone={side.text} numberOfLines={1} style={{ flexShrink: 1 }}>{name}</T>
-          {name === me && <T weight="mono" size={7.5} tone={side.light} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>You</T>}
-        </View>
-      ))}
-    </View>
-  )
-}
-
 const s = StyleSheet.create({
+  tag: { height: 33, justifyContent: 'center', paddingHorizontal: 11, borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.tag, backgroundColor: color.surface2 },
+  tagLarge: { height: 44, paddingHorizontal: 13, borderRadius: 9 },
+  tagPicked: { borderWidth: 2, paddingHorizontal: 12, borderColor: '#fff' },
+  teamLine: { alignItems: 'flex-start', paddingVertical: 10 },
   head: { flex: 1, justifyContent: 'space-between', paddingBottom: 8, borderBottomWidth: 1, borderColor: color.border },
-  columnHead: { minHeight: 26, justifyContent: 'space-between', paddingBottom: 8, marginBottom: 3, borderBottomWidth: 1, borderColor: color.border },
-  index: { width: 28 },
-  player: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.control },
-  playerA: { flex: 1, justifyContent: 'flex-end', borderRightWidth: 2 },
-  playerB: { borderLeftWidth: 2, flexGrow: 1, flexBasis: 0 },
+  index: { width: 18 },
+  player: { flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.badge },
+  playerA: { justifyContent: 'flex-end', borderRightWidth: 2 },
+  playerB: { borderLeftWidth: 2 },
   dim: { opacity: 0.6 },
 })

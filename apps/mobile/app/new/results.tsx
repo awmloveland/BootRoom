@@ -1,12 +1,15 @@
 import type { AppLeague } from '@/lib/appTypes'
-import { nextDraftDate, sidesFormat } from '@/components/new-league/confidence'
+import { latestPlayedMatchDay, nextDraftDate, sidesFormat } from '@/components/new-league/confidence'
+import { dayNameToIndex } from '@/lib/dates'
 import type { Winner } from '@/lib/types'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { api, errorText } from '~/lib/api'
+import { openLeague } from '~/lib/lastLeague'
 import { useApi } from '~/lib/useApi'
 import { useDraft } from '~/lib/useDraft'
-import { Button, Card, Chips, Field, Label, Notice, Pending, Row, Screen, T } from '~/ui'
+import { Button, Card, Chips, Field, Label, Notice, Pending, Row, T } from '~/ui'
+import { Page } from '~/ui/Page'
 
 interface Game { date: string; teamA: string[]; teamB: string[]; winner: NonNullable<Winner>; goalDifference: number }
 
@@ -18,8 +21,8 @@ export default function NewResults() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!league.data) return <Pending error={league.error} onRetry={league.refresh} />
-  const { id, day } = league.data.league
+  if (!league.data) return <Page title="Past results" back={() => openLeague(slug)}><Pending error={league.error} onRetry={league.refresh} /></Page>
+  const { id, day, kickoff_time } = league.data.league
   const roster = league.data.players.map((p) => p.name).sort((a, b) => a.localeCompare(b))
   const done = () => router.replace(`/new/live?slug=${slug}`)
 
@@ -48,7 +51,7 @@ export default function NewResults() {
   }
 
   return (
-    <Screen>
+    <Page title="Past results" back={() => openLeague(slug)}>
       <T tone="muted">Every game you add makes your first line-ups fairer. Five games is the sweet spot.</T>
       {games.map((g, i) => (
         <Card key={g.date}>
@@ -73,14 +76,14 @@ export default function NewResults() {
           {draft.winner !== 'draw' && <Field label="Winning margin" value={String(draft.goalDifference || '')} keyboardType="number-pad" onChangeText={(v) => setDraft({ ...draft, goalDifference: Number(v.replace(/\D/g, '').slice(0, 2)) })} />}
           <Button title="Add game" disabled={!draft.teamA.length || !draft.teamB.length || games.some((g) => g.date === draft.date)}
             onPress={() => { setGames([...games, { ...draft, goalDifference: draft.winner === 'draw' ? 0 : draft.goalDifference }]); setDraft(null) }} />
-          <Button kind="quiet" title="Cancel" onPress={() => setDraft(null)} />
+          <Button kind="link" title="Cancel" onPress={() => setDraft(null)} />
         </Card>
       ) : (
         <Button kind="outline" title={games.length ? 'Add another game' : 'Add a game'}
-          onPress={() => setDraft({ date: nextDraftDate(games.map((g) => g.date), day ?? ''), teamA: [], teamB: [], winner: 'teamA', goalDifference: 1 })} />
+          onPress={() => setDraft({ date: nextDraftDate(games.map((g) => g.date), latestPlayedMatchDay(dayNameToIndex(day), kickoff_time)), teamA: [], teamB: [], winner: 'teamA', goalDifference: 1 })} />
       )}
       <Button title={games.length ? `Import ${games.length} and finish` : 'Finish'} busy={busy} onPress={importAll} />
-      <Notice tone="red">{error}</Notice>
-    </Screen>
+      <Notice tone="redLight">{error}</Notice>
+    </Page>
   )
 }

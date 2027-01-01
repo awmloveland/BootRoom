@@ -1,8 +1,11 @@
-// Fix a past week: date, status, winner, margin, notes and who played.
+// Put a past week right: date, how it ended, margin, note and who played.
 import type { Player, Week, Winner } from '@/lib/types'
 import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
-import { Button, Chips, Field, Label, Notice, Row, Sheet, T } from '~/ui'
+import { Button, Choice, Field, Label, Notice, T } from '~/ui'
+import { Sheet } from '~/ui/Sheet'
+import { NameTag } from '~/ui/TeamList'
 
 type Status = 'played' | 'cancelled' | 'unrecorded' | 'dnf'
 
@@ -18,12 +21,12 @@ export function WeekEditor({ leagueId, week, players, onClose }: { leagueId: str
   const [error, setError] = useState<string | null>(null)
 
   const names = [...new Set([...players.map((p) => p.name), ...week.teamA, ...week.teamB])].sort((a, b) => a.localeCompare(b))
-  const sideOf = (name: string) => (teamA.includes(name) ? 'A' : teamB.includes(name) ? 'B' : '')
+  const sideOf = (name: string) => (teamA.includes(name) ? 'A' : teamB.includes(name) ? 'B' : null)
 
   // Tapping moves a player: out → Team A → Team B → out.
   function cycle(name: string) {
     const side = sideOf(name)
-    setTeamA((list) => (side === '' ? [...list, name] : list.filter((n) => n !== name)))
+    setTeamA((list) => (side === null ? [...list, name] : list.filter((n) => n !== name)))
     setTeamB((list) => (side === 'A' ? [...list, name] : list.filter((n) => n !== name)))
   }
 
@@ -49,30 +52,33 @@ export function WeekEditor({ leagueId, week, players, onClose }: { leagueId: str
   }
 
   return (
-    <Sheet visible title={`Edit week ${week.week}`} onClose={onClose}>
-      <Field label="Date (DD MMM YYYY)" value={date} onChangeText={setDate} />
-      <Chips options={[{ value: 'played', label: 'Played' }, { value: 'dnf', label: 'Did not finish' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'unrecorded', label: 'Unrecorded' }]} value={status} onChange={setStatus} />
+    <Sheet title={`Edit week ${week.week}`} onClose={onClose}>
+      <Choice label="What happened" columns={2} options={[{ value: 'played', label: 'Played' }, { value: 'dnf', label: 'Didn’t finish' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'unrecorded', label: 'Not recorded' }]} value={status} onChange={setStatus} />
       {status === 'played' && (
         <>
-          <Label>Winner</Label>
-          <Chips options={[{ value: 'teamA', label: 'Team A' }, { value: 'draw', label: 'Draw' }, { value: 'teamB', label: 'Team B' }]} value={winner} onChange={setWinner} />
+          <Choice label="Who won?" options={[{ value: 'teamA', label: 'Team A' }, { value: 'draw', label: 'Draw' }, { value: 'teamB', label: 'Team B' }]} value={winner} onChange={setWinner} />
           {winner !== 'draw' && <Field label="Winning margin" value={margin} onChangeText={(v) => setMargin(v.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />}
         </>
       )}
-      <Field label="Notes" value={notes} onChangeText={setNotes} multiline />
+      <Field label="Date, as 04 Jun 2026" value={date} onChangeText={setDate} />
+      <Field label="Note" value={notes} onChangeText={setNotes} multiline />
       {(status === 'played' || status === 'dnf') && (
-        <>
-          <Label>{`Teams · A ${teamA.length} v B ${teamB.length}`}</Label>
-          <T tone="faint" size={12}>Tap to move a player: not playing, Team A, Team B.</T>
-          <Row style={{ flexWrap: 'wrap' }}>
+        <View style={{ gap: 9 }}>
+          <Label>{`Teams · ${teamA.length} v ${teamB.length}`}</Label>
+          <T tone="muted">Tap a name to move them from out, to Team A, to Team B.</T>
+          <View style={s.names}>
             {names.map((n) => (
-              <Button key={n} small kind={sideOf(n) ? 'primary' : 'outline'} title={sideOf(n) ? `${sideOf(n)} · ${n}` : n} onPress={() => cycle(n)} />
+              <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n}, ${sideOf(n) ? `Team ${sideOf(n)}` : 'not playing'}`} onPress={() => cycle(n)}>
+                <NameTag team={sideOf(n)} large>{n}</NameTag>
+              </Pressable>
             ))}
-          </Row>
-        </>
+          </View>
+        </View>
       )}
       <Button title="Save changes" busy={busy} disabled={status === 'played' && !winner} onPress={save} />
-      <Notice tone="red">{error}</Notice>
+      <Notice tone="redLight">{error}</Notice>
     </Sheet>
   )
 }
+
+const s = StyleSheet.create({ names: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 } })

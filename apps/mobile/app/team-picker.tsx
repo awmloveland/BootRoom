@@ -9,7 +9,8 @@ import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { saveDraft, SQUAD_KEY, type Squad } from '~/lib/useDraft'
-import { Button, Card, Chips, Field, Label, Row, Screen, T } from '~/ui'
+import { Button, Card, Chips, Field, Label, Row, T } from '~/ui'
+import { Page } from '~/ui/Page'
 import { send } from '~/ui/share'
 import { STRENGTHS } from '~/ui/TeamBuilder'
 
@@ -51,7 +52,7 @@ export default function TeamPicker() {
   )
 
   return (
-    <Screen>
+    <Page title="Team picker" back>
       <Field label="Who is playing?" value={text} onChangeText={(v) => { setText(v); setIndex(0) }} multiline autoCorrect={false}
         placeholder={'1. Alex\n2. Sam (GK)\n3. Jordan\n4. Priya'} style={{ minHeight: 180, textAlignVertical: 'top' }} />
       <T tone="faint" size={12}>Copy the list straight from your group chat. Put (GK) after your keepers.</T>
@@ -86,6 +87,6 @@ export default function TeamPicker() {
           </Card>
         )
       })}
-    </Screen>
+    </Page>
   )
 }

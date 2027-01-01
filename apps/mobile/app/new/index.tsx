@@ -6,7 +6,8 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { api, errorText } from '~/lib/api'
 import { useAuth } from '~/providers/AuthProvider'
-import { Button, Field, Notice, Screen, T } from '~/ui'
+import { Button, Field, Notice, T } from '~/ui'
+import { Page } from '~/ui/Page'
 import { DayTimeFields } from '~/ui/DayTimeFields'
 
 export default function NewLeague() {
@@ -23,10 +24,10 @@ export default function NewLeague() {
 
   if (!userId) {
     return (
-      <Screen>
-        <T tone="muted">Create an account or sign in to start a league.</T>
-        <Button title="Sign in" onPress={() => router.push('/sign-in')} />
-      </Screen>
+      <Page title="Start a league" back>
+        <T tone="muted">You need an account to run a league. It takes a minute.</T>
+        <Button title="Log in or sign up" onPress={() => router.push('/sign-in')} />
+      </Page>
     )
   }
 
@@ -45,13 +46,13 @@ export default function NewLeague() {
   }
 
   return (
-    <Screen>
+    <Page title="Start a league" back>
       <Field label="League name" value={name} onChangeText={setName} maxLength={LEAGUE_NAME_MAX} />
       <Field label="Where do you play?" value={location} onChangeText={setLocation} maxLength={LEAGUE_LOCATION_MAX} />
       <DayTimeFields day={day} onDay={setDay} time={time} onTime={setTime} />
       <Field label="About (optional)" value={bio} onChangeText={setBio} maxLength={LEAGUE_BIO_MAX} multiline />
       <Button title="Create league" busy={busy} disabled={!name.trim() || !day || !HH_MM.test(time)} onPress={create} />
-      <Notice tone="red">{error}</Notice>
-    </Screen>
+      <Notice tone="redLight">{error}</Notice>
+    </Page>
   )
 }

@@ -1,148 +1,81 @@
-// One week in the results list (components/MatchCard.tsx).
-import { getMarginBarWidth, getMarginCaption } from '@/lib/standings'
+// A week in the results list, and the card that leads its own page.
+import { getMarginBarWidth } from '@/lib/standings'
 import type { Week, Winner } from '@/lib/types'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { alpha, Button, cardShadow, color, Icon, Label, radius, Row, T, type Tone } from '~/ui'
-import { FaceOff } from '~/ui/TeamList'
-import { Badge } from '~/ui/Widget'
+import type { Href } from 'expo-router'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Chevron, color, H, Label, Num, Row } from '~/ui'
+import { Badge, SplitBar } from '~/ui/Widget'
 
-export function WeekTitle({ week, date, format, muted }: { week: number; date: string; format?: string | null; muted?: boolean }) {
-  return (
-    <View style={{ flex: 1, gap: 3 }}>
-      <T weight="heading" size={14} tone={muted ? 'muted' : 'text'} style={{ letterSpacing: -0.14 }}>{`Week ${week}`}</T>
-      <Label weight="monoRegular" size={9.5} track={0.14}>
-        {date}
-        {format ? <> · <Format format={format} /></> : null}
-      </Label>
-    </View>
-  )
+export const matchKey = (w: Pick<Week, 'season' | 'week'>) => `${w.season}-${w.week}`
+export const matchPath = (slug: string, w: Pick<Week, 'season' | 'week'>) => `/${slug}/results/${matchKey(w)}` as Href
+
+/** How the week went for the viewer, or for everyone when they did not play. */
+export function outcomeFor(week: Week, me: string | null): string {
+  if (week.status === 'cancelled') return 'No game'
+  if (week.status === 'unrecorded') return 'Not recorded'
+  if (week.status === 'scheduled') return 'Waiting for the result'
+  if (week.status === 'dnf') return 'Didn’t finish'
+  const side = me && week.teamA.includes(me) ? 'teamA' : me && week.teamB.includes(me) ? 'teamB' : null
+  if (!week.winner) return 'No result'
+  if (me) {
+    if (!side) return 'You didn’t play'
+    return week.winner === 'draw' ? 'You drew' : week.winner === side ? 'You won' : 'You lost'
+  }
+  return `${week.teamA.length} v ${week.teamB.length}`
 }
 
-/** '6v5' keeps its small v inside an uppercase line. */
-export function Format({ format }: { format: string }) {
-  const uneven = /^(\d+)v(\d+)$/.exec(format)
-  if (!uneven) return <>{format}</>
-  return <>{uneven[1]}<Text style={{ textTransform: 'none' }}>v</Text>{uneven[2]}</>
-}
-
-const CHIP: Record<NonNullable<Winner>, { label: string; tone: Tone; border: string; bg?: string }> = {
-  teamA: { label: 'Team A', tone: 'skyLight', border: alpha(color.sky, 40), bg: alpha(color.sky, 12) },
-  teamB: { label: 'Team B', tone: 'violetLight', border: alpha(color.violet, 40), bg: alpha(color.violet, 12) },
-  draw: { label: 'Drawn', tone: 'muted', border: color.borderStrong },
-}
-
-function ResultChip({ winner, goalDifference }: { winner: Winner; goalDifference?: number | null }) {
+function ResultBadge({ week }: { week: Week }) {
+  if (week.status === 'cancelled') return <Badge kind="red">Cancelled</Badge>
+  if (week.status === 'scheduled') return <Badge kind="warning">Awaiting result</Badge>
+  if (week.status === 'dnf') return <Badge>DNF</Badge>
   // Old rows can be marked played without a winner.
-  if (!winner) return <Badge kind="dashed" size={10}>No result</Badge>
-  const chip = CHIP[winner]
-  const margin = winner !== 'draw' && goalDifference ? Math.abs(goalDifference) : 0
+  if (week.status === 'unrecorded' || !week.winner) return <Badge kind="dashed">No result</Badge>
+  if (week.winner === 'draw') return <Badge>Drawn</Badge>
+  const margin = Math.abs(week.goal_difference ?? 0)
   return (
-    <Row style={[s.chip, { borderColor: chip.border, backgroundColor: chip.bg }]}>
-      <Label size={10} track={0.14} tone={chip.tone}>{chip.label}</Label>
-      {margin > 0 && <T weight="mono" size={11} tone="lime" maxFontSizeMultiplier={1.4}>{`+${margin}`}</T>}
-    </Row>
+    <Badge kind={week.winner === 'teamA' ? 'sky' : 'violet'}>
+      {week.winner === 'teamA' ? 'Team A' : 'Team B'}{margin > 0 && <Num size={12} tone="lime">{`  +${margin}`}</Num>}
+    </Badge>
   )
 }
 
-function MarginBar({ winner, goalDifference, viewerWon }: { winner: NonNullable<Winner>; goalDifference?: number | null; viewerWon: boolean }) {
-  const draw = winner === 'draw'
+/** Without `onPress` there is nothing more to see, so the row does not open. */
+export function MatchRow({ week, me, onPress }: { week: Week; me: string | null; onPress?: () => void }) {
+  const [day, month] = week.date.split(' ')
+  const quiet = week.status === 'cancelled' || week.status === 'unrecorded'
+  const body = (
+    <>
+      <View style={{ width: 36, alignItems: 'center', gap: 3 }}>
+        <H header={false} size={21} tone={quiet ? 'muted' : 'text'} maxFontSizeMultiplier={1.2} style={{ letterSpacing: -0.7 }}>{parseInt(day, 10)}</H>
+        <Label size={10} maxFontSizeMultiplier={1.2}>{month}</Label>
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <H header={false} tone={quiet ? 'muted' : 'text'}>{`Week ${week.week}`}</H>
+        <Label numberOfLines={1}>{outcomeFor(week, me)}</Label>
+      </View>
+      <ResultBadge week={week} />
+      {onPress ? <Chevron /> : <View style={{ width: 18 }} />}
+    </>
+  )
+  if (!onPress) return <View style={s.row}>{body}</View>
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: color.surface2 }]}>{body}</Pressable>
+}
+
+/** How big the win was, as the share of a bar. */
+export function MarginBar({ winner, goalDifference, caption }: { winner: NonNullable<Winner>; goalDifference?: number | null; caption: string | null }) {
   const width = getMarginBarWidth(winner, goalDifference)
   return (
-    <View style={{ marginTop: 16, gap: 7 }}>
-      <View style={s.bar}>
-        <View style={{ width: `${width}%`, backgroundColor: color.sky, opacity: draw ? 0.55 : winner === 'teamB' ? 0.5 : 1 }} />
-        <View style={{ flex: 1, backgroundColor: color.violet, opacity: draw ? 0.55 : winner === 'teamA' ? 0.5 : 1 }} />
-        {draw && <View style={s.level} />}
-      </View>
+    <View style={{ gap: 8 }}>
+      <SplitBar parts={[{ value: width, tint: color.sky }, { value: 100 - width, tint: color.violet }]} />
       <Row style={{ justifyContent: 'space-between' }}>
-        <Label size={8.5} track={0.14} tone={winner === 'teamB' ? 'faint' : 'skyLight'}>Team A</Label>
-        <Label size={9.5} track={0.14} tone={draw ? 'muted' : 'lime'} style={{ flexShrink: 1, textAlign: 'center' }}>{getMarginCaption(winner, goalDifference, viewerWon)}</Label>
-        <Label size={8.5} track={0.14} tone={winner === 'teamA' ? 'faint' : 'violetLight'}>Team B</Label>
+        <Label size={10} tone={winner === 'teamB' ? 'muted' : 'skyLight'}>Team A</Label>
+        <Label tone={winner === 'draw' ? 'muted' : 'lime'} style={{ flexShrink: 1, textAlign: 'center' }}>{caption}</Label>
+        <Label size={10} tone={winner === 'teamA' ? 'muted' : 'violetLight'}>Team B</Label>
       </Row>
     </View>
   )
 }
 
-export function MatchCard({ week, open, onToggle, me, goalkeepers, onEdit, onRecord, onShare }: {
-  week: Week; open: boolean; onToggle: () => void; me: string | null; goalkeepers: string[]
-  /** Each action is left out when the viewer cannot do it. */
-  onEdit?: () => void; onRecord?: () => void; onShare?: () => void
-}) {
-  if (week.status === 'cancelled' || week.status === 'unrecorded') {
-    const cancelled = week.status === 'cancelled'
-    return (
-      <View style={[s.card, s.quiet, cancelled ? { opacity: 0.6 } : { borderStyle: 'dashed' }]}>
-        <Row style={s.head} gap={10}>
-          <WeekTitle week={week.week} date={week.date} muted />
-          <Badge kind={cancelled ? 'red' : 'dashed'}>{cancelled ? 'Cancelled' : 'Unrecorded'}</Badge>
-          {onEdit && (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Edit week ${week.week}`} hitSlop={14} onPress={onEdit}>
-              <Icon name="pencil" size={14} tint={color.ghost} />
-            </Pressable>
-          )}
-        </Row>
-      </View>
-    )
-  }
-
-  const awaiting = week.status === 'scheduled'
-  const played = week.status === 'played'
-  const winners = week.winner === 'teamA' ? week.teamA : week.winner === 'teamB' ? week.teamB : []
-  const notes = week.notes?.trim()
-
-  return (
-    <View style={[s.card, open && s.open]}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} style={({ pressed }) => [s.head, s.headRow, pressed && { backgroundColor: color.surface2 }]}>
-        <WeekTitle week={week.week} date={week.date} format={week.format} />
-        {played ? <ResultChip winner={week.winner} goalDifference={week.goal_difference} />
-          : awaiting ? <Badge>Awaiting Result</Badge>
-          : <Badge style={{ backgroundColor: color.border, borderColor: color.borderActive }}>DNF</Badge>}
-        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={15} tint={color.faint} />
-      </Pressable>
-      {open && (
-        <View style={s.body}>
-          <FaceOff teamA={week.teamA} teamB={week.teamB} ratingA={week.team_a_rating} ratingB={week.team_b_rating} winner={played ? week.winner : null} goalkeepers={goalkeepers} me={me} />
-          {played && week.winner && <MarginBar winner={week.winner} goalDifference={week.goal_difference} viewerWon={!!me && winners.includes(me)} />}
-          {(notes || onEdit || onRecord || onShare) && (
-            <View style={s.foot}>
-              {notes ? <T size={12} tone="muted" style={s.notes}>{notes}</T> : null}
-              {(onEdit || onRecord || onShare) && (
-                <Row>
-                  {onEdit && <Button small kind="outline" title="Edit result" style={{ flex: 1 }} onPress={onEdit} />}
-                  {onRecord && <Button small title="Record Result" style={{ flex: 1 }} onPress={onRecord} />}
-                  {onShare && <Button small title="Share" style={{ flex: 1 }} onPress={onShare} />}
-                </Row>
-              )}
-            </View>
-          )}
-        </View>
-      )}
-    </View>
-  )
-}
-
-/** A label between two hairlines: months, and heavier for years. */
-export function ListDivider({ label, year }: { label: string; year?: boolean }) {
-  const line = { flex: 1, height: 1, backgroundColor: year ? color.border : color.borderSoft }
-  return (
-    <Row gap={12} style={{ paddingHorizontal: 4, paddingVertical: 6 }}>
-      <View style={line} />
-      <Label accessibilityRole="header" size={year ? 10 : 9} track={0.2} tone={year ? 'faint' : 'ghost'}>{label}</Label>
-      <View style={line} />
-    </Row>
-  )
-}
-
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden' },
-  open: { borderColor: color.borderActive, boxShadow: cardShadow },
-  quiet: { backgroundColor: color.bg, borderColor: color.borderSoft },
-  head: { paddingHorizontal: 18, paddingVertical: 12 },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  body: { borderTopWidth: 1, borderColor: color.border, paddingHorizontal: 18, paddingVertical: 16 },
-  foot: { marginTop: 14, paddingTop: 14, gap: 8, borderTopWidth: 1, borderColor: color.border },
-  notes: { fontStyle: 'italic', lineHeight: 18, borderWidth: 1, borderColor: color.border, borderRadius: radius.control, backgroundColor: color.surface2, paddingHorizontal: 12, paddingVertical: 9 },
-  chip: { minHeight: 28, paddingHorizontal: 10, borderWidth: 1, borderRadius: radius.control },
-  bar: { flexDirection: 'row', height: 12, gap: 2, borderRadius: 3, overflow: 'hidden', backgroundColor: color.bg },
-  level: { position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: color.text },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: color.borderSoft },
 })
