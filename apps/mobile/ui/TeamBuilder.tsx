@@ -89,8 +89,8 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
         <View style={{ gap: 9 }}>
           <Label size={11}>Just added</Label>
           <View style={s.grid}>
-            {builder.guestEntries.map((g) => <Tick key={g.name} name={g.name} sub="Guest, this week" on onPress={() => builder.removeGuest(g.name)} />)}
-            {builder.newPlayerEntries.map((p) => <Tick key={p.name} name={p.name} sub="New player" on onPress={() => builder.removeNewPlayer(p.name)} />)}
+            {builder.guestEntries.map((g) => <Added key={g.name} name={g.name} sub="Guest, this week" onRemove={() => builder.removeGuest(g.name)} />)}
+            {builder.newPlayerEntries.map((p) => <Added key={p.name} name={p.name} sub="New player" onRemove={() => builder.removeNewPlayer(p.name)} />)}
           </View>
         </View>
       )}
@@ -108,17 +108,31 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
   )
 }
 
-function Tick({ name, sub, on, onPress }: { name: string; sub?: string; on: boolean; onPress: () => void }) {
+function Tick({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={sub ? `${name}. ${sub}` : name} onPress={onPress} style={s.half}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={name} onPress={onPress} style={s.half}>
       <View style={[s.tick, on && s.tickOn]}>
         <View style={[s.circle, on && { borderColor: color.sky, backgroundColor: color.sky }]}>{on && <Icon name="check" size={14} tint={color.skyInk} stroke={3} />}</View>
-        <View style={{ flex: 1 }}>
-          <T weight="medium" size={15} tone={on ? 'text2' : 'muted'} numberOfLines={1}>{name}</T>
-          {sub ? <T size={12} tone="muted" numberOfLines={1}>{sub}</T> : null}
-        </View>
+        <T weight="medium" size={15} tone={on ? 'text2' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>{name}</T>
       </View>
     </Pressable>
+  )
+}
+
+/** Someone added to this game only. They go by the cross, never by a tap on their name. */
+function Added({ name, sub, onRemove }: { name: string; sub: string; onRemove: () => void }) {
+  return (
+    <View style={s.half}>
+      <View style={[s.tick, s.tickOn, s.added]}>
+        <View style={{ flex: 1 }}>
+          <T weight="medium" size={15} tone="text2" numberOfLines={1}>{name}</T>
+          <T size={12} tone="muted" numberOfLines={1}>{sub}</T>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${name}`} onPress={onRemove} style={({ pressed }) => [s.remove, pressed && { opacity: 0.6 }]}>
+          <View style={s.cross}><Icon name="x" size={15} tint={color.text2} stroke={2.4} /></View>
+        </Pressable>
+      </View>
+    </View>
   )
 }
 
@@ -317,6 +331,9 @@ const s = StyleSheet.create({
   tick: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 11, borderWidth: 1, borderColor: color.border, borderRadius: radius.control, backgroundColor: color.surface },
   tickOn: { borderColor: alpha(color.sky, 55), backgroundColor: '#082032' },
   circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: color.ghost, alignItems: 'center', justifyContent: 'center' },
+  added: { gap: 0, paddingRight: 0 },
+  remove: { width: 46, height: 52, alignItems: 'center', justifyContent: 'center' },
+  cross: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#ffffff', 12) },
   step: { flex: 1, height: 4, borderRadius: 2, backgroundColor: color.border },
   kind: { minHeight: 96, gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.card },
   kindIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: alpha(color.sky, 30), backgroundColor: alpha(color.sky, 10) },
