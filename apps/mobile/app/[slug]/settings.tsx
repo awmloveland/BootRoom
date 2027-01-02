@@ -25,7 +25,7 @@ type Tab = 'members' | 'players' | 'details'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'members', label: 'Members' }, { value: 'players', label: 'Players' }, { value: 'details', label: 'Details' },
 ]
-const PLAYS: Record<Mentality, string> = { goalkeeper: 'Goal', defensive: 'Defence', balanced: 'Balanced', attacking: 'Attack' }
+const PLAYS: Record<Mentality, string> = { goalkeeper: 'Goalkeeper', defensive: 'Defensive', balanced: 'Balanced', attacking: 'Attacking' }
 
 const memberName = (m: LeagueMember) => m.display_name ?? m.email
 

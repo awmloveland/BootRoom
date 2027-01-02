@@ -19,7 +19,7 @@ import { Button, Choice, color, Field, H, Icon, Label, Notice, Num, Panel, Row, 
 import { FullTime, type Fact } from '~/ui/FullTime'
 import { Sheet } from '~/ui/Sheet'
 import { send, sendWithLink } from '~/ui/share'
-import { MENTALITIES, STRENGTHS } from '~/ui/TeamBuilder'
+import { MentalityChoice, STRENGTHS } from '~/ui/TeamBuilder'
 
 type Outcome = NonNullable<Winner> | 'dnf'
 interface GuestState { name: string; strength: Strength; goalkeeper: boolean; rosterName: string; add: boolean }
@@ -211,7 +211,7 @@ export function ResultSheet({ league, game, onClose }: { league: LeagueView; gam
         return (
           <Panel key={p.name} title={p.name} right="New player">
             <View style={s.extra}>
-              <Choice label="Plays best" options={MENTALITIES} value={p.mentality} onChange={(mentality) => set({ mentality })} />
+              <MentalityChoice value={p.mentality} onChange={(mentality) => set({ mentality })} />
               <Choice label="Strength" options={STRENGTHS} value={p.strength} onChange={(strength) => set({ strength })} />
             </View>
           </Panel>

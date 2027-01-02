@@ -7,7 +7,7 @@ import { Alert, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
 import { Button, Choice, Field, Notice, T } from '~/ui'
 import { Sheet } from '~/ui/Sheet'
-import { MENTALITIES, STRENGTHS } from '~/ui/TeamBuilder'
+import { MentalityChoice, STRENGTHS } from '~/ui/TeamBuilder'
 
 export function PlayerEditor({ leagueId, player, account, onClose }: {
   leagueId: string; player: Player | null
@@ -57,7 +57,7 @@ export function PlayerEditor({ leagueId, player, account, onClose }: {
         <Choice label="Strength" options={STRENGTHS} value={strength} onChange={setStrength} />
         <T tone="muted">{learning > 0 ? `Only admins see it. Not used after ${learning} more ${learning === 1 ? 'game' : 'games'}.` : 'Only admins see it. Their results are used now instead.'}</T>
       </View>
-      <Choice label="Plays best" options={MENTALITIES} value={mentality} onChange={setMentality} />
+      <MentalityChoice value={mentality} onChange={setMentality} />
       {account}
       <Button title={player ? 'Save' : 'Add player'} busy={busy} disabled={!name.trim() || !!invalid} onPress={save} />
       {player && <Button kind="danger" title="Delete player" disabled={busy} onPress={remove} />}

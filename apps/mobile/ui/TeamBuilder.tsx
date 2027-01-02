@@ -21,11 +21,21 @@ export const STRENGTHS: { value: Strength; label: string }[] = [
   { value: 'above', label: 'Above' },
 ]
 export const MENTALITIES: { value: Mentality; label: string }[] = [
-  { value: 'goalkeeper', label: 'Goal' },
-  { value: 'defensive', label: 'Defence' },
+  { value: 'goalkeeper', label: 'Goalkeeper' },
+  { value: 'defensive', label: 'Defensive' },
   { value: 'balanced', label: 'Balanced' },
-  { value: 'attacking', label: 'Attack' },
+  { value: 'attacking', label: 'Attacking' },
 ]
+
+/** Three ways to play in a row and the dedicated goalkeeper beneath. One of the four is always picked. */
+export function MentalityChoice({ value, onChange }: { value: Mentality; onChange: (value: Mentality) => void }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Choice label="Mentality" options={MENTALITIES.filter((m) => m.value !== 'goalkeeper')} value={value} onChange={onChange} />
+      <Choice options={[{ value: 'goalkeeper', label: 'Dedicated goalkeeper' }]} value={value} onChange={onChange} />
+    </View>
+  )
+}
 
 interface Props {
   builder: LineupBuilderState
@@ -85,7 +95,7 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
         </View>
       )}
       <View style={{ gap: 9 }}>
-        {added && <Label size={11}>Your players</Label>}
+        {added && <Label size={11}>Existing players</Label>}
         <View style={s.grid}>
           {builder.sortedPlayers.map((p) => (
             <Tick key={p.playerId} name={p.name} on={builder.selectedSet.has(p.name)} onPress={() => builder.togglePlayer(p.name)} />
@@ -212,12 +222,7 @@ function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderStat
     </Page>
   )
 
-  const howGood = (
-    <View style={{ gap: 8 }}>
-      <Choice label="Strength" options={STRENGTHS} value={strength} onChange={setStrength} />
-      <T size={14} tone="muted">Only admins see this.</T>
-    </View>
-  )
+  const howGood = <Choice label="Strength" options={STRENGTHS} value={strength} onChange={setStrength} />
 
   function next() {
     const invalid = validateNameGuestInput(trimmed, [...players.map((p) => p.name), ...builder.newPlayerEntries.map((p) => p.name)])
@@ -274,15 +279,15 @@ function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderStat
   if (step === 'name') {
     return page(2, 'New player', 'What’s their name?', (
       <View style={{ gap: 10 }}>
-        <Field accessibilityLabel="Their name" value={name} onChangeText={(text) => { setName(text); setError(null) }} maxLength={50} autoFocus autoCapitalize="words" autoCorrect={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={next} />
+        <Field accessibilityLabel="Their name" placeholder="Full name" value={name} onChangeText={(text) => { setName(text); setError(null) }} maxLength={50} autoFocus autoCapitalize="words" autoCorrect={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={next} />
         <Notice tone="redLight">{error}</Notice>
       </View>
     ), { title: 'Next', disabled: !trimmed, onPress: next })
   }
   return page(3, 'New player', `How does ${trimmed.split(' ')[0]} play?`, (
     <>
-      <Choice label="Plays best" options={MENTALITIES} value={mentality} onChange={setMentality} columns={2} height={52} />
       {howGood}
+      <MentalityChoice value={mentality} onChange={setMentality} />
     </>
   ), {
     title: 'Add to this game',
