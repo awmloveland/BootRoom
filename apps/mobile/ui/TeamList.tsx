@@ -23,11 +23,11 @@ export function NameTag({ team, large, picked, children }: { team: 'A' | 'B' | n
 }
 
 /** Each side's first names on a line, for a game that has kicked off. */
-export function TeamLines({ teamA, teamB, me }: { teamA: string[]; teamB: string[]; me: string | null }) {
+export function TeamLines({ teamA, teamB, me, bare }: { teamA: string[]; teamB: string[]; me: string | null; bare?: boolean }) {
   return (
     <View>
       {(['A', 'B'] as const).map((team) => (
-        <Row key={team} style={[s.teamLine, team === 'B' && { borderTopWidth: 1, borderColor: color.borderSoft }]}>
+        <Row key={team} style={[s.teamLine, bare ? { paddingVertical: 4 } : team === 'B' && { borderTopWidth: 1, borderColor: color.borderSoft }]}>
           <View style={{ width: 66, paddingTop: 2 }}><TeamTitle team={team} /></View>
           <NameList names={team === 'A' ? teamA : teamB} me={me} />
         </Row>

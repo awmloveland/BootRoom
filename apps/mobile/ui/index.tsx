@@ -201,7 +201,7 @@ export function Choice<V extends string>({ label, options, value, onChange, colu
         {options.map((o) => {
           const on = o.value === value
           return (
-            <Pressable key={o.value} accessibilityRole="button" accessibilityState={{ selected: on, disabled: o.disabled }} disabled={o.disabled} onPress={() => onChange(o.value)}
+            <Pressable key={o.value} accessibilityRole="button" accessibilityLabel={o.spoken} accessibilityState={{ selected: on, disabled: o.disabled }} disabled={o.disabled} onPress={() => onChange(o.value)}
               style={[s.choice, { minHeight: height, width: `${100 / columns}%` }, o.disabled && s.off]}>
               <View style={[s.choiceBox, on && s.choiceOn]}>
                 <T weight="heading" size={height > 50 ? 16 : 14} tone={on ? 'skyLight' : 'text3'} center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}>{o.label}</T>
@@ -261,6 +261,9 @@ export function Pending({ error, onRetry }: { error: string | null; onRetry: () 
   )
 }
 
+/** 'Rav Singh' as 'Rav', and Rav's guest 'Rav Singh +1' as 'Rav +1'. */
+export const shortName = (name: string) => [name.split(' ')[0], /\s\+\d+$/.exec(name)?.[0].trim()].filter(Boolean).join(' ')
+
 /** Names separated by commas, with the viewer's own picked out. */
 export function NameList({ names, me }: { names: string[]; me: string | null }) {
   return (
@@ -268,7 +271,7 @@ export function NameList({ names, me }: { names: string[]; me: string | null }) 
       {names.map((name, i) => (
         <Fragment key={name}>
           {i > 0 && ', '}
-          {name === me ? <T weight="bold" size={15} tone="text">You</T> : name.split(' ')[0]}
+          {name === me ? <T weight="bold" size={15} tone="text">You</T> : shortName(name)}
         </Fragment>
       ))}
     </T>

@@ -102,7 +102,7 @@ function Body({ view, week }: { view: LeagueView; week: Week }) {
           </Row>
         </Panel>
       )}
-      {editing && <WeekEditor leagueId={league.id} week={week} players={players} onClose={() => { setEditing(false); reload() }} />}
+      {editing && <WeekEditor leagueId={league.id} week={week} players={players} me={me} onClose={(changed) => { setEditing(false); if (changed) reload() }} />}
     </>
   )
 }

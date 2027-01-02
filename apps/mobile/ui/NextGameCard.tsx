@@ -60,7 +60,7 @@ export function NextGameCard({ view: { isAdmin, claim } }: { view: LeagueView })
   if (state === 'cancelled') {
     return (
       <>
-        <LeadCard label={when} badge={<Badge kind="red">Cancelled</Badge>} title="This week is off"
+        <LeadCard label={when} badge={<Badge kind="red">Cancelled</Badge>} title="This week is cancelled"
           actions={isAdmin && game.reactivate && <Button small kind="outline" title="Put it back on" busy={busy} style={wide} onPress={game.reactivate} />}>
           <Sub>{`The next game is ${fullGameDay(weekAfter(date), kickoff)}.`}</Sub>
         </LeadCard>
@@ -184,7 +184,7 @@ export function FullTimeCard({ view, week }: { view: LeagueView; week: Week }) {
         {winner && <View style={{ marginTop: 14 }}><SplitBar height={12} parts={[{ value: width, tint: color.sky }, { value: 100 - width, tint: color.violet }]} /></View>}
         <View style={{ marginTop: 9, marginBottom: -7 }}><TeamLines teamA={week.teamA} teamB={week.teamB} me={me} /></View>
       </LeadCard>
-      {editing && <WeekEditor leagueId={view.league.id} week={week} players={view.players} onClose={() => { setEditing(false); view.reload() }} />}
+      {editing && <WeekEditor leagueId={view.league.id} week={week} players={view.players} me={me} onClose={(changed) => { setEditing(false); if (changed) view.reload() }} />}
     </>
   )
 }

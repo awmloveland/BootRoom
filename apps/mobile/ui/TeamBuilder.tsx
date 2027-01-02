@@ -12,13 +12,14 @@ import { Glow } from '~/ui/Glow'
 import type { IconName } from '~/ui/Icon'
 import { Page, RoundButton } from '~/ui/Page'
 import { FullScreen } from '~/ui/Sheet'
+import { type StepButton, StepPage } from '~/ui/StepPage'
 import { NameTag } from '~/ui/TeamList'
 import { SplitBar } from '~/ui/Widget'
 
-export const STRENGTHS: { value: Strength; label: string }[] = [
-  { value: 'below', label: 'Below average' },
-  { value: 'average', label: 'Average' },
-  { value: 'above', label: 'Above average' },
+export const STRENGTHS: { value: Strength; label: string; spoken: string }[] = [
+  { value: 'below', label: 'Below avg', spoken: 'Below average' },
+  { value: 'average', label: 'Avg', spoken: 'Average' },
+  { value: 'above', label: 'Above avg', spoken: 'Above average' },
 ]
 export const MENTALITIES: { value: Mentality; label: string }[] = [
   { value: 'goalkeeper', label: 'Goalkeeper' },
@@ -217,20 +218,8 @@ function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderStat
   ].filter((g) => g.names.length > 0)
   const trimmed = name.trim()
 
-  const page = (number: number, kind: string | null, title: string, children: React.ReactNode, button?: { title: string; disabled?: boolean; onPress: () => void }) => (
-    <Page
-      key={step}
-      title={title}
-      back={() => go(BEFORE[step])}
-      meta={<Label size={11}>{`${kind ? `${kind} · step` : 'Step'} ${number} of 3`}</Label>}
-      footer={button && <Button {...button} />}
-      gap={18}
-    >
-      <Row gap={5} accessible={false}>
-        {[1, 2, 3].map((n) => <View key={n} style={[s.step, n <= number && { backgroundColor: color.sky }]} />)}
-      </Row>
-      {children}
-    </Page>
+  const page = (number: number, kind: string | null, title: string, children: React.ReactNode, button?: StepButton) => (
+    <StepPage key={step} title={title} kind={kind} at={number} of={3} back={() => go(BEFORE[step])} button={button}>{children}</StepPage>
   )
 
   const howGood = <Choice label="Strength" options={STRENGTHS} value={strength} onChange={setStrength} />
@@ -331,7 +320,6 @@ const s = StyleSheet.create({
   added: { gap: 0, paddingRight: 0 },
   remove: { width: 46, height: 52, alignItems: 'center', justifyContent: 'center' },
   cross: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#ffffff', 12) },
-  step: { flex: 1, height: 4, borderRadius: 2, backgroundColor: color.border },
   kind: { minHeight: 96, gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.card },
   kindIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: alpha(color.sky, 30), backgroundColor: alpha(color.sky, 10) },
   team: { letterSpacing: 0.52, textTransform: 'uppercase' },
