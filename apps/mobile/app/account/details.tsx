@@ -21,6 +21,7 @@ export default function Details() {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [loginError, setLoginError] = useState<string | null>(null)
   useSignedInOnly()
 
   const kind = useFaceKind()
@@ -32,16 +33,16 @@ export default function Details() {
   const providers = user?.identities?.map((i) => i.provider) ?? []
 
   async function link(signIn: (link: boolean) => Promise<string | null>) {
-    setError(null)
+    setLoginError(null)
     const failed = await signIn(true)
-    if (failed) setError(failed)
+    if (failed) setLoginError(failed)
     else await supabase.auth.refreshSession()
   }
 
   async function changeFace(action: () => Promise<string | null>) {
     setFaceBusy(true)
-    setError(null)
-    setError(await action())
+    setLoginError(null)
+    setLoginError(await action())
     await loadFaces()
     setFaceBusy(false)
   }
@@ -118,6 +119,7 @@ export default function Details() {
             {provider('Apple', 'apple', Platform.OS === 'ios', signInWithApple)}
             {provider('Google', 'google', !!GOOGLE_WEB_CLIENT_ID, signInWithGoogle)}
           </Panel>
+          <Notice tone="redLight">{loginError}</Notice>
           <Card style={{ gap: 4 }}>
             <H>Delete your account</H>
             <T tone="muted" style={{ lineHeight: 20 }}>Removes your account and everything linked to it. This can’t be undone.</T>
