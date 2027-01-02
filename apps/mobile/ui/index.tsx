@@ -235,6 +235,16 @@ export function Notice({ children, tone = 'muted' }: { children: React.ReactNode
   return children ? <T accessibilityLiveRegion="polite" tone={tone} size={14} center>{children}</T> : null
 }
 
+/** A line of help in a soft band with an (i), so it never floats loose under a control. */
+export function Tip({ children }: { children: string }) {
+  return (
+    <Row gap={10} style={s.tip}>
+      <Icon name="info" size={17} tint={color.skyLight} stroke={2} />
+      <T size={14} tone="text3" style={{ flex: 1 }}>{children}</T>
+    </Row>
+  )
+}
+
 /** What a screen shows before its first data: a spinner, or why there is none. */
 export function Pending({ error, onRetry }: { error: string | null; onRetry: () => void }) {
   return (
@@ -290,6 +300,7 @@ const s = StyleSheet.create({
   multiline: { minHeight: 96, paddingTop: 13, textAlignVertical: 'top' },
   chip: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 17, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface, paddingHorizontal: 14 },
   chipOn: { borderColor: alpha(color.sky, 50), backgroundColor: '#0c2133' },
+  tip: { paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: alpha(color.sky, 20), borderRadius: radius.control, backgroundColor: alpha(color.sky, 7) },
   choices: { flexDirection: 'row', flexWrap: 'wrap', margin: -4 },
   choice: { padding: 4, minWidth: 0 },
   choiceBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.control, backgroundColor: color.surface2 },

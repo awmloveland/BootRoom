@@ -7,7 +7,7 @@ import { MIN_SQUAD, type LineupBuilderState } from '@/lib/useLineupBuilder'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { fullGameDay } from '~/lib/when'
-import { alpha, Button, Choice, color, Field, Icon, Label, Notice, Num, radius, Row, ShareButton, T } from '~/ui'
+import { alpha, Button, Choice, color, Field, Icon, Label, Notice, Num, radius, Row, ShareButton, T, Tip } from '~/ui'
 import { Glow } from '~/ui/Glow'
 import type { IconName } from '~/ui/Icon'
 import { Page, RoundButton } from '~/ui/Page'
@@ -279,7 +279,7 @@ function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderStat
         {howGood}
         <View style={{ gap: 8 }}>
           <Choice label="Dedicated goalkeeper?" options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} value={goalkeeper} onChange={setGoalkeeper} />
-          <T size={14} tone="muted">Yes if they play in goal all game, not just a turn.</T>
+          <Tip>Yes means they’re in goal for the whole game.</Tip>
         </View>
       </>
     ), {
