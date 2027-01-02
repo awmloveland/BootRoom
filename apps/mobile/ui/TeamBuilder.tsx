@@ -182,12 +182,6 @@ function FairTeams({ builder, game, me, onSave }: Props) {
   )
 }
 
-const HOW_GOOD: { value: Strength; label: string; sub: string }[] = [
-  { value: 'below', label: 'Below average', sub: 'Still learning, or a bit rusty' },
-  { value: 'average', label: 'About average', sub: 'Fits in with most of the group' },
-  { value: 'above', label: 'Above average', sub: 'One of the stronger players' },
-]
-
 function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderState; players: Player[]; step: Step; go: (step: Step | null) => void }) {
   const [host, setHost] = useState('')
   const [name, setName] = useState('')
@@ -195,7 +189,11 @@ function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderStat
   const [strength, setStrength] = useState<Strength>('average')
   const [goalkeeper, setGoalkeeper] = useState<'yes' | 'no'>('no')
   const [error, setError] = useState<string | null>(null)
-  const hosts = [...builder.selectedNames, ...builder.newPlayerEntries.map((p) => p.name)]
+  // Anyone in the league can bring a guest, whether or not they are playing.
+  const groups = [
+    { label: 'Playing', names: [...builder.sortedPlayers.map((p) => p.name).filter((n) => builder.selectedSet.has(n)), ...builder.newPlayerEntries.map((p) => p.name)] },
+    { label: 'Not playing', names: builder.sortedPlayers.map((p) => p.name).filter((n) => !builder.selectedSet.has(n)) },
+  ].filter((g) => g.names.length > 0)
   const trimmed = name.trim()
 
   const page = (number: number, kind: string | null, title: string, children: React.ReactNode, button?: { title: string; disabled?: boolean; onPress: () => void }) => (
@@ -215,22 +213,8 @@ function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderStat
   )
 
   const howGood = (
-    <View style={{ gap: 9 }}>
-      <Label size={11}>How good are they?</Label>
-      <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
-        {HOW_GOOD.map((o) => {
-          const on = o.value === strength
-          return (
-            <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${o.label}. ${o.sub}`} onPress={() => setStrength(o.value)} style={[s.tick, s.option, on && s.tickOn]}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T weight="medium" size={15}>{o.label}</T>
-                <T size={13.5} tone="muted">{o.sub}</T>
-              </View>
-              <View style={[s.circle, on && { borderColor: color.sky, backgroundColor: color.sky }]}>{on && <Icon name="check" size={14} tint={color.skyInk} stroke={3} />}</View>
-            </Pressable>
-          )
-        })}
-      </View>
+    <View style={{ gap: 8 }}>
+      <Choice label="Strength" options={STRENGTHS} value={strength} onChange={setStrength} />
       <T size={14} tone="muted">Only admins see this.</T>
     </View>
   )
@@ -244,30 +228,40 @@ function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderStat
   if (step === 'kind') {
     return page(1, null, 'Who are you adding?', (
       <View style={{ gap: 12 }}>
-        <Kind icon="user-plus" title="A guest" sub={hosts.length ? 'Someone’s plus one, for this week only.' : 'Go back and tick who’s playing first, then add their guest.'} disabled={!hosts.length} onPress={() => go('host')} />
+        <Kind icon="user-plus" title="A guest" sub={groups.length ? 'Someone’s plus one, for this week only.' : 'Add a player first, then their guest.'} disabled={!groups.length} onPress={() => go('host')} />
         <Kind icon="user" title="A new player" sub="Joins your league, so you can pick them again." onPress={() => go('name')} />
       </View>
     ))
   }
   if (step === 'host') {
     return page(2, 'Guest', 'Who’s bringing them?', (
-      <View style={s.grid}>
-        {hosts.map((h) => (
-          <Pressable key={h} accessibilityRole="button" onPress={() => { setHost(h); go('guest') }} style={s.half}>
-            <View style={s.tick}>
-              <T weight="medium" size={15} numberOfLines={1} style={{ flex: 1 }}>{h}</T>
-              <Icon name="chevron-right" size={18} tint={color.faint} stroke={2.2} />
+      <>
+        {groups.map((g) => (
+          <View key={g.label} style={{ gap: 9 }}>
+            {groups.length > 1 && <Label size={11}>{g.label}</Label>}
+            <View style={s.grid}>
+              {g.names.map((h) => (
+                <Pressable key={h} accessibilityRole="button" onPress={() => { setHost(h); go('guest') }} style={s.half}>
+                  <View style={s.tick}>
+                    <T weight="medium" size={15} numberOfLines={1} style={{ flex: 1 }}>{h}</T>
+                    <Icon name="chevron-right" size={18} tint={color.faint} stroke={2.2} />
+                  </View>
+                </Pressable>
+              ))}
             </View>
-          </Pressable>
+          </View>
         ))}
-      </View>
+      </>
     ))
   }
   if (step === 'guest') {
     return page(3, 'Guest', `${host.split(' ')[0]}’s guest`, (
       <>
         {howGood}
-        <Choice label="Will they go in goal?" options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} value={goalkeeper} onChange={setGoalkeeper} />
+        <View style={{ gap: 8 }}>
+          <Choice label="Dedicated goalkeeper?" options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} value={goalkeeper} onChange={setGoalkeeper} />
+          <T size={14} tone="muted">Yes if they play in goal all game, not just a turn.</T>
+        </View>
       </>
     ), {
       title: 'Add to this game',
@@ -319,7 +313,6 @@ const s = StyleSheet.create({
   tickOn: { borderColor: alpha(color.sky, 55), backgroundColor: '#082032' },
   circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: color.ghost, alignItems: 'center', justifyContent: 'center' },
   step: { flex: 1, height: 4, borderRadius: 2, backgroundColor: color.border },
-  option: { minHeight: 66, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
   kind: { minHeight: 96, gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.card },
   kindIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: alpha(color.sky, 30), backgroundColor: alpha(color.sky, 10) },
   team: { letterSpacing: 0.52, textTransform: 'uppercase' },
