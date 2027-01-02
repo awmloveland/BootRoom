@@ -39,9 +39,9 @@ export function Label({ children, tone = 'muted', size = 10.5, track = 0.1, weig
   )
 }
 
-/** A number in the mono face, tightly set. */
+/** A number in the mono face, tightly set. iOS cuts the last digit by the letter spacing, which the padding gives back. */
 export function Num({ children, size = 16, tone = 'text', style, ...props }: TextProps & { children: React.ReactNode; size?: number; tone?: Tone }) {
-  return <T maxFontSizeMultiplier={1.2} {...props} weight="mono" size={size} tone={tone} style={[{ letterSpacing: size * -0.05, fontVariant: ['tabular-nums'] }, style]}>{children}</T>
+  return <T maxFontSizeMultiplier={1.2} {...props} weight="mono" size={size} tone={tone} style={[{ letterSpacing: size * -0.05, paddingRight: size * 0.05, fontVariant: ['tabular-nums'] }, style]}>{children}</T>
 }
 
 export function Row({ children, style, gap = 8, ...props }: ViewProps & { gap?: number }) {

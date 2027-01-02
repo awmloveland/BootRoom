@@ -29,7 +29,7 @@ export function FullTime({ week, facts, onShare, onShareChampion, onClose }: {
       <View style={{ position: 'absolute', top, left: 16, zIndex: 1 }}><RoundButton icon="x" label="Close" onPress={onClose} /></View>
       <View accessible accessibilityLiveRegion="polite" style={s.middle}>
         <Label size={13} track={0.14}>{`Full time · Week ${week.week}`}</Label>
-        {decided && <Num size={124} tone="lime" maxFontSizeMultiplier={1} style={{ lineHeight: 140, letterSpacing: -11 }}>{`+${margin}`}</Num>}
+        {decided && <Num size={124} tone="lime" maxFontSizeMultiplier={1} style={{ lineHeight: 140, letterSpacing: -11, paddingRight: 11 }}>{`+${margin}`}</Num>}
         <H size={decided ? 28 : 40} tone={week.winner === 'teamA' ? 'skyLight' : week.winner === 'teamB' ? 'violetLight' : 'text'}>{headline}</H>
         {week.winner && <View style={{ width: 240, marginTop: 14 }}><SplitBar height={12} gap={2} parts={[{ value: width, tint: color.sky }, { value: 100 - width, tint: color.violet }]} /></View>}
       </View>
