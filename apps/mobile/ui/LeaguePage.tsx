@@ -12,15 +12,17 @@ import { StartLeagueBanner } from '~/ui/StartLeagueBanner'
 
 export type { LeagueView } from '~/providers/LeagueProvider'
 
-type Props = Pick<PageProps, 'tabs' | 'gap' | 'scrollRef' | 'back' | 'meta'> & {
+type Props = Pick<PageProps, 'tabs' | 'gap' | 'scrollRef' | 'back' | 'meta' | 'lead'> & {
   /** Left out on Overview, which is named after the league. */
   title?: string
   /** Whether the next game bar floats over this page for admins. */
   bar?: boolean
+  /** A page with a back button may have one round button of its own. */
+  action?: React.ReactNode
   children: (league: LeagueView) => React.ReactNode
 }
 
-export function LeaguePage({ title, bar = true, back, children, ...page }: Props) {
+export function LeaguePage({ title, bar = true, back, action, children, ...page }: Props) {
   const { userId } = useAuth()
   const { view, error, refreshing, refresh } = useLeague()
   const { leagues, name, reload } = useNav()
@@ -51,13 +53,13 @@ export function LeaguePage({ title, bar = true, back, children, ...page }: Props
       refreshing={refreshing}
       onRefresh={refresh}
       clearance={clearance}
-      rightCount={back || !userId ? 0 : view?.isAdmin ? 2 : 1}
+      rightCount={back ? (action ? 1 : 0) : !userId ? 0 : view?.isAdmin ? 2 : 1}
       right={!back && userId ? (
         <>
           {view?.isAdmin && <RoundButton icon="settings" badge={pending} label={pending ? `League settings, ${pending} waiting` : 'League settings'} onPress={() => router.push(`/${view.league.slug}/settings`)} />}
           <RoundButton initials={getInitials(name)} label="Your account" onPress={account} />
         </>
-      ) : undefined}
+      ) : action}
     >
       {view ? (
         <>

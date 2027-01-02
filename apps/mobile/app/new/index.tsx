@@ -26,7 +26,8 @@ export default function NewLeague() {
     return (
       <Page title="Start a league" back>
         <T tone="muted">You need an account to run a league. It takes a minute.</T>
-        <Button title="Log in or sign up" onPress={() => router.push('/sign-in')} />
+        <Button title="Create an account" onPress={() => router.push('/sign-in?new=1')} />
+        <Button kind="outline" title="I already have an account" onPress={() => router.push('/sign-in')} />
       </Page>
     )
   }

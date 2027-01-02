@@ -3,8 +3,8 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { alpha, Avatar, color, H, Icon, Label, Num, Panel, radius, Row, T } from '~/ui'
-import { CornerLight, TallButton } from '~/ui/Brand'
+import { alpha, Avatar, Button, color, H, Icon, Label, Num, Panel, radius, Row, T } from '~/ui'
+import { CornerLight } from '~/ui/Brand'
 import { useHeaderTop } from '~/ui/Page'
 import { TableHead, TableRows } from '~/ui/QuarterTable'
 import { FaceOff } from '~/ui/TeamList'
@@ -55,7 +55,7 @@ export default function Onboarding() {
           <H size={35} maxFontSizeMultiplier={1.15} style={{ lineHeight: 37, letterSpacing: -1.4 }}>{step.title}</H>
           <T size={16.5} tone="muted" style={{ lineHeight: 24, minHeight: 48, marginTop: 11, marginBottom: 24 }}>{step.text}</T>
         </View>
-        <TallButton title={last ? 'Choose how to start' : 'Next'} arrow onPress={last ? choose : () => setAt(at + 1)} />
+        <Button title={last ? 'Choose how to start' : 'Next'} onPress={last ? choose : () => setAt(at + 1)} />
       </ScrollView>
     </View>
   )
@@ -96,7 +96,7 @@ function Results() {
         <View style={{ marginTop: 14 }}><SplitBar height={9} parts={[{ value: 64, tint: color.sky }, { value: 36, tint: color.violet }]} /></View>
       </View>
       <View style={{ position: 'absolute', left: 34, right: 20, top: 128 }}>
-        <Panel title="Q2 table" right="3 games left" style={s.shadow}><TableHead /><TableRows rows={TABLE} highlight="Jamie Ellis" /></Panel>
+        <Panel title="Q2 table" right="3 games left" style={s.shadow}><TableHead /><TableRows rows={TABLE} me={null} highlight="Jamie Ellis" /></Panel>
       </View>
       <Row gap={13} style={[s.card, s.champion]}>
         <View style={s.trophy}><Icon name="trophy" size={21} tint={color.lime} /></View>

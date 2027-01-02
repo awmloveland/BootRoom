@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Animated, Easing, StyleSheet, useAnimatedValue, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, Ellipse, G, LinearGradient, Path, Stop } from 'react-native-svg'
-import { color, H, Label, Num, Row, T } from '~/ui'
-import { CornerLight, Logo, TallButton } from '~/ui/Brand'
+import { Button, color, H, Label, Num, Row, T } from '~/ui'
+import { CornerLight, Logo } from '~/ui/Brand'
 import { Frost } from '~/ui/Page'
 
 const BALL = 112
@@ -48,8 +48,8 @@ export function Welcome({ ready }: { ready: boolean }) {
         <View style={{ paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 12 }}>
           <H size={40} maxFontSizeMultiplier={1.15} style={{ lineHeight: 41, letterSpacing: -1.8 }}>{'Results, stats\nand fair teams.'}</H>
           <T size={16} tone="muted" style={{ marginTop: 11, marginBottom: 20 }}>For your weekly game. Free while in beta.</T>
-          <TallButton title="Get started" arrow onPress={() => router.push('/onboarding')} />
-          <TallButton title="I already have an account" outline onPress={() => router.push('/sign-in')} style={{ marginTop: 10 }} />
+          <Button title="Get started" onPress={() => router.push('/onboarding')} />
+          <Button title="I already have an account" kind="outline" onPress={() => router.push('/sign-in')} style={{ marginTop: 10 }} />
         </View>
       </Animated.View>
 

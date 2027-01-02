@@ -1,6 +1,7 @@
 // The three ways in. Each returns an error to show, or null on success. A
 // cancelled Apple or Google sheet is not an error worth showing.
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import * as AppleAuthentication from 'expo-apple-authentication'
 import * as Crypto from 'expo-crypto'
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '../env'
@@ -11,15 +12,28 @@ async function createProfile(): Promise<string | null> {
   return error ? `Profile setup failed: ${error.message}` : null
 }
 
-/** Logs in, or makes an account for an email we have not seen, so nobody has to know which they need. */
-export async function sendCode(email: string): Promise<string | null> {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
-  return error?.message ?? null
+const NO_ACCOUNT = /user.not.found|no user|signups not allowed/i
+
+/**
+ * Sends a code to log in with, or with a name to make an account with. Like the
+ * website (lib/supabase/otp.ts), logging in never says that an email has no account.
+ */
+export async function sendCode(email: string, name?: { first: string; last: string }): Promise<string | null> {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: name
+      ? { shouldCreateUser: true, data: { first_name: name.first, last_name: name.last, display_name: `${name.first} ${name.last}`.trim() } }
+      : { shouldCreateUser: false },
+  })
+  return error && (name || !NO_ACCOUNT.test(error.message)) ? error.message : null
 }
+
+export const WRONG_CODE = 'That code is wrong or has run out. Try it again, or send a new one.'
 
 export async function verifyCode(email: string, code: string): Promise<string | null> {
   const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
-  return error ? 'Invalid or expired code. Try sending a new one.' : createProfile()
+  if (error) return isAuthRetryableFetchError(error) ? 'No connection. Check your signal and try again.' : WRONG_CODE
+  return createProfile()
 }
 
 export async function signInWithPassword(email: string, password: string): Promise<string | null> {

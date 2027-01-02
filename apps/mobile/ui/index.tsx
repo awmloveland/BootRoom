@@ -2,10 +2,10 @@
 import { getInitials } from '@/lib/utils'
 import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet,
-  Text, TextInput, View, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  Text, TextInput, View, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps, type ViewStyle,
 } from 'react-native'
 import { Fragment, useState } from 'react'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import { alpha, color, font, radius } from './theme'
 
 export { alpha, cardShadow, color, font, radius } from './theme'
@@ -44,8 +44,8 @@ export function Num({ children, size = 16, tone = 'text', style, ...props }: Tex
   return <T maxFontSizeMultiplier={1.2} {...props} weight="mono" size={size} tone={tone} style={[{ letterSpacing: size * -0.05, fontVariant: ['tabular-nums'] }, style]}>{children}</T>
 }
 
-export function Row({ children, style, gap = 8 }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
-  return <View style={[s.row, { gap }, style]}>{children}</View>
+export function Row({ children, style, gap = 8, ...props }: ViewProps & { gap?: number }) {
+  return <View {...props} style={[s.row, { gap }, style]}>{children}</View>
 }
 
 export function Card({ children, style, onPress, label }:
@@ -58,14 +58,14 @@ export function Card({ children, style, onPress, label }:
   )
 }
 
-/** A card with a darker title band. Its children run edge to edge. */
+/** The website's card: a small title on a darker band. Its children run edge to edge. */
 export function Panel({ title, right, children, style }: { title?: string; right?: React.ReactNode; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[s.card, style]}>
       {title ? (
         <View style={s.band}>
-          <H style={{ flexShrink: 1 }}>{title}</H>
-          {typeof right === 'string' ? <Label size={11}>{right}</Label> : right}
+          <Label accessibilityRole="header" track={0.14} style={{ flexShrink: 1 }}>{title}</Label>
+          {typeof right === 'string' ? <Label size={10} tone="faint">{right}</Label> : right}
         </View>
       ) : null}
       {children}
@@ -73,11 +73,11 @@ export function Panel({ title, right, children, style }: { title?: string; right
   )
 }
 
-/** One line of a list inside a Panel. The first one under a title band has no rule above it. */
-export function ListRow({ title, sub, subTone = 'muted', left, right, onPress, label, line = true, chevron = !!onPress, minHeight = 58, style }: {
+/** One line of a list inside a Panel, or with `card` a card of its own. The first one under a title band has no rule above it. */
+export function ListRow({ title, sub, subTone = 'muted', left, right, onPress, label, line = true, card, chevron = !!onPress, minHeight = card ? 64 : 58, style }: {
   title: React.ReactNode; sub?: React.ReactNode; subTone?: Tone; left?: React.ReactNode; right?: React.ReactNode; onPress?: () => void
   /** Read out in place of the row's text. */
-  label?: string; line?: boolean; chevron?: boolean; minHeight?: number; style?: StyleProp<ViewStyle>
+  label?: string; line?: boolean; card?: boolean; chevron?: boolean; minHeight?: number; style?: StyleProp<ViewStyle>
 }) {
   const body = (
     <>
@@ -90,7 +90,7 @@ export function ListRow({ title, sub, subTone = 'muted', left, right, onPress, l
       {chevron && <Chevron />}
     </>
   )
-  const look = [s.listRow, { minHeight }, line && s.line, style]
+  const look = [s.listRow, { minHeight }, card ? s.rowCard : line && s.line, style]
   if (!onPress) return <View style={look}>{body}</View>
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [look, pressed && { backgroundColor: color.surface2 }]}>{body}</Pressable>
 }
@@ -107,39 +107,50 @@ export function Avatar({ name, size = 42, lime }: { name: string; size?: number;
 }
 
 type Kind = 'primary' | 'outline' | 'violet' | 'link' | 'danger'
-const BUTTON_TEXT: Record<Kind, Tone> = { primary: 'skyInk', outline: 'text3', violet: 'skyInk', link: 'sky', danger: 'redLight' }
+const BUTTON_TEXT: Record<Kind, Tone> = { primary: 'skyInk', outline: 'text', violet: 'skyInk', link: 'sky', danger: 'redText' }
+const PRESSED: Record<Kind, ViewStyle> = {
+  primary: { backgroundColor: color.skyPressed }, violet: { backgroundColor: color.violetPressed }, outline: { backgroundColor: color.surface3 },
+  danger: { backgroundColor: alpha(color.red, 20) }, link: { opacity: 0.6 },
+}
 
-/** 48 high, or 44 when `small`. `link` and `danger` are words alone. */
-export function Button({ title, onPress, kind = 'primary', disabled, busy, small, icon, label, style }: {
+/**
+ * The one set of buttons. 52 high for what a page is for, 44 when `small`, inside cards and rows.
+ * `outline` is the second choice, `danger` is hard to undo, `link` is words alone, and `violet` only ever joins a league with an invite.
+ */
+export function Button({ title, onPress, kind = 'primary', disabled, busy, busyTitle, small, icon, label, style }: {
   title: string; onPress: () => void; kind?: Kind
-  disabled?: boolean; busy?: boolean; small?: boolean; icon?: React.ReactNode
+  disabled?: boolean; busy?: boolean; small?: boolean; icon?: IconName
+  /** What it says while `busy`, such as 'Sending your code'. */
+  busyTitle?: string
   /** Read out in place of the title. */
   label?: string; style?: StyleProp<ViewStyle>
 }) {
-  const off = disabled || busy
-  const tone = BUTTON_TEXT[kind]
+  const solid = kind === 'primary' || kind === 'violet'
+  const off = disabled && !busy
+  const tone: Tone = off && solid ? 'skyOffInk' : BUTTON_TEXT[kind]
+  // A small button keeps its words under the spinner, so it never changes width.
+  const covered = busy && small
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label ?? title}
-      accessibilityState={{ disabled: off, busy }}
-      disabled={off}
+      accessibilityLabel={(busy && busyTitle) || label || title}
+      accessibilityState={{ disabled: disabled || busy, busy }}
+      disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => [s.button, small && s.small, s[kind], off && s.off, pressed && s.pressed, style]}
+      style={({ pressed }) => [s.button, small && s.small, s[kind], off && (solid ? s.offSolid : s.off), pressed && [PRESSED[kind], s.pressed], style]}
     >
-      {/* The words keep their place under the spinner, so the button never changes width. */}
-      <View style={[s.label, busy && { opacity: 0 }]}>
-        {icon}
-        <T weight="heading" size={small ? 14.5 : 16} tone={tone} center maxFontSizeMultiplier={1.3} style={{ letterSpacing: -0.15, flexShrink: 1 }}>{title}</T>
+      <View style={[s.label, covered && { opacity: 0 }]}>
+        {busy && !small ? <ActivityIndicator size="small" color={color[tone]} /> : icon && <Icon name={icon} size={small ? 18 : 20} tint={color[tone]} stroke={2.2} />}
+        <T weight={kind === 'link' ? 'medium' : 'heading'} size={small ? 14.5 : 17} tone={tone} center maxFontSizeMultiplier={1.3} style={{ letterSpacing: kind === 'link' ? 0 : -0.15, flexShrink: 1 }}>{(busy && !small && busyTitle) || title}</T>
       </View>
-      {busy && <ActivityIndicator color={color[tone]} style={StyleSheet.absoluteFill} />}
+      {covered && <ActivityIndicator color={color[tone]} style={StyleSheet.absoluteFill} />}
     </Pressable>
   )
 }
 
 /** The share button everywhere: the box with an arrow out of its top. */
 export function ShareButton({ title = 'Share', kind = 'outline', small = true, ...props }: Omit<React.ComponentProps<typeof Button>, 'icon' | 'title'> & { title?: string }) {
-  return <Button {...props} title={title} kind={kind} small={small} icon={<Icon name="share" size={18} tint={color[BUTTON_TEXT[kind]]} stroke={2.2} />} />
+  return <Button {...props} title={title} kind={kind} small={small} icon="share" />
 }
 
 export function Field({ label, style, onFocus, onBlur, grow = true, ...props }: TextInputProps & { label?: string; grow?: boolean }) {
@@ -161,7 +172,7 @@ export function Field({ label, style, onFocus, onBlur, grow = true, ...props }: 
   )
 }
 
-interface Options<V extends string> { options: { value: V; label: string; disabled?: boolean }[]; value: V | ''; onChange: (value: V) => void }
+interface Options<V extends string> { options: { value: V; label: string; disabled?: boolean; icon?: IconName; spoken?: string }[]; value: V | ''; onChange: (value: V) => void }
 
 /** Round pills where one is picked: years, sort orders, groups. They scroll out to the edges of the page. */
 export function Chips<V extends string>({ options, value, onChange }: Options<V>) {
@@ -170,8 +181,9 @@ export function Chips<V extends string>({ options, value, onChange }: Options<V>
       {options.map((o) => {
         const on = o.value === value
         return (
-          <Pressable key={o.value} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} hitSlop={{ top: 5, bottom: 5 }} style={[s.chip, on && s.chipOn]}>
+          <Pressable key={o.value} accessibilityRole="button" accessibilityLabel={o.spoken} accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} hitSlop={{ top: 5, bottom: 5 }} style={[s.chip, on && s.chipOn]}>
             <Label size={11.5} track={0.08} tone={on ? 'skyLight' : 'muted'}>{o.label}</Label>
+            {o.icon && <Icon name={o.icon} size={13} tint={color.skyLight} stroke={2.4} />}
           </Pressable>
         )
       })}
@@ -258,23 +270,25 @@ const s = StyleSheet.create({
   card: { backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   cardBody: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
   pressedCard: { borderColor: color.borderActive },
-  band: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 43, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.border },
+  band: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 38, paddingHorizontal: 16, paddingVertical: 6, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.borderSoft },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   line: { borderTopWidth: 1, borderColor: color.borderSoft },
+  rowCard: { paddingHorizontal: 14, borderWidth: 1, borderColor: color.border, borderRadius: radius.tile, backgroundColor: color.surface },
   avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.borderStrong, backgroundColor: alpha(color.sky, 10) },
-  button: { minHeight: 48, borderRadius: radius.control, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
+  button: { minHeight: 52, borderRadius: radius.tile, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
   label: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  small: { minHeight: 44 },
-  primary: { backgroundColor: color.sky, boxShadow: '0 8px 22px rgba(56,189,248,.2)' },
+  small: { minHeight: 44, borderRadius: radius.control, paddingHorizontal: 14 },
+  primary: { backgroundColor: color.sky },
   outline: { borderColor: color.borderStrong, backgroundColor: color.surface },
   violet: { backgroundColor: color.violet },
   link: {},
-  danger: {},
+  danger: { borderColor: alpha(color.red, 45), backgroundColor: alpha(color.red, 10) },
   off: { opacity: 0.5 },
-  pressed: { opacity: 0.75 },
+  offSolid: { backgroundColor: color.skyOff },
+  pressed: { transform: [{ scale: 0.98 }] },
   field: { minHeight: 48, backgroundColor: color.surface2, borderColor: color.borderStrong, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 10, color: color.text, fontSize: 16, fontFamily: font.body },
   multiline: { minHeight: 96, paddingTop: 13, textAlignVertical: 'top' },
-  chip: { height: 34, justifyContent: 'center', borderRadius: 17, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface, paddingHorizontal: 14 },
+  chip: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 17, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface, paddingHorizontal: 14 },
   chipOn: { borderColor: alpha(color.sky, 50), backgroundColor: '#0c2133' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', margin: -4 },
   choice: { padding: 4, minWidth: 0 },

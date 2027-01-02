@@ -61,7 +61,7 @@ function Squad({ builder, players, game, onClose }: Props) {
             {missing > 0 && <T size={13} tone="muted">{`${missing} more needed`}</T>}
           </View>
           <Button title="Make fair teams" disabled={missing > 0} onPress={builder.runAutoPick} style={{ width: 230 }}
-            icon={<Icon name="shuffle" size={18} tint={color.skyInk} stroke={2.2} />} />
+            icon="shuffle" />
         </Row>
       )}
     >
@@ -155,7 +155,7 @@ function FairTeams({ builder, game, me, onSave }: Props) {
         </View>
         <Row style={s.actions}>
           <Button small kind="outline" title={`Shuffle teams (${builder.suggestionIndex + 1}/${autoPickResult!.suggestions.length})`} style={{ flex: 1 }} onPress={builder.shuffle}
-            disabled={autoPickResult!.suggestions.length < 2} icon={<Icon name="shuffle" size={17} tint={color.text3} stroke={2.1} />} />
+            disabled={autoPickResult!.suggestions.length < 2} icon="shuffle" />
           {builder.isManuallyEdited && <Button small kind="outline" title="Undo swaps" onPress={builder.rebalance} />}
         </Row>
       </View>
@@ -229,6 +229,6 @@ const s = StyleSheet.create({
   add: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 62, paddingLeft: 16 },
   team: { letterSpacing: 0.52, textTransform: 'uppercase' },
   names: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  card: { borderWidth: 1, borderColor: alpha(color.sky, 45), borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden' },
+  card: { borderWidth: 1, borderColor: color.borderActive, borderRadius: radius.card, backgroundColor: color.surface3, overflow: 'hidden' },
   actions: { borderTopWidth: 1, borderColor: color.border, backgroundColor: alpha(color.sky, 6), paddingHorizontal: 16, paddingVertical: 11 },
 })

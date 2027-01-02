@@ -3,16 +3,18 @@ import { type Tabs, useSegments } from 'expo-router'
 import type { ComponentProps } from 'react'
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { gameDay } from '~/lib/when'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { shortGameDay } from '~/lib/when'
 import { useNextGame } from '~/providers/GameProvider'
 import { useLeague } from '~/providers/LeagueProvider'
-import { Button, color, H, Icon, type IconName, Label, T } from '~/ui'
+import { color, H, Icon, type IconName, T } from '~/ui'
+import { NextGameAction } from '~/ui/NextGameCard'
 import { Fade, Frost } from '~/ui/Page'
 
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
 const HEIGHT = 62
-const NEXT = 60
+const NEXT = 48
 const GAP = 8
 
 const TABS: { route: string; title: string; icon: IconName; admin?: boolean; also?: string }[] = [
@@ -37,14 +39,14 @@ export function LeagueTabBar({ state, emitter, navigateToTab }: BarProps) {
   const { fontScale } = useWindowDimensions()
   const bottom = useBarBottom()
   const open = state.routes[state.index]
-  // Inside Results, a match page is pushed on top of the list.
-  const nested = (useSegments() as string[]).includes('[week]')
+  // A match or a player's page is pushed on top of its list.
+  const nested = (useSegments() as string[]).some((part) => part === '[week]' || part === '[player]')
   const showNext = !!view?.isAdmin && !NO_NEXT_GAME.includes(open.name) && !nested
   const fade = bottom + HEIGHT + (showNext ? NEXT + GAP : 0) + 24
 
   return (
     <View pointerEvents="box-none" style={s.holder}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: fade }}><Fade up height={fade} hold={0.3} from={0.96} /></View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: fade }}><Fade up height={fade} from={0.6} /></View>
       {showNext && <NextGameBar />}
       <View accessibilityRole="tablist" style={[s.bar, { marginBottom: bottom }]}>
         <Glass radius={HEIGHT / 2} />
@@ -75,35 +77,43 @@ export function LeagueTabBar({ state, emitter, navigateToTab }: BarProps) {
   )
 }
 
+/** See-through glass: what scrolls beneath shows, blurred, with light along the top edge. */
 function Glass({ radius }: { radius: number }) {
-  return <View pointerEvents="none" style={[s.glass, { borderRadius: radius }]}><Frost intensity={38} /><View style={[StyleSheet.absoluteFill, { backgroundColor: color.surface2, opacity: Platform.OS === 'android' ? 0.98 : 0.72 }]} /></View>
+  return (
+    <View pointerEvents="none" style={[s.glass, { borderRadius: radius }]}>
+      <Frost intensity={30} />
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#fff" stopOpacity={0.1} />
+            <Stop offset="1" stopColor="#fff" stopOpacity={0.03} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#sheen)" />
+      </Svg>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, boxShadow: 'inset 0 1px 0 rgba(255,255,255,.13)' }]} />
+    </View>
+  )
 }
-
-const STATE = { none: 'No teams', set: 'Teams set', played: 'Result needed', cancelled: 'Cancelled' }
 
 function NextGameBar() {
   const game = useNextGame()
   if (!game) return null
-  const action = game.state === 'none' ? { title: 'Pick teams', onPress: game.pickTeams }
-    : game.state === 'set' ? { title: 'Edit teams', onPress: game.pickTeams }
-    : game.state === 'played' ? { title: 'Enter result', onPress: () => game.enterResult() }
-    : game.reactivate && { title: 'Put it back on', onPress: game.reactivate }
   return (
     <View style={s.next}>
       <Glass radius={NEXT / 2} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <H header={false} size={15} numberOfLines={1} maxFontSizeMultiplier={1.2}>{gameDay(game.date, game.kickoff)}</H>
-        <Label size={10} tone={game.error ? 'redLight' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={1.2}>{game.error ?? `Week ${game.week} · ${STATE[game.state]}`}</Label>
-      </View>
-      {action && <Button small kind={game.state === 'set' || game.state === 'cancelled' ? 'outline' : 'primary'} title={action.title} busy={game.busy} onPress={action.onPress} style={{ borderRadius: 22, paddingHorizontal: 16 }} />}
+      <H header={false} size={15} maxFontSizeMultiplier={1.2}>{`Week ${game.week}`}</H>
+      <T tone={game.error ? 'redLight' : 'text'} numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flex: 1, opacity: game.error ? 1 : 0.7 }}>{game.error ?? shortGameDay(game.date, game.kickoff)}</T>
+      <NextGameAction />
     </View>
   )
 }
 
 const s = StyleSheet.create({
   holder: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
-  bar: { height: HEIGHT, flexDirection: 'row', padding: 4, borderRadius: HEIGHT / 2, boxShadow: '0 12px 30px rgba(0,0,0,.45)' },
-  glass: { ...StyleSheet.absoluteFill, overflow: 'hidden', borderWidth: 1, borderColor: color.borderActive },
+  bar: { height: HEIGHT, flexDirection: 'row', padding: 4, borderRadius: HEIGHT / 2, boxShadow: '0 10px 30px rgba(0,0,0,.34)' },
+  /** Android has no blur, so its bars are nearly solid. */
+  glass: { ...StyleSheet.absoluteFill, overflow: 'hidden', backgroundColor: Platform.OS === 'android' ? 'rgba(22,33,52,.96)' : 'rgba(22,33,52,.2)' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: (HEIGHT - 8) / 2 },
-  next: { height: NEXT, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: GAP, paddingLeft: 19, paddingRight: 8, borderRadius: NEXT / 2 },
+  next: { height: NEXT, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: GAP, paddingLeft: 17, paddingRight: 18, borderRadius: NEXT / 2, boxShadow: '0 10px 30px rgba(0,0,0,.34)' },
 })

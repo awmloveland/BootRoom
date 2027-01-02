@@ -1,7 +1,9 @@
-// What the pages before a league share: the coloured light at the top, the name, and the tall buttons.
-import { Image, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native'
+// What the pages before a league share: the coloured light at the top, the name, and their layout.
+import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg'
-import { color, H, Icon, Row, T } from '~/ui'
+import { color, H, Row } from '~/ui'
+import { goBack, RoundButton, useHeaderTop } from '~/ui/Page'
 
 /** Sky light in one top corner and violet in the other. */
 export function CornerLight() {
@@ -37,18 +39,25 @@ export function Brand({ size = 28 }: { size?: number }) {
   )
 }
 
-/** The one thing to do next, or the quieter way round it. */
-export function TallButton({ title, onPress, outline, arrow, style }: { title: string; onPress: () => void; outline?: boolean; arrow?: boolean; style?: StyleProp<ViewStyle> }) {
+/** A page before any league: the name between a back button and `right`, a big title, and `footer` held at the bottom. */
+export function FrontPage({ title, back = true, right, children, footer }: {
+  title: string; back?: boolean | (() => void); right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode
+}) {
+  const insets = useSafeAreaInsets()
+  const top = useHeaderTop()
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.tall, outline ? s.outline : s.solid, pressed && { opacity: 0.8 }, style]}>
-      <T weight="heading" size={17} tone={outline ? 'text' : 'skyInk'} maxFontSizeMultiplier={1.3} style={{ letterSpacing: -0.17 }}>{title}</T>
-      {arrow && <Icon name="arrow-right" size={20} tint={color.skyInk} stroke={2.3} />}
-    </Pressable>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.bg }}>
+      <ScrollView keyboardShouldPersistTaps="handled" alwaysBounceVertical={false} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 4 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}><CornerLight /></View>
+        <View style={{ height: 44, marginTop: top, alignItems: 'center', justifyContent: 'center' }}>
+          {back ? <View style={{ position: 'absolute', left: 0 }}><RoundButton icon="chevron-left" label="Back" onPress={typeof back === 'function' ? back : goBack} /></View> : null}
+          <Brand />
+          {right ? <View style={{ position: 'absolute', right: 0 }}>{right}</View> : null}
+        </View>
+        <H size={34} maxFontSizeMultiplier={1.2} style={{ lineHeight: 36, letterSpacing: -1.36, marginTop: 26 }}>{title}</H>
+        {children}
+        {footer ? <><View style={{ flex: 1, minHeight: 20 }} />{footer}</> : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   )
 }
-
-const s = StyleSheet.create({
-  tall: { minHeight: 56, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
-  solid: { backgroundColor: color.sky, experimental_backgroundImage: 'linear-gradient(180deg, #7dd3fc, #38bdf8 55%)', boxShadow: '0 12px 30px rgba(56,189,248,.32)' },
-  outline: { borderWidth: 1.5, borderColor: '#3b5f8f', backgroundColor: 'rgba(12,23,40,.9)' },
-})

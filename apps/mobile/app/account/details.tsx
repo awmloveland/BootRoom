@@ -70,7 +70,7 @@ export default function Details() {
       {!data ? <Pending error={loadError} onRetry={refresh} /> : (
         <>
           <Card style={{ gap: 14 }}>
-            <NameForm key={`${data.firstName} ${data.lastName}`} first={data.firstName} last={data.lastName} title="Save changes" onSaved={async () => { await reload(); setSaved(true) }} />
+            <NameForm key={`${data.firstName} ${data.lastName}`} first={data.firstName} last={data.lastName} small title="Save changes" onSaved={async () => { await reload(); setSaved(true) }} />
             {saved && <Notice tone="lime">Saved.</Notice>}
             <View style={{ gap: 4 }}>
               <Label>Email</Label>
@@ -86,7 +86,7 @@ export default function Details() {
           <Card style={{ gap: 4 }}>
             <H>Delete your account</H>
             <T tone="muted" style={{ lineHeight: 20 }}>Removes your account and everything linked to it. This can’t be undone.</T>
-            <Button kind="danger" small title="Delete account" busy={busy} onPress={confirmDelete} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+            <Button kind="danger" small title="Delete account" busy={busy} onPress={confirmDelete} style={{ marginTop: 10 }} />
           </Card>
           <Notice tone="redLight">{error}</Notice>
         </>

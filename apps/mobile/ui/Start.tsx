@@ -4,8 +4,7 @@ import { formatKickoffTime } from '@/lib/dates'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 import { useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg'
 import { api } from '~/lib/api'
 import { readPasted } from '~/lib/inviteLink'
@@ -14,53 +13,40 @@ import { supabase } from '~/lib/supabase'
 import { getInitials } from '@/lib/utils'
 import { useAuth } from '~/providers/AuthProvider'
 import { useNav } from '~/providers/NavProvider'
-import { alpha, Button, color, font, H, Icon, ListRow, Notice, Panel, Row, T } from '~/ui'
-import { Brand, CornerLight, TallButton } from '~/ui/Brand'
+import { alpha, Button, color, font, H, Icon, ListRow, Notice, Panel, radius, Row, T } from '~/ui'
+import { FrontPage } from '~/ui/Brand'
 import { Glow } from '~/ui/Glow'
-import { goBack, RoundButton, useHeaderTop } from '~/ui/Page'
+import { RoundButton } from '~/ui/Page'
 import { Badge } from '~/ui/Widget'
 
 interface Found { name: string; detail: string | null; go: () => void; verb: string }
 
 /** With `onAccount` this is home for someone signed in who has no league yet. */
 export function Start({ pending = [], onAccount }: { pending?: HomePendingLeague[]; onAccount?: () => void }) {
-  const insets = useSafeAreaInsets()
-  const top = useHeaderTop()
   const { userId } = useAuth()
   const { name } = useNav()
 
   function startLeague() {
     router.push('/new')
-    if (!userId) router.push('/sign-in')
+    if (!userId) router.push('/sign-in?new=1')
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 12 }}>
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}><CornerLight /></View>
-        <View style={{ height: 44, marginTop: top, alignItems: 'center', justifyContent: 'center' }}>
-          {onAccount ? null : <View style={{ position: 'absolute', left: 0 }}><RoundButton icon="chevron-left" label="Back" onPress={goBack} /></View>}
-          <Brand />
-          {onAccount ? <View style={{ position: 'absolute', right: 0 }}><RoundButton initials={getInitials(name)} label="Your account" onPress={onAccount} /></View> : null}
-        </View>
-        <H size={34} maxFontSizeMultiplier={1.2} style={{ lineHeight: 35, letterSpacing: -1.4, marginTop: 30 }}>How do you want to start?</H>
-
-        <View style={{ gap: 16, marginTop: 26, marginBottom: 24 }}>
-          {pending.length > 0 && (
-            <Panel title="Waiting to join">
-              {pending.map((l, i) => <ListRow key={l.id} line={i > 0} title={l.name} sub="An admin has to let you in." right={<Badge kind="warning">Waiting</Badge>} onPress={() => openLeague(l.slug)} />)}
-            </Panel>
-          )}
-          <Way tint={color.sky} title="I run a game" text="Set up your league, add your players and pick fair teams." picture={<PitchPicture />}>
-            <Button title="Start a league" onPress={startLeague} style={s.button} />
-          </Way>
-          <Invite />
-        </View>
-
-        <View style={{ flex: 1 }} />
-        {!userId && <TallButton title="I already have an account" outline onPress={() => router.push('/sign-in')} />}
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <FrontPage title="How do you want to start?" back={!onAccount}
+      right={onAccount && <RoundButton initials={getInitials(name)} label="Your account" onPress={onAccount} />}
+      footer={!userId && <Button kind="outline" title="I already have an account" onPress={() => router.push('/sign-in')} />}>
+      <View style={{ gap: 16, marginTop: 26 }}>
+        {pending.length > 0 && (
+          <Panel title="Waiting to join">
+            {pending.map((l, i) => <ListRow key={l.id} line={i > 0} title={l.name} sub="An admin has to let you in." right={<Badge kind="warning">Waiting</Badge>} onPress={() => openLeague(l.slug)} />)}
+          </Panel>
+        )}
+        <Way tint={color.sky} title="I run a game" text="Set up your league, add your players and pick fair teams." picture={<PitchPicture />}>
+          <Button small title="Start a league" onPress={startLeague} />
+        </Way>
+        <Invite />
+      </View>
+    </FrontPage>
   )
 }
 
@@ -112,7 +98,7 @@ function Invite() {
         go: () => {
           if (pasted.kind === 'league') return openLeague(slug)
           router.push(`/invite?token=${pasted.token}`)
-          if (!userId) router.push('/sign-in')
+          if (!userId) router.push('/sign-in?new=1')
         },
       })
     } catch (err) {
@@ -141,7 +127,7 @@ function Invite() {
               <Icon name="x" size={18} tint={color.muted} stroke={2.2} />
             </Pressable>
           </Row>
-          <Button kind="violet" title={`${found.verb} ${found.name}`} onPress={found.go} style={s.button} />
+          <Button kind="violet" title={`${found.verb} ${found.name}`} onPress={found.go} small />
         </View>
       </Way>
     )
@@ -153,7 +139,7 @@ function Invite() {
         <Row>
           <TextInput accessibilityLabel="Invite link" placeholder="Invite link" placeholderTextColor={color.faint} value={text} onChangeText={look} autoCapitalize="none" autoCorrect={false}
             keyboardType={Platform.OS === 'ios' ? 'url' : 'default'} keyboardAppearance="dark" selectionColor={color.violet} style={s.input} />
-          <Button kind="violet" title="Paste" busy={busy} icon={<Icon name="copy" size={17} tint={color.skyInk} stroke={2.2} />} onPress={paste} style={[s.button, { paddingHorizontal: 20 }]} />
+          <Button kind="violet" title="Paste" busy={busy} icon="copy" onPress={paste} small style={{ paddingHorizontal: 20 }} />
         </Row>
         {error ? <View><Notice tone="warning">{error}</Notice></View> : null}
       </View>
@@ -192,8 +178,7 @@ function InvitePicture() {
 
 const s = StyleSheet.create({
   way: { gap: 16, borderWidth: 1, borderRadius: 20, backgroundColor: color.surface, overflow: 'hidden', paddingHorizontal: 18, paddingTop: 20, paddingBottom: 18 },
-  button: { minHeight: 50, borderRadius: 12 },
-  input: { flex: 1, minWidth: 0, height: 50, borderWidth: 1, borderColor: '#4a4580', borderRadius: 12, backgroundColor: color.surface2, paddingHorizontal: 14, color: color.text, fontSize: 16, fontFamily: font.body },
+  input: { flex: 1, minWidth: 0, height: 44, borderWidth: 1, borderColor: '#4a4580', borderRadius: radius.control, backgroundColor: color.surface2, paddingHorizontal: 14, color: color.text, fontSize: 16, fontFamily: font.body },
   found: { borderWidth: 1, borderColor: '#4a4580', borderRadius: 12, backgroundColor: color.surface2, paddingVertical: 11, paddingLeft: 12, paddingRight: 4 },
   trophy: { width: 46, height: 46, borderRadius: 13, borderWidth: 1, borderColor: alpha(color.violet, 40), backgroundColor: alpha(color.violet, 12), alignItems: 'center', justifyContent: 'center' },
   clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

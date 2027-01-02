@@ -1,19 +1,24 @@
 // Everything about you rather than one league: your leagues, your details, and the way out.
 import type { AccountData, AppHome, HomeLeague } from '@/lib/appTypes'
-import { DAY_SHORT, daysAwayLabel, parseWeekDate } from '@/lib/dates'
+import { daysAwayLabel } from '@/lib/dates'
 import { ordinalSuffix } from '@/lib/standings'
+import type { PlayerClaim } from '@/lib/types'
 import { router } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
+import { api, errorText } from '~/lib/api'
 import { SITE_URL } from '~/lib/env'
 import { lastLeague, openLeague } from '~/lib/lastLeague'
 import { signOut, useSignedInOnly } from '~/lib/session'
 import { useApi } from '~/lib/useApi'
 import { useAuth } from '~/providers/AuthProvider'
-import { alpha, Avatar, Button, Chevron, color, H, Icon, type IconName, Label, ListRow, Num, Panel, Pending, radius, Row, ShareButton, T, type Tone } from '~/ui'
-import { FormCircles } from '~/ui/FormDots'
+import { Avatar, Button, Chevron, color, H, Icon, type IconName, Label, ListRow, Num, Panel, Pending, radius, Row, ShareButton, T, type Tone } from '~/ui'
+import { DateTile } from '~/ui/DateTile'
+import { FormLetters } from '~/ui/FormDots'
+import { Glow } from '~/ui/Glow'
 import { Page } from '~/ui/Page'
+import { PlayerPicker } from '~/ui/PlayerPicker'
 import { shareLeague } from '~/ui/share'
 import { Badge } from '~/ui/Widget'
 
@@ -30,7 +35,6 @@ export default function Account() {
   // The league you came from leads.
   const leagues = [...(home.data?.leagues ?? [])].sort((a, b) => Number(b.slug === here) - Number(a.slug === here))
   const rows: { icon: IconName; title: string; go: () => void }[] = [
-    { icon: 'user', title: 'Linked players', go: () => router.push('/account/players') },
     { icon: 'clipboard-list', title: 'Guides', go: () => router.push('/guides') },
     { icon: 'mail', title: 'Contact us', go: () => router.push('/contact') },
     { icon: 'shield', title: 'Privacy', go: () => WebBrowser.openBrowserAsync(`${SITE_URL}/privacy`) },
@@ -40,56 +44,46 @@ export default function Account() {
   return (
     <Page title="Your account" back level refreshing={home.refreshing || account.refreshing} onRefresh={() => { home.refresh(); account.refresh() }}>
       {account.data ? (
-        <Panel>
-          <ListRow line={false} minHeight={72} left={<Avatar name={name} size={46} />} title={name} sub={account.data.email}
-            right={<Button kind="link" small title="Edit" label="Edit your details" onPress={() => router.push('/account/details')} style={{ paddingHorizontal: 6 }} />} />
-        </Panel>
+        <ListRow card minHeight={72} left={<Avatar name={name} size={46} />} title={name} sub={account.data.email} label={`${name}, your details`} onPress={() => router.push('/account/details')} />
       ) : <Pending error={account.error} onRetry={account.refresh} />}
 
       {home.data ? (
         <View style={{ gap: 10 }}>
-          <Label size={11} accessibilityRole="header" style={{ margin: 4, marginBottom: 0 }}>Your leagues</Label>
-          {leagues.map((l) => <LeagueCard key={l.id} league={l} here={l.slug === here} />)}
+          <H size={17} style={{ marginTop: 6, marginHorizontal: 4 }}>Your leagues</H>
+          {leagues.map((l) => (
+            <LeagueCard key={l.id} league={l} here={l.slug === here} link={account.data && <PlayerLink leagueId={l.id} claim={account.data.claims[l.id]} reload={() => Promise.all([account.reload(), home.reload()])} />} />
+          ))}
           {home.data.pending.map((l) => (
             <Panel key={l.id}>
-              <ListRow line={false} minHeight={72} left={<View style={[s.tile, s.tileEmpty]}><Icon name="clock" size={20} tint={color.faint} /></View>}
+              <ListRow line={false} minHeight={72} left={<View style={{ width: 56, alignItems: 'center' }}><Icon name="clock" size={20} tint={color.faint} /></View>}
                 title={l.name} sub="An admin has to let you in." right={<Badge kind="warning">Waiting</Badge>} onPress={() => openLeague(l.slug)} />
             </Panel>
           ))}
-          <Panel>
-            <ListRow line={false} minHeight={60} left={<Icon name="plus" size={22} tint={color.sky} stroke={2.2} />} title="Create a league" sub="Takes a few minutes" onPress={() => router.push('/new')} />
-          </Panel>
         </View>
       ) : !account.error && home.error ? <Pending error={home.error} onRetry={home.refresh} /> : null}
 
+      <View style={s.run}>
+        <Glow spots={[{ tint: color.sky, opacity: 0.14, x: '0%', y: '0%', r: '60%' }, { tint: color.violet, opacity: 0.2, x: '100%', y: '0%', r: '60%' }]} />
+        <H size={18}>Run your own game?</H>
+        <T tone="muted">Fair teams, results and tables for your league.</T>
+        <Button small title="Create a league" icon="plus" onPress={() => router.push('/new')} style={{ marginTop: 10 }} />
+      </View>
+
       <Panel>
         {rows.map((r, i) => <ListRow key={r.title} line={i > 0} minHeight={52} left={<Icon name={r.icon} size={20} tint={color.sky} />} title={r.title} onPress={r.go} />)}
-        <ListRow minHeight={52} chevron={false} left={<Icon name="log-out" size={20} tint={color.muted} />} title={<H header={false} tone="muted">Log out</H>}
-          onPress={leaving ? undefined : () => { setLeaving(true); signOut().finally(() => setLeaving(false)) }} />
       </Panel>
+      <Button kind="danger" title="Log out" icon="log-out" busy={leaving} onPress={() => { setLeaving(true); signOut().finally(() => setLeaving(false)) }} />
     </Page>
-  )
-}
-
-function DateTile({ date, on }: { date: string | null; on: boolean }) {
-  if (!date) return <View style={[s.tile, s.tileEmpty]}><Label tone="ghost">TBC</Label></View>
-  const [day, month] = date.split(' ')
-  return (
-    <View style={[s.tile, { borderColor: on ? color.borderActive : color.border }]}>
-      <Label tone={on ? 'sky' : 'muted'} maxFontSizeMultiplier={1.1}>{DAY_SHORT[parseWeekDate(date).getDay()]}</Label>
-      <H header={false} size={23} maxFontSizeMultiplier={1.1}>{parseInt(day, 10)}</H>
-      <Label maxFontSizeMultiplier={1.1}>{month}</Label>
-    </View>
   )
 }
 
 const RESULT: Record<'W' | 'D' | 'L', Tone> = { W: 'skyLight', D: 'text3', L: 'redLight' }
 
-function LeagueCard({ league, here }: { league: HomeLeague; here: boolean }) {
+function LeagueCard({ league, here, link }: { league: HomeLeague; here: boolean; link: React.ReactNode }) {
   const { you, nextDate } = league
   const away = nextDate ? daysAwayLabel(nextDate) : null
   return (
-    <View style={[s.card, here && { borderColor: alpha(color.sky, 60) }]}>
+    <View style={s.card}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${league.name}${here ? ', you’re here' : ''}`} onPress={() => openLeague(league.slug)} style={({ pressed }) => pressed && { backgroundColor: color.surface2 }}>
         <Row gap={14} style={{ padding: 14 }}>
           <DateTile date={nextDate} on={here} />
@@ -108,13 +102,48 @@ function LeagueCard({ league, here }: { league: HomeLeague; here: boolean }) {
         {you ? (
           <Row gap={0} style={s.cells}>
             <Cell label={`${you.quarterLabel} table`}><Num>{you.position ? `${you.position}${ordinalSuffix(you.position)}` : '·'}</Num></Cell>
-            <Cell label="Your form" line><FormCircles form={you.form} size={15} /></Cell>
+            <Cell label="Your form" line><FormLetters form={you.form} size={13} /></Cell>
             <Cell label="Last game" line><Num tone={you.lastGame ? RESULT[you.lastGame.result] : 'ghost'} numberOfLines={1}>{you.lastGame?.label ?? '·'}</Num></Cell>
           </Row>
         ) : null}
       </Pressable>
+      {link}
       {here && <ShareButton label={`Share ${league.name}`} onPress={() => shareLeague(league.slug, league.name)} style={{ position: 'absolute', top: 14, right: 14 }} />}
     </View>
+  )
+}
+
+/** Which player you are in a league, and the way to say so. */
+function PlayerLink({ leagueId, claim, reload }: { leagueId: string; claim: PlayerClaim | undefined; reload: () => Promise<unknown> }) {
+  const [picking, setPicking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const linked = claim?.status === 'approved'
+  const waiting = claim?.status === 'pending'
+
+  async function run(path: string, method: string, body?: unknown) {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`/api/league/${leagueId}/player-claims${path}`, method, body)
+      await reload()
+    } catch (err) {
+      setError(errorText(err))
+    }
+    setBusy(false)
+  }
+
+  return (
+    <Row gap={12} style={s.link}>
+      <Icon name="user" size={18} tint={linked ? color.lime : waiting ? color.amber : color.faint} />
+      <T tone={error ? 'redLight' : 'muted'} style={{ flex: 1 }}>
+        {error ?? (linked ? <>You play as <T weight="medium" tone="text">{claim.admin_override_name ?? claim.player_name}</T></>
+          : waiting ? 'Waiting for an admin to agree' : claim ? 'An admin said no to your last request' : 'Not linked to a player')}
+      </T>
+      {waiting ? <Button small kind="outline" title="Cancel" label="Cancel your request" busy={busy} onPress={() => run(`/${claim.id}`, 'DELETE')} />
+        : !linked && <Button small title="Link player" busy={busy} onPress={() => setPicking(true)} />}
+      {picking && <PlayerPicker leagueId={leagueId} onClose={() => setPicking(false)} onPick={(name) => { setPicking(false); run('', 'POST', { player_name: name }) }} />}
+    </Row>
   )
 }
 
@@ -129,7 +158,7 @@ function Cell({ label, line, children }: { label: string; line?: boolean; childr
 
 const s = StyleSheet.create({
   card: { borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden' },
-  tile: { width: 56, minHeight: 54, gap: 3, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderWidth: 1, borderRadius: 8, backgroundColor: color.surface2 },
-  tileEmpty: { borderStyle: 'dashed', borderColor: color.borderStrong, backgroundColor: undefined },
+  run: { gap: 4, borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface3, overflow: 'hidden', padding: 16 },
+  link: { minHeight: 48, borderTopWidth: 1, borderColor: color.border, paddingHorizontal: 14, paddingVertical: 7 },
   cells: { alignItems: 'stretch', borderTopWidth: 1, borderColor: color.border, backgroundColor: color.surface2 },
 })

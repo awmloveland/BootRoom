@@ -4,7 +4,7 @@ import type { LeagueRecord } from '@/lib/types'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { alpha, cardShadow, Chips, color, H, Icon, Label, ListRow, Num, Panel, radius, Row, ShareButton, T } from '~/ui'
+import { cardShadow, Chips, color, H, Icon, Label, ListRow, Num, Panel, radius, Row, ShareButton, T } from '~/ui'
 import { Glow } from '~/ui/Glow'
 import { HonoursTabs } from '~/ui/HonoursTabs'
 import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
@@ -197,7 +197,7 @@ function TopFive({ record, note }: { record: LeagueRecord; note?: boolean }) {
 }
 
 const s = StyleSheet.create({
-  hero: { borderWidth: 1, borderColor: alpha(color.lime, 40), borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden', boxShadow: cardShadow },
+  hero: { borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden', boxShadow: cardShadow },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 8 },
   top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, borderTopWidth: 1, borderColor: color.borderSoft, backgroundColor: color.surface2 },
   circle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: color.sky, alignItems: 'center', justifyContent: 'center' },

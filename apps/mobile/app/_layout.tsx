@@ -43,7 +43,6 @@ export default function RootLayout() {
             <StatusBar style="light" />
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="index" options={{ animation: 'fade' }} />
-              <Stack.Screen name="sign-in" options={{ presentation: 'transparentModal', animation: 'fade' }} />
             </Stack>
           </NavProvider>
         </AuthProvider>

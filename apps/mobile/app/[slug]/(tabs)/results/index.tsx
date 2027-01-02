@@ -1,27 +1,27 @@
-import { getMonthKey, isPastDeadline } from '@/lib/dates'
+import { DAY_LONG, getMonthKey, isPastDeadline, parseWeekDate } from '@/lib/dates'
 import { buildQuarterShareText, quarterShareKey, withShareLink } from '@/lib/shareText'
 import { celebratedFrom, celebratedQuarterStartingAt, computeAllQuarters, crownedYearStartingAt, crownedYearsFrom } from '@/lib/sidebar-stats'
 import type { Week } from '@/lib/types'
 import { getLastSeason, getResultsSeasons, resolveSelectedYear } from '@/lib/utils'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { Button, Chips, Panel, T } from '~/ui'
+import { StyleSheet, View } from 'react-native'
+import { monthOf } from '~/lib/when'
+import { useNextGame } from '~/providers/GameProvider'
+import { Button, Chips, color, H, radius, Row, T } from '~/ui'
 import { QuarterCelebration, YearCelebration } from '~/ui/Celebration'
+import { DateTile } from '~/ui/DateTile'
 import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
-import { matchKey, matchPath, MatchRow } from '~/ui/MatchCard'
+import { matchKey, matchPath, MatchCard } from '~/ui/MatchCard'
 import { send } from '~/ui/share'
+import { RuleLabel } from '~/ui/Widget'
 
 export default function Results() {
-  return <LeaguePage title="Results">{(view) => <Body view={view} />}</LeaguePage>
-}
-
-const MONTHS: Record<string, string> = {
-  Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June',
-  Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December',
+  return <LeaguePage title="Results" gap={8}>{(view) => <Body view={view} />}</LeaguePage>
 }
 
 function Body({ view }: { view: LeagueView }) {
-  const { league, weeks, claim, isAdmin, share, dayIndex } = view
+  const { league, weeks, isAdmin, share, dayIndex } = view
   const [picked, setPicked] = useState<string | null>(null)
 
   // The website's links name a week as '?week=2025-14', which has a page of its own here.
@@ -44,12 +44,15 @@ function Body({ view }: { view: LeagueView }) {
   const lastSeason = year === seasons[0] ? getLastSeason(weeks, seasons, year) : null
   const lastCrowned = years.find((y) => String(y.year) === lastSeason)
 
+  const game = useNextGame()
+  const opens = game && game.date.endsWith(year) ? game.date : null
+
   const seasonsTab = (open: string) => () => router.navigate({ pathname: '/[slug]/honours', params: { slug: league.slug, open } })
   // A week with no teams has nothing to open, except for an admin putting it right.
   const openable = (w: Week) => isAdmin || w.teamA.length > 0
 
   // Months, broken where a champion was crowned.
-  const blocks: { key: string; before: ReactNode; month: string; weeks: Week[] }[] = []
+  const blocks: { key: string; before: ReactNode; divide: boolean; month: string; weeks: Week[] }[] = []
   list.forEach((week, i) => {
     const quarter = celebratedQuarterStartingAt(list, i, quarters)
     const crowned = crownedYearStartingAt(list, i, years)
@@ -59,7 +62,8 @@ function Body({ view }: { view: LeagueView }) {
       return
     }
     blocks.push({
-      key: matchKey(week), month: MONTHS[week.date.slice(3, 6)], weeks: [week],
+      key: matchKey(week), month: `${monthOf(week.date)} ${week.date.slice(-4)}`, weeks: [week],
+      divide: i > 0 && getMonthKey(week.date) !== getMonthKey(list[i - 1].date),
       before: (
         <>
           {crowned && <YearCelebration annual={crowned} onOpen={seasonsTab(String(crowned.year))} />}
@@ -80,18 +84,26 @@ function Body({ view }: { view: LeagueView }) {
 
   return (
     <>
-      {seasons.length > 1 && <Chips options={seasons.map((y) => ({ value: y, label: y }))} value={year} onChange={setPicked} />}
-      {list.length === 0 && <T tone="muted" center style={{ paddingVertical: 20 }}>{lastSeason ? `No ${year} results yet.` : 'No results yet.'}</T>}
-      {blocks.map((block) => (
+      {seasons.length > 1 && <View style={{ marginBottom: 4 }}><Chips options={seasons.map((y) => ({ value: y, label: y }))} value={year} onChange={setPicked} /></View>}
+      {lastSeason ? (
+        <Row gap={14} style={s.opening}>
+            <DateTile date={opens} on />
+            <View style={{ flex: 1, gap: 3 }}>
+              <H size={17}>{`${year} starts ${opens ? `on ${DAY_LONG[parseWeekDate(opens).getDay()]}` : 'soon'}`}</H>
+              <T tone="muted">The first result will show here.</T>
+            </View>
+          </Row>
+      ) : list.length === 0 && <T tone="muted" center style={{ paddingVertical: 20 }}>No results yet.</T>}
+      {blocks.map((block, i) => (
         <Fragment key={block.key}>
           {block.before}
-          <Panel title={block.month}>
-            {block.weeks.map((w) => <MatchRow key={w.id ?? matchKey(w)} week={w} me={claim.playerName} onPress={openable(w) ? () => router.push(matchPath(league.slug, w)) : undefined} />)}
-          </Panel>
+          {i > 0 && block.divide && <RuleLabel>{block.month}</RuleLabel>}
+          {block.weeks.map((w) => <MatchCard key={w.id ?? matchKey(w)} week={w} onPress={openable(w) ? () => router.push(matchPath(league.slug, w)) : undefined} />)}
         </Fragment>
       ))}
       {lastSeason && (
         <>
+          <RuleLabel>Last season</RuleLabel>
           {lastCrowned && <YearCelebration annual={lastCrowned} onOpen={seasonsTab(lastSeason)} />}
           <Button kind="outline" title={`See all ${lastSeason} results`} onPress={() => setPicked(lastSeason)} />
         </>
@@ -99,3 +111,7 @@ function Body({ view }: { view: LeagueView }) {
     </>
   )
 }
+
+const s = StyleSheet.create({
+  opening: { borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface, padding: 16 },
+})

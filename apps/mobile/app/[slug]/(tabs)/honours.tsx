@@ -1,114 +1,213 @@
-// Quarter and full year tables, one year at a time (components/HonoursSection.tsx on the website).
+// A card per season: its quarters and full year as tiles, and the open one's table (components/HonoursSection.tsx on the website).
 import { leagueNow } from '@/lib/dates'
 import { buildQuarterShareText, buildTableShareText, tableShareKey, withShareLink } from '@/lib/shareText'
 import {
-  computeAllQuarters, computeQuarterlyTable, getQuarterStanding, MIN_CROWNED_QUARTERS, MIN_QUARTER_GAMES, seasonTablesFrom,
-  type AnnualSummary, type HonoursYear, type QuarterAward, type QuarterlyEntry, type QuarterSummary, type SeasonTable,
+  computeAllQuarters, computeQuarterlyTable, getQuarterStanding, MIN_CROWNED_QUARTERS, MIN_QUARTER_GAMES, seasonTablesFrom, tableFor,
+  type AnnualSummary, type HonoursYear, type QuarterlyEntry, type QuarterlyTableResult, type QuarterSummary, type SeasonTable,
 } from '@/lib/sidebar-stats'
 import { compareStandings } from '@/lib/standings'
 import { useLocalSearchParams } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Button, Chips, color, H, Label, Panel, Row, ShareButton, T } from '~/ui'
-import { Glow } from '~/ui/Glow'
+import { longDate } from '~/lib/when'
+import { useNextGame } from '~/providers/GameProvider'
+import { Button, cardShadow, color, H, Label, radius, Row, ShareButton, T } from '~/ui'
+import { Medals } from '~/ui/Celebration'
 import { HonoursTabs } from '~/ui/HonoursTabs'
 import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
-import { TableHead, tableRows, TableRows } from '~/ui/QuarterTable'
+import type { ScrollHandle } from '~/ui/Page'
+import { QuarterProgress, TableHead, tableRows, TableRows } from '~/ui/QuarterTable'
 import { send } from '~/ui/share'
 import { SignInPrompt } from '~/ui/SignInPrompt'
+import { Badge, EmptyState } from '~/ui/Widget'
 
 const PAGE_SIZE = 10
 
 /** One quarter, or the whole year. */
 type SeasonView = 1 | 2 | 3 | 4 | 'year'
 const VIEWS: SeasonView[] = [1, 2, 3, 4, 'year']
-interface Picked { year: number; view: SeasonView }
+/** The open tile of each year. Null or missing keeps its card to the tiles. */
+type OpenViews = Record<number, SeasonView | null>
 
 export default function Seasons() {
+  const scroll = useRef<ScrollHandle>(null)
   return (
-    <LeaguePage title="Seasons" tabs={<HonoursTabs value="honours" />}>
-      {(view) => (view.tier === 'public' ? <SignInPrompt tab="Seasons" signedIn={view.isAuthenticated} /> : <Body league={view} />)}
+    <LeaguePage title="Seasons" tabs={<HonoursTabs value="honours" />} scrollRef={scroll}>
+      {(view) => (view.tier === 'public' ? <SignInPrompt tab="Seasons" signedIn={view.isAuthenticated} /> : <Body league={view} scroll={scroll} />)}
     </LeaguePage>
   )
 }
 
-const plural = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`
-
-/** The table most worth seeing in a year: the live quarter, else the latest with games, else the year. */
-function firstView(tables: SeasonTable[], year: number): SeasonView {
-  const quarters = tables.filter((t) => t.year === year && t.q !== null)
-  const open = quarters.find((t) => t.live && t.entries.some((e) => e.played > 0)) ?? quarters.sort((a, b) => b.q! - a.q!)[0]
-  return (open?.q as SeasonView | undefined) ?? 'year'
+/** The live quarter, or the last finished one until the live one has a game. */
+function firstOpen(years: HonoursYear[], live: QuarterlyTableResult): OpenViews {
+  const quarters = years.flatMap((y) => y.quarters)
+  const now = quarters.find((q) => q.status === 'in_progress')
+  const started = now && tableFor(live, now.year, now.q)?.allEntries.some((e) => e.played > 0)
+  const latest = quarters.filter((q) => q.status === 'completed').sort((a, b) => b.year - a.year || b.q - a.q)[0]
+  const open = started ? now : latest ?? now
+  return open ? { [open.year]: open.q as SeasonView } : {}
 }
 
-function Body({ league }: { league: LeagueView }) {
+function Body({ league, scroll }: { league: LeagueView; scroll: React.RefObject<ScrollHandle | null> }) {
   const { weeks, dayIndex } = league
   const now = leagueNow()
   const years = computeAllQuarters(weeks, now, dayIndex)
-  const tables = seasonTablesFrom(years, computeQuarterlyTable(weeks, now, dayIndex))
-  const [picked, setPicked] = useState<Picked | null>(null)
+  const live = computeQuarterlyTable(weeks, now, dayIndex)
+  const game = useNextGame()
+  const [views, setViews] = useState<OpenViews>({})
+  const [jump, setJump] = useState<number | null>(null)
+  const open = { ...firstOpen(years, live), ...views }
 
   // A champion card on Results opens its own table: '2025-4' for a quarter, '2025' for the year.
-  const { open } = useLocalSearchParams<{ open?: string }>()
+  const { open: linked } = useLocalSearchParams<{ open?: string }>()
   useEffect(() => {
-    if (!open) return
-    const [year, q] = open.split('-').map(Number)
-    setPicked({ year, view: (q as SeasonView) || 'year' })
-  }, [open])
+    if (!linked) return
+    const [year, q] = linked.split('-').map(Number)
+    setViews((v) => ({ ...v, [year]: (q as SeasonView) || 'year' }))
+    setJump(year)
+  }, [linked])
 
-  // Until the new year has a game, the last one is still the one to look at.
-  const latest = years.find((y) => tables.some((t) => t.year === y.year && t.entries.some((e) => e.played > 0))) ?? years[0]
-  if (!latest) return <T tone="muted" center style={{ paddingVertical: 48 }}>Tables start with your first game.</T>
-  const season = years.find((y) => y.year === picked?.year) ?? latest
-  const view = picked?.year === season.year ? picked.view : firstView(tables, season.year)
-
+  if (!weeks.some((w) => w.status === 'played')) return <T tone="muted" center style={{ paddingVertical: 48 }}>Tables start with your first game.</T>
   return (
     <>
-      <Chips options={years.map((y) => ({ value: String(y.year), label: String(y.year) }))} value={String(season.year)}
-        onChange={(y) => setPicked({ year: Number(y), view: firstView(tables, Number(y)) })} />
-      <SeasonCard key={`${season.year}-${view}`} season={season} tables={tables.filter((t) => t.year === season.year)} league={league} view={view} onView={(v) => setPicked({ year: season.year, view: v })} />
+      {years.map((season) => (
+        season.annual.gamesPlayed === 0 && season.annual.status === 'in_progress' ? (
+          <View key={season.year} style={s.ahead}>
+            <H size={19}>{`${season.year} Season`}</H>
+            <T tone="muted">{game?.date.endsWith(String(season.year)) ? `Starts with the game on ${longDate(game.date)}.` : 'Starts with its first game.'}</T>
+          </View>
+        ) : (
+          <View key={season.year} onLayout={(e) => {
+            if (jump !== season.year) return
+            setJump(null)
+            scroll.current?.scrollTo({ y: season === years[0] ? 0 : e.nativeEvent.layout.y - 160, animated: false })
+          }}>
+            {/* Keyed by view so that See all never carries over to another table. */}
+            <SeasonCard key={String(open[season.year])} season={season} live={live} league={league} view={open[season.year] ?? null}
+              onView={(view) => setViews((v) => ({ ...v, [season.year]: view }))} />
+          </View>
+        )
+      ))}
     </>
   )
 }
 
 /** Null while nobody has played or the top two are level on every count. */
-function leaderOf([first, second]: QuarterlyEntry[]): QuarterlyEntry | null {
+function leaderOf([first, second]: QuarterlyEntry[]): string | null {
   if (!first || first.played === 0) return null
-  return second && compareStandings(first, second) === 0 ? null : first
+  return second && compareStandings(first, second) === 0 ? null : first.name
 }
+
+/** What a tile says under its name: the champion, the leader while live, or why there is neither. */
+interface Tile { name?: string | null; note: string; spoken: string; live?: boolean; disabled?: boolean }
+const LIVE = { note: 'Live', spoken: 'live', live: true }
+const AHEAD = { note: 'To come', spoken: 'to come', disabled: true }
+const EMPTY = { note: 'N/A', spoken: 'no data' }
+const UNFINISHED = { note: 'DNF', spoken: 'did not finish' }
+
+function tileOf(view: SeasonView, { year, quarters, annual }: HonoursYear, live: QuarterlyTableResult): Tile {
+  if (view === 'year') {
+    return annual.status === 'in_progress' ? { ...LIVE, name: leaderOf(annual.entries) } : { ...(annual.gamesPlayed > 0 ? UNFINISHED : EMPTY), name: annual.champion }
+  }
+  const quarter = quarters.find((q) => q.q === view)
+  if (quarter?.status === 'in_progress') return { ...LIVE, name: leaderOf(tableFor(live, year, view)?.allEntries ?? []) }
+  if (quarter?.status === 'upcoming') return AHEAD
+  return { ...(annual.unfinishedQuarters.includes(view) ? UNFINISHED : EMPTY), name: quarter?.champion, disabled: !quarter }
+}
+
+/** 'Weeks 27–39 · 7 Jul – 29 Sep', or 'Apr – Jun' before any game. */
+function quarterDates({ weekRange, dateRange }: QuarterSummary): string {
+  const [from, to] = [dateRange.from, dateRange.to].map((d) => d.split(' ').slice(0, 2).join(' ').replace(/^0/, ''))
+  if (!weekRange) {
+    const [first, last] = [from.split(' ')[1], to.split(' ')[1]]
+    return first === last ? first : `${first} – ${last}`
+  }
+  return `${weekRange.from === weekRange.to ? `Week ${weekRange.from}` : `Weeks ${weekRange.from}–${weekRange.to}`} · ${from} – ${to}`
+}
+
+const plural = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`
 
 /** Why a finished table has no champion. */
 function noChampion(quarter: QuarterSummary | undefined, annual: AnnualSummary): string {
   if (quarter) {
     return quarter.belowMinimum
-      ? `Only ${plural(quarter.gamesPlayed ?? 0, 'game')} played. A quarter needs ${MIN_QUARTER_GAMES} to crown a champion.`
+      ? `Only ${plural(quarter.gamesPlayed ?? 0, 'game')} played. A quarter needs ${MIN_QUARTER_GAMES} to crown a champion and hand out awards.`
       : 'A week is still missing its result. The champion is crowned once every week has one.'
   }
   const crowned = annual.quarterChampions.length
   return crowned >= MIN_CROWNED_QUARTERS
     ? 'A week is still missing its result. The champion is crowned once every week has one.'
-    : `${crowned === 0 ? 'No quarter' : 'Only 1 quarter'} had a champion. A year needs ${MIN_CROWNED_QUARTERS} to crown one.`
+    : `${crowned === 0 ? 'No quarter' : `Only ${plural(crowned, 'quarter')}`} had a champion. A year needs ${MIN_CROWNED_QUARTERS} to crown one.`
 }
 
-function SeasonCard({ season, tables, league, view, onView }: {
-  season: HonoursYear; tables: SeasonTable[]; league: LeagueView; view: SeasonView; onView: (view: SeasonView) => void
+function SeasonCard({ season, live, league, view, onView }: {
+  season: HonoursYear; live: QuarterlyTableResult; league: LeagueView; view: SeasonView | null; onView: (view: SeasonView | null) => void
+}) {
+  const { year, annual, quarters } = season
+  const quarter = quarters.find((q) => q.q === view)
+  const heading = view === 'year'
+    ? { title: annual.status === 'in_progress' ? 'Full year so far' : 'Full year', sub: `${year} · ${plural(annual.gamesPlayed, 'game')} played`, done: annual.status === 'completed' }
+    : quarter && { title: `${quarter.seasonName} quarter`, sub: quarterDates(quarter), done: quarter.status === 'completed' }
+  // Undefined while the open table has no games.
+  const table = view ? seasonTablesFrom([season], live).find((t) => t.q === (view === 'year' ? null : view)) : undefined
+
+  return (
+    <View style={[s.card, heading && s.cardOpen]}>
+      <View style={{ padding: 14 }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 2, marginBottom: 12 }}>
+          <H size={19}>{`${year} Season`}</H>
+          <Label size={10} tone="faint">{`${season.completedCount} of 4 complete`}</Label>
+        </Row>
+        <Row gap={5} style={{ alignItems: 'stretch' }}>
+          {VIEWS.map((v) => (
+            <Fragment key={v}>
+              {v === 'year' && <View style={s.rule} />}
+              <SeasonTile label={v === 'year' ? 'Year' : `Q${v}`} spoken={v === 'year' ? `Full year ${year}` : `Q${v} ${year}`} tile={tileOf(v, season, live)} on={view === v} onPress={() => onView(view === v ? null : v)} />
+            </Fragment>
+          ))}
+        </Row>
+      </View>
+      {heading && (
+        <>
+          <Row gap={12} style={s.heading}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <H size={16}>{heading.title}</H>
+              <Label size={10} tone="faint" numberOfLines={1}>{heading.sub}</Label>
+            </View>
+            {heading.done ? <Badge size={9.5} style={s.status}>Completed</Badge> : <Badge kind="sky" dot size={9.5} style={s.status}>In progress</Badge>}
+          </Row>
+          {table ? <Table table={table} quarter={quarter} season={season} live={live} league={league} /> : <EmptyState message="The table starts with the first game." />}
+        </>
+      )}
+    </View>
+  )
+}
+
+function SeasonTile({ label, spoken, tile, on, onPress }: { label: string; spoken: string; tile: Tile; on: boolean; onPress: () => void }) {
+  const { name, note, live, disabled } = tile
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: on, disabled }} disabled={disabled} onPress={onPress}
+      accessibilityLabel={`${spoken}, ${name ? `${name} ${live ? 'leads' : 'won'}` : tile.spoken}`}
+      style={({ pressed }) => [s.tile, on && s.tileOn, disabled && s.tileAhead, pressed && { opacity: 0.8 }]}>
+      <T weight="mono" size={14} tone={on ? 'skyInk' : disabled ? 'ghost' : 'text'} maxFontSizeMultiplier={1.1}>{label}</T>
+      <Row gap={4} style={{ maxWidth: '100%' }}>
+        {live && <View style={[s.dot, on && { backgroundColor: color.skyInk }]} />}
+        <T weight="bodyMedium" size={12} numberOfLines={1} maxFontSizeMultiplier={1.1} tone={on ? 'skyInk' : disabled ? 'ghost' : live ? 'skyLight' : name ? 'lime' : 'faint'} style={{ flexShrink: 1 }}>{name ? name.split(' ')[0] : note}</T>
+      </Row>
+    </Pressable>
+  )
+}
+
+function Table({ table, quarter, season: { year, annual }, live, league }: {
+  table: SeasonTable; quarter: QuarterSummary | undefined; season: HonoursYear; live: QuarterlyTableResult; league: LeagueView
 }) {
   const [all, setAll] = useState(false)
-  const { year, annual, quarters } = season
+  const { entries } = table
   const me = league.claim.playerName
-  const quarter = quarters.find((q) => q.q === view)
-  const tableOf = (v: SeasonView) => tables.find((t) => t.q === (v === 'year' ? null : v))
-  // Undefined while the open table has no games.
-  const table = tableOf(view)
-  const entries = table?.entries ?? []
-  const shown = all ? entries : entries.slice(0, PAGE_SIZE)
-  const [first, second] = entries
-  const leader = table && (table.live ? leaderOf(entries) : table.champion ? first : null)
-  const clear = first && second ? first.points - second.points : 0
-  const name = view === 'year' ? String(year) : `Q${view} ${year}`
+  const standing = table.live ? getQuarterStanding(entries, me) : null
+  const progress = !table.live ? null : quarter ? tableFor(live, year, quarter.q) : { gamesLeft: annual.gamesLeft, gamesTotal: annual.gamesPlayed + annual.gamesLeft }
 
-  function share() {
-    if (!table) return
+  const share = () => {
     const text = quarter?.champion
       ? buildQuarterShareText({ leagueName: league.league.name, leagueSlug: league.league.slug, quarter })
       : buildTableShareText({ leagueName: league.league.name, leagueSlug: league.league.slug, table })
@@ -117,86 +216,28 @@ function SeasonCard({ season, tables, league, view, onView }: {
 
   return (
     <>
-      <Panel>
-        <View accessibilityRole="tablist" style={s.tabs}>
-          {VIEWS.map((v) => {
-            const on = v === view
-            const disabled = !tableOf(v) && !on
-            return (
-              <Pressable key={v} accessibilityRole="tab" accessibilityLabel={v === 'year' ? `Full year ${year}` : `Quarter ${v}, ${year}`} accessibilityState={{ selected: on, disabled }} disabled={disabled} onPress={() => onView(v)} style={s.tab}>
-                <T weight="mono" size={13} maxFontSizeMultiplier={1.2} style={{ letterSpacing: 0.78, color: on ? color.sky : disabled ? color.ghost : '#a9bfda' }}>{v === 'year' ? 'Year' : `Q${v}`}</T>
-                {on && <View style={s.tabLine} />}
-              </Pressable>
-            )
-          })}
-        </View>
-
-        {!table ? (
-          <T tone="muted" center style={{ padding: 24 }}>{quarter?.status === 'completed' ? `No games were played in ${name}.` : 'The table starts with the first game.'}</T>
-        ) : (
-          <>
-            <Row gap={12} style={s.lead}>
-              {leader && <Glow spots={[{ tint: color.lime, opacity: 0.12, x: '8%', y: '0%', r: '55%' }]} />}
-              <View style={{ flex: 1, gap: 5 }}>
-                <Label tone={table.live || table.champion ? 'lime' : 'muted'}>
-                  {table.live ? `Live · ${plural(table.gamesLeft, 'game')} left` : table.champion ? `Champion of ${name}` : `${name} · Final`}
-                </Label>
-                <H size={23} numberOfLines={1}>{leader?.name ?? (table.live ? 'Level at the top' : 'No champion')}</H>
-                {leader && (
-                  <Label numberOfLines={1}>
-                    {[table.live && 'Leads', `${leader.points} pts`, plural(leader.won, 'win'), !table.live && clear > 0 && `${clear} clear`].filter(Boolean).join(' · ')}
-                  </Label>
-                )}
-              </View>
-              <ShareButton onPress={share} />
-            </Row>
-            {!table.live && !table.champion && <T tone="muted" style={s.note}>{noChampion(quarter, annual)}</T>}
-            <TableHead />
-            <TableRows rows={tableRows(shown, getQuarterStanding(entries, me))} highlight={me} />
-            {entries.length > PAGE_SIZE && <Button small kind="link" title={all ? 'Show fewer' : `Show all ${entries.length}`} onPress={() => setAll(!all)} style={{ borderRadius: 0, borderTopColor: color.borderSoft }} />}
-          </>
-        )}
-      </Panel>
-
-      {quarter?.status === 'completed' && !!quarter.awards?.length && <Awards awards={quarter.awards} />}
-      {view === 'year' && (annual.quarterChampions.length > 0 || annual.unfinishedQuarters.length > 0) && (
-        <Panel title="Quarter champions" right={String(year)}>
-          <Grid cells={[1, 2, 3, 4].map((q) => {
-            const champion = annual.quarterChampions.find((c) => c.q === q)?.name
-            return { key: `Q${q}`, label: `Q${q}`, value: champion ?? (annual.unfinishedQuarters.includes(q) ? 'No champion' : 'To come'), quiet: !champion }
-          })} />
-        </Panel>
-      )}
+      {!table.live && !table.champion && <T tone="muted" style={s.note}>{noChampion(quarter, annual)}</T>}
+      {quarter?.awards && quarter.awards.some((a) => a.key !== 'champion') && <View style={{ borderBottomWidth: 1, borderColor: color.border }}><Medals awards={quarter.awards} raised /></View>}
+      <TableHead />
+      <TableRows rows={tableRows(all ? entries : entries.slice(0, PAGE_SIZE), standing)} me={me} highlight={table.live ? me : table.champion} />
+      {entries.length > PAGE_SIZE && <Button small kind="outline" title={all ? 'See less' : `See all ${entries.length}`} onPress={() => setAll(!all)} style={{ alignSelf: 'center', marginTop: 2, marginBottom: 14 }} />}
+      {progress && progress.gamesLeft > 0 && <QuarterProgress gamesLeft={progress.gamesLeft} gamesTotal={progress.gamesTotal} />}
+      <View style={s.share}><ShareButton kind={table.champion ? 'primary' : 'outline'} title={table.champion ? 'Share the glory' : 'Share this table'} onPress={share} /></View>
     </>
   )
 }
 
-function Awards({ awards }: { awards: QuarterAward[] }) {
-  const others = awards.filter((a) => a.key !== 'champion')
-  if (others.length === 0) return null
-  return <Panel title="Awards"><Grid cells={others.map((a) => ({ key: a.key, label: a.nickname, value: a.player, detail: a.stat }))} /></Panel>
-}
-
-/** Two to a row with hairlines between. */
-function Grid({ cells }: { cells: { key: string; label: string; value: string; detail?: string; quiet?: boolean }[] }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-      {cells.map((c, i) => (
-        <View key={c.key} accessible style={[s.cell, i % 2 === 1 && { borderLeftWidth: 1 }, i > 1 && { borderTopWidth: 1 }]}>
-          <Label tone={c.quiet ? 'muted' : 'lime'} numberOfLines={1}>{c.label}</Label>
-          <H header={false} size={15} tone={c.quiet ? 'muted' : 'text'} numberOfLines={1}>{c.value}</H>
-          {c.detail ? <T size={13} tone="muted" numberOfLines={1}>{c.detail}</T> : null}
-        </View>
-      ))}
-    </View>
-  )
-}
-
 const s = StyleSheet.create({
-  tabs: { flexDirection: 'row', paddingHorizontal: 6, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.border },
-  tab: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center' },
-  tabLine: { position: 'absolute', left: 14, right: 14, bottom: -1, height: 2, backgroundColor: color.sky },
-  lead: { minHeight: 95, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderColor: color.border },
-  note: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.border, lineHeight: 20 },
-  cell: { width: '50%', gap: 4, paddingHorizontal: 16, paddingVertical: 11, borderColor: color.borderSoft },
+  card: { borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface, overflow: 'hidden' },
+  cardOpen: { borderColor: color.borderActive, boxShadow: cardShadow },
+  ahead: { gap: 3, borderWidth: 1, borderStyle: 'dashed', borderColor: color.borderStrong, borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 14 },
+  rule: { width: 1, marginVertical: 8, backgroundColor: color.borderStrong },
+  tile: { flex: 1, minWidth: 0, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 2, paddingVertical: 8, borderWidth: 1, borderColor: color.borderStrong, borderRadius: 8, backgroundColor: color.surface2 },
+  tileOn: { borderColor: color.sky, backgroundColor: color.sky },
+  tileAhead: { borderStyle: 'dashed', borderColor: color.border, backgroundColor: 'transparent' },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: color.sky },
+  heading: { paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1, borderColor: color.border },
+  status: { minHeight: 26, paddingHorizontal: 9 },
+  note: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: color.borderStrong, lineHeight: 20 },
+  share: { borderTopWidth: 1, borderColor: color.border, paddingHorizontal: 16, paddingVertical: 13 },
 })

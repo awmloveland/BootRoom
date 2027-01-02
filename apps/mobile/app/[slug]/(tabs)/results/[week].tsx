@@ -1,6 +1,5 @@
 import { formatLongFixtureDate } from '@/lib/dates'
-import { findRecordBreaks } from '@/lib/records'
-import { buildDnfShareText, buildResultShareText, playerStatsAsOf, weeksUpTo } from '@/lib/shareText'
+import { playerStatsAsOf, weeksUpTo } from '@/lib/shareText'
 import type { ScheduledWeek, Week } from '@/lib/types'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -8,10 +7,10 @@ import { StyleSheet, View } from 'react-native'
 import { useNextGame } from '~/providers/GameProvider'
 import { useLeague } from '~/providers/LeagueProvider'
 import { alpha, Button, cardShadow, color, H, Label, Num, Panel, radius, Row, ShareButton, T } from '~/ui'
-import { FormCircles } from '~/ui/FormDots'
+import { FormLetters } from '~/ui/FormDots'
 import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
 import { MarginBar, matchKey } from '~/ui/MatchCard'
-import { send, sendWithLink } from '~/ui/share'
+import { shareMatch } from '~/ui/share'
 import { FaceOff } from '~/ui/TeamList'
 import { WeekEditor } from '~/ui/WeekEditor'
 
@@ -55,21 +54,6 @@ function Body({ view, week }: { view: LeagueView; week: Week }) {
   const shareable = !!winner || week.status === 'dnf'
   const notes = week.notes?.trim()
 
-  function share() {
-    const base = {
-      leagueName: league.name, leagueSlug: league.slug, week: week.week, date: week.date, format: week.format ?? '',
-      teamA: week.teamA, teamB: week.teamB,
-    }
-    if (week.status === 'dnf') return send(buildDnfShareText({ ...base, teamARating: week.team_a_rating ?? null, teamBRating: week.team_b_rating ?? null, notes: week.notes ?? '' }))
-    const { shareText } = buildResultShareText({
-      ...base, winner: week.winner, goalDifference: week.goal_difference ?? 0,
-      teamARating: week.team_a_rating ?? 0, teamBRating: week.team_b_rating ?? 0,
-      players: playerStatsAsOf(asOf.slice(0, -1)) as typeof players, weeks: asOf,
-      recordLines: findRecordBreaks(asOf, week),
-    })
-    return sendWithLink(shareText, league.id, { kind: 'result', weekId: week.id ?? '' })
-  }
-
   const edit = isAdmin && week.status !== 'scheduled'
   const record = isAdmin && week.status === 'scheduled'
   return (
@@ -98,7 +82,7 @@ function Body({ view, week }: { view: LeagueView; week: Week }) {
           <Row style={s.actions}>
             {edit && <Button small kind="outline" title="Edit match" style={{ flex: 1 }} onPress={() => setEditing(true)} />}
             {record && <Button small title="Enter result" style={{ flex: 1 }} onPress={() => game?.enterResult(asScheduled(week))} />}
-            {shareable && <ShareButton kind={edit ? 'primary' : 'outline'} title="Share result" style={{ flex: 1 }} onPress={share} />}
+            {shareable && <ShareButton kind={edit ? 'primary' : 'outline'} title="Share result" style={{ flex: 1 }} onPress={() => shareMatch(view, week)} />}
           </Row>
         )}
       </View>
@@ -114,7 +98,7 @@ function Body({ view, week }: { view: LeagueView; week: Week }) {
         <Panel>
           <Row style={{ padding: 16, justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <Label size={11}>Form after this game</Label>
-            <FormCircles form={myForm} />
+            <FormLetters form={myForm} />
           </Row>
         </Panel>
       )}

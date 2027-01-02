@@ -6,22 +6,22 @@ import {
 import { ordinalSuffix } from '@/lib/standings'
 import type { Player, Week } from '@/lib/types'
 import { getOverviewViewerCard } from '@/lib/utils'
-import { router } from 'expo-router'
+import { router, type Href } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { alpha, Button, cardShadow, color, H, Icon, type IconName, Label, Num, Panel, radius, Row, T } from '~/ui'
-import { FormCircles } from '~/ui/FormDots'
-import { Glow, Wash } from '~/ui/Glow'
+import { isToday } from '~/lib/when'
+import { alpha, Button, color, H, Icon, type IconName, Label, Num, Panel, radius, Row, T } from '~/ui'
+import { FormLetters } from '~/ui/FormDots'
+import { Wash } from '~/ui/Glow'
 import { JoinSheet } from '~/ui/JoinCard'
 import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
-import { matchPath } from '~/ui/MatchCard'
-import { NextGameCard } from '~/ui/NextGameCard'
-import { PlayerSheet } from '~/ui/PlayerSheet'
+import { matchMeta, matchPath } from '~/ui/MatchCard'
+import { FullTimeCard, NextGameCard, NextGameLine } from '~/ui/NextGameCard'
 import { QuarterProgress, TableHead, tableRows, TableRows } from '~/ui/QuarterTable'
 import { AllTime, Divider, EmptyState, SplitBar, Widget } from '~/ui/Widget'
 
 export default function Overview() {
-  return <LeaguePage gap={13}>{(league) => <Body {...league} />}</LeaguePage>
+  return <LeaguePage gap={12}>{(league) => <Body {...league} />}</LeaguePage>
 }
 
 function Body(view: LeagueView) {
@@ -31,6 +31,9 @@ function Body(view: LeagueView) {
   const card = getOverviewViewerCard({ isAuthenticated, tier, claimStatus: claim.status, hasLinkedPlayer: !!linked })
   const table = computeQuarterlyTable(weeks, leagueNow(), dayIndex, players.map((p) => p.name))
   const standing = getQuarterStanding(table.allEntries, linked?.name)
+  // On the day of a game its result leads, with the next game on a line beneath.
+  const last = getLastResult(weeks)
+  const today = !!last && isToday(last.date)
 
   return (
     <>
@@ -38,14 +41,14 @@ function Body(view: LeagueView) {
       {isAuthenticated && !view.role && (joinStatus === 'pending'
         ? <Prompt title="Your request is in" body="An admin needs to let you in." />
         : <Prompt title="Do you play here?" body={`Ask to join ${league.name}.`} action="Join" onPress={() => setJoining(true)} />)}
-      <NextGameCard view={view} />
-      {card === 'your-stats' && linked && <YourStats player={linked} standing={standing} quarterLabel={`Q${table.displayQ} ${table.displayYear}`} weeks={weeks} />}
+      {today ? <><FullTimeCard view={view} week={last} /><NextGameLine isAdmin={view.isAdmin} /></> : <NextGameCard view={view} />}
+      {card === 'your-stats' && linked && <YourStats player={linked} standing={standing} quarterLabel={`Q${table.displayQ} ${table.displayYear}`} slug={league.slug} />}
       {card === 'link-profile' && (
-        <Prompt title="Played here before?" body="Link your player to see your own stats." action="Find me" onPress={() => router.push('/account/players')} />
+        <Prompt title="Played here before?" body="Link your player to see your own stats." action="Find me" onPress={() => router.push('/account')} />
       )}
-      <TableCard table={table} standing={standing} last={getLastResult(weeks)} slug={league.slug} />
+      <TableCard table={table} standing={standing} last={today ? null : last} slug={league.slug} />
       <InForm players={players} weeks={weeks} />
-      <HeadToHead weeks={weeks} linked={linked} />
+      <HeadToHead weeks={weeks} />
       <Margins weeks={weeks} />
       {!players.some((p) => p.played >= MIN_FORM_GAMES) && <MoreStats />}
       {!view.isAdmin && <Button kind="link" small title="Report this league" onPress={() => router.push({ pathname: '/contact', params: { report: league.slug } })} />}
@@ -66,60 +69,52 @@ function Prompt({ title, body, action, onPress }: { title: string; body: string;
   )
 }
 
-function YourStats({ player, standing, quarterLabel, weeks }: { player: Player; standing: QuarterStanding | null; quarterLabel: string; weeks: Week[] }) {
-  const [open, setOpen] = useState(false)
-  const tiles = [
+function YourStats({ player, standing, quarterLabel, slug }: { player: Player; standing: QuarterStanding | null; quarterLabel: string; slug: string }) {
+  const numbers = [
     { value: String(Math.round(player.winRate)), unit: '%', label: 'Win rate' },
     { value: String(player.played), label: 'Played' },
     { value: (player.played > 0 ? player.points / player.played : 0).toFixed(1), label: 'Pts / game' },
   ]
   // Before the quarter's first game the table is the roster at zero: no place to show.
   const placed = standing && standing.entry.played > 0 ? standing : null
-  const placeTone = placed?.position === 1 ? 'lime' : 'sky'
   return (
-    <>
-      <Pressable accessibilityRole="button" accessibilityHint="Opens all your numbers" onPress={() => setOpen(true)} style={({ pressed }) => [s.stats, pressed && { borderColor: color.borderActive }]}>
-        <Glow spots={[{ tint: color.sky, opacity: 0.16, x: '12%', y: '0%', r: '45%' }]} />
-        <Row style={s.statsHead}>
-          <Label accessibilityRole="header">Your stats</Label>
-          <AllTime />
-        </Row>
-        <View style={{ padding: 16, gap: 14 }}>
-          <Row gap={12} style={{ alignItems: 'flex-end' }}>
-            <View style={{ flex: 1, gap: 7 }}>
-              <H size={20} numberOfLines={1}>{player.name}</H>
-              <Label>{`${player.mentality === 'goalkeeper' ? 'GK · ' : ''}${player.won}W · ${player.drew}D · ${player.lost}L`}</Label>
+    <Pressable accessibilityRole="button" accessibilityHint="Opens all your numbers" style={({ pressed }) => pressed && { opacity: 0.8 }}
+      onPress={() => router.push(`/${slug}/players/${player.playerId}?from=overview` as Href, { withAnchor: true })}>
+      <Widget title="Your stats" right={<AllTime />}>
+        <Row gap={12} style={{ alignItems: 'flex-end' }}>
+          <View style={{ flex: 1, gap: 7 }}>
+            <H size={18} numberOfLines={1}>{player.name}</H>
+            <Label size={10}>{`${player.mentality === 'goalkeeper' ? 'GK · ' : ''}${player.won}W · ${player.drew}D · ${player.lost}L`}</Label>
+          </View>
+          {placed && (
+            <View style={{ alignItems: 'flex-end', gap: 4 }}>
+              <Num size={30} tone="sky" style={{ lineHeight: 32 }}>{placed.position}<Num size={15} tone="sky">{ordinalSuffix(placed.position)}</Num></Num>
+              <Label size={10}>{`${quarterLabel}${placed.jointTop ? ' · Joint top' : ''}`}</Label>
             </View>
-            {placed && (
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                <Num size={32} tone={placeTone} style={{ lineHeight: 34 }}>{placed.position}<Num size={15} tone={placeTone}>{ordinalSuffix(placed.position)}</Num></Num>
-                <Label>{`${quarterLabel}${placed.jointTop ? ' · Joint top' : ''}`}</Label>
-              </View>
-            )}
-          </Row>
-          <Row style={{ alignItems: 'stretch' }}>
-            {tiles.map((t) => (
-              <View key={t.label} accessible style={s.tile}>
-                <Num size={20}>{t.value}{t.unit ? <Num size={12}>{t.unit}</Num> : null}</Num>
-                <Label size={9.5} numberOfLines={1}>{t.label}</Label>
-              </View>
-            ))}
-          </Row>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Label>Recent form</Label>
-            <FormCircles form={player.recentForm} />
-          </Row>
-        </View>
-      </Pressable>
-      {open && <PlayerSheet player={player} weeks={weeks} onClose={() => setOpen(false)} />}
-    </>
+          )}
+        </Row>
+        <Divider style={{ marginVertical: 14 }} />
+        <Row gap={6} style={{ alignItems: 'flex-end' }}>
+          {numbers.map((n) => (
+            <View key={n.label} accessible style={{ flex: 1, gap: 6 }}>
+              <Num size={20}>{n.value}{n.unit ? <Num size={12}>{n.unit}</Num> : null}</Num>
+              <Label size={9} track={0.08} numberOfLines={1} maxFontSizeMultiplier={1.2}>{n.label}</Label>
+            </View>
+          ))}
+          <View style={{ alignItems: 'flex-end', gap: 9 }}>
+            <FormLetters form={player.recentForm} size={13} />
+            <Label size={9} track={0.08} numberOfLines={1} maxFontSizeMultiplier={1.2}>Recent form</Label>
+          </View>
+        </Row>
+      </Widget>
+    </Pressable>
   )
 }
 
 const RESULT = {
   teamA: { label: 'Team A won', tone: 'skyLight', wash: color.sky },
   teamB: { label: 'Team B won', tone: 'violetLight', wash: color.violet },
-  draw: { label: 'Drawn', tone: 'text', wash: null },
+  draw: { label: 'Honours even', tone: 'text', wash: null },
   dnf: { label: 'Didn’t finish', tone: 'text', wash: null },
 } as const
 
@@ -129,11 +124,12 @@ function LastResult({ week, slug }: { week: Week; slug: string }) {
   const look = RESULT[kind]
   const margin = look.wash && week.goal_difference ? week.goal_difference : null
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.navigate(matchPath(slug, week))} style={s.last}>
+    <Pressable accessibilityRole="button" onPress={() => router.navigate(matchPath(slug, week), { withAnchor: true })} style={s.last}>
       {look.wash && <Wash tint={look.wash} />}
       <View style={{ flex: 1, gap: 6 }}>
-        <Label>{`Last result · Week ${week.week}`}</Label>
+        <Label size={10}>{`Last result · Week ${week.week}`}</Label>
         <H size={18} tone={look.tone}>{look.label}</H>
+        <Label size={10}>{matchMeta(week)}</Label>
       </View>
       {margin !== null && (
         <View style={{ alignItems: 'flex-end', gap: 3 }}>
@@ -148,65 +144,77 @@ function LastResult({ week, slug }: { week: Week; slug: string }) {
 function TableCard({ table, standing, last, slug }: { slug: string; table: QuarterlyTableResult; standing: QuarterStanding | null; last: Week | null }) {
   const rows = tableRows(table.entries, standing)
   return (
-    <>
-      <Panel title={last ? undefined : `Q${table.displayQ} table`}>
-        {last && <LastResult week={last} slug={slug} />}
-        {rows.length === 0 ? <EmptyState message="No games played yet." /> : (
-          <>
-            <TableHead />
-            <TableRows rows={rows} highlight={standing?.entry.name ?? null} />
-            {(table.gamesLeft > 0 || table.isHoldover) && <QuarterProgress gamesLeft={table.gamesLeft} gamesTotal={table.gamesTotal} />}
-          </>
-        )}
-      </Panel>
+    <Panel>
+      {last && <LastResult week={last} slug={slug} />}
+      <TableHead band title={`League table · Q${table.displayQ}`} />
+      {rows.length === 0 ? <EmptyState message="No games played yet." /> : (
+        <>
+          <TableRows rows={rows} me={standing?.entry.name ?? null} />
+          {(table.gamesLeft > 0 || table.isHoldover) && <QuarterProgress gamesLeft={table.gamesLeft} gamesTotal={table.gamesTotal} />}
+        </>
+      )}
       {table.lastChampion && table.lastQ !== null && table.lastYear !== null && (
-        <Row gap={12} style={s.champion}>
-          <Glow spots={[{ tint: color.lime, opacity: 0.1, x: '0%', y: '0%', r: '60%' }]} />
-          <View style={{ flex: 1, gap: 5 }}>
-            <Label tone="lime">{`Q${table.lastQ} ${table.lastYear} champion`}</Label>
-            <H size={18} numberOfLines={1}>{table.lastChampion}</H>
+        <Row gap={10} style={s.champion}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Label size={10} tone="lime">{`Q${table.lastQ} ${table.lastYear} champion`}</Label>
+            <Row gap={7} style={{ alignItems: 'baseline' }}>
+              <H header={false} size={15.5} numberOfLines={1} style={{ flexShrink: 1 }}>{table.lastChampion}</H>
+              {table.lastChampionPoints != null && <Label size={10}>{`${table.lastChampionPoints} pts`}</Label>}
+            </Row>
           </View>
-          {table.lastChampionPoints != null && <Label>{`${table.lastChampionPoints} pts`}</Label>}
-          <Icon name="trophy" size={22} tint={color.lime} stroke={1.8} />
+          <Icon name="trophy" size={19} tint={color.lime} stroke={1.8} />
         </Row>
       )}
-    </>
-  )
-}
-
-function InForm({ players, weeks }: { players: Player[]; weeks: Week[] }) {
-  const list = computeInForm(players, weeks)
-  if (list.length === 0) return null
-  return (
-    <Panel title="Most in form" right="Last 5 games">
-      {list.map((p, i) => (
-        <Row key={p.name} gap={12} style={[s.formRow, i > 0 && { borderTopWidth: 1, borderColor: color.borderSoft }]}>
-          <View style={{ flex: 1, gap: 7 }}>
-            <H header={false} numberOfLines={1}>{p.name}</H>
-            <FormCircles form={p.recentForm} size={16} />
-          </View>
-          <View style={{ alignItems: 'flex-end', gap: 4 }}>
-            <Num size={22} tone={i ? 'text' : 'lime'}>{p.ppg.toFixed(1)}</Num>
-            <Label size={9.5}>Pts / game</Label>
-          </View>
-        </Row>
-      ))}
     </Panel>
   )
 }
 
-function HeadToHead({ weeks, linked }: { weeks: Week[]; linked: Player | null }) {
+function InForm({ players, weeks }: { players: Player[]; weeks: Week[] }) {
+  const [first, ...rest] = computeInForm(players, weeks)
+  if (!first) return null
+  return (
+    <Widget title="Most in form" right="Last 5 games">
+      <Row gap={12} style={{ alignItems: 'flex-end' }}>
+        <View style={{ flex: 1, gap: 7 }}>
+          <H header={false} size={18} numberOfLines={1}>{first.name}</H>
+          <FormLetters form={first.recentForm} size={13} />
+        </View>
+        <View style={{ alignItems: 'flex-end', gap: 4 }}>
+          <Num size={24} tone="sky">{first.ppg.toFixed(1)}</Num>
+          <Label size={10}>Pts / game</Label>
+        </View>
+      </Row>
+      {rest.length > 0 && (
+        <View style={s.chasing}>
+          {rest.map((p, i) => (
+            <Row key={p.name} gap={10} style={{ minHeight: 36 }}>
+              <T weight="mono" size={11} tone="ghost" style={{ width: 12 }}>{i + 2}</T>
+              <T weight="bodyMedium" size={14.5} tone="text3" numberOfLines={1} style={{ flex: 1 }}>{p.name}</T>
+              <FormLetters form={p.recentForm} />
+              <View style={s.ppg}><Num size={12}>{p.ppg.toFixed(1)}</Num></View>
+            </Row>
+          ))}
+        </View>
+      )}
+    </Widget>
+  )
+}
+
+function HeadToHead({ weeks }: { weeks: Week[] }) {
   const { teamAWins, draws, teamBWins, total } = computeTeamAB(weeks)
   if (total < MIN_STATS_GAMES) return null
   return (
     <Widget title="Head to head" right={<AllTime />} bodyStyle={{ gap: 11 }}>
-      <Row style={{ alignItems: 'flex-end' }}>
-        <View style={{ flex: 1, gap: 4 }}><Num size={27} tone="skyLight">{teamAWins}</Num><Label tone="skyLight">Team A</Label></View>
-        <View style={{ alignItems: 'center', gap: 4 }}><Num size={18} tone="muted">{draws}</Num><Label>Drawn</Label></View>
-        <View style={{ flex: 1, gap: 4, alignItems: 'flex-end' }}><Num size={27} tone="violetLight">{teamBWins}</Num><Label tone="violetLight">Team B</Label></View>
+      <Row accessible accessibilityLabel={`Team A ${teamAWins} wins, ${draws} drawn, Team B ${teamBWins} wins`}>
+        <Label tone="skyLight" style={{ flex: 1 }}>Team A</Label>
+        <Row gap={9} style={{ alignItems: 'baseline' }}>
+          <Num size={22} tone="skyLight">{teamAWins}</Num>
+          <Label tone="faint">{`${draws}D`}</Label>
+          <Num size={22} tone="violetLight">{teamBWins}</Num>
+        </Row>
+        <Label tone="violetLight" style={{ flex: 1, textAlign: 'right' }}>Team B</Label>
       </Row>
-      <SplitBar parts={[{ value: teamAWins, tint: color.sky }, { value: draws, tint: color.draw }, { value: teamBWins, tint: color.violet }]} />
-      {linked && <T tone="muted">{`You have played ${linked.timesTeamA} for Team A and ${linked.timesTeamB} for Team B.`}</T>}
+      <SplitBar parts={[{ value: teamAWins, tint: color.sky }, { value: draws, tint: color.borderStrong }, { value: teamBWins, tint: color.violet }]} />
     </Widget>
   )
 }
@@ -217,33 +225,34 @@ function Margins({ weeks }: { weeks: Week[] }) {
   const { avgWinMargin, biggestWin, buckets, modeMargin, closeGamePct, counted } = computeMargins(weeks)
   if (counted === 0 || weeks.filter((w) => w.status === 'played').length < MIN_STATS_GAMES) return null
   const most = Math.max(...buckets)
+  const shown = buckets.slice(0, Math.max(6, buckets.findLastIndex((n) => n > 0) + 1))
   const spoken = buckets.map((n, i) => `${i === 0 ? 'draws' : `${MARGIN_LABELS[i]} goals`} ${n}`).join(', ')
   return (
     <Widget title="Winning margins" right={<AllTime />}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 16 }}>
         <View style={{ gap: 5 }}>
-          <Num size={32}>{avgWinMargin === null ? '-' : avgWinMargin.toFixed(1)}</Num>
-          <Label>Goals in an average win</Label>
+          <Num size={34}>{avgWinMargin === null ? '-' : avgWinMargin.toFixed(1)}</Num>
+          <Label size={10}>Avg goals per win</Label>
         </View>
         {biggestWin !== null && (
           <View style={{ alignItems: 'flex-end', gap: 5 }}>
             <Num size={20} tone="lime">{`+${biggestWin}`}</Num>
-            <Label>Biggest</Label>
+            <Label size={10}>Biggest</Label>
           </View>
         )}
       </Row>
       <View accessible accessibilityLabel={`Winning margins: ${spoken}`} style={s.chart}>
-        {buckets.map((n, i) => (
+        {shown.map((n, i) => (
           <View key={i} style={{ flex: 1, gap: 6 }}>
             <View style={{ height: 64, justifyContent: 'flex-end' }}>
-              {n > 0 && <View style={[s.bar, { height: `${(n / most) * 100}%`, backgroundColor: i === 0 ? color.borderActive : i === modeMargin ? color.sky : color.borderStrong }]} />}
+              {n > 0 && <View style={[s.bar, { height: `${(n / most) * 100}%`, backgroundColor: i === modeMargin ? color.sky : '#22405f' }]} />}
             </View>
             <T weight="mono" size={10} tone="muted" center maxFontSizeMultiplier={1.2}>{MARGIN_LABELS[i]}</T>
           </View>
         ))}
       </View>
       <Divider style={{ marginTop: 14, marginBottom: 12 }} />
-      <T tone="muted"><T weight="medium" tone="text">{`${closeGamePct}%`}</T>{' of games were drawn or won by 1 goal.'}</T>
+      <Label size={10} tone="faint">{'Close games · '}<Label size={10} tone="text">{`${closeGamePct}%`}</Label>{' · 1 goal or a draw'}</Label>
     </Widget>
   )
 }
@@ -272,12 +281,10 @@ function MoreStats() {
 
 const s = StyleSheet.create({
   prompt: { minHeight: 77, borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface, paddingHorizontal: 16, paddingVertical: 14 },
-  stats: { borderWidth: 1, borderColor: color.border, borderRadius: radius.card, backgroundColor: color.surface3, overflow: 'hidden', boxShadow: cardShadow },
-  statsHead: { justifyContent: 'space-between', borderBottomWidth: 1, borderColor: color.border, paddingHorizontal: 16, paddingVertical: 9 },
-  tile: { flex: 1, gap: 6, borderWidth: 1, borderColor: color.border, borderRadius: radius.control, backgroundColor: alpha(color.bg, 60), paddingHorizontal: 12, paddingVertical: 10 },
   last: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 71, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.border },
-  champion: { overflow: 'hidden', borderWidth: 1, borderColor: alpha(color.lime, 30), borderRadius: radius.card, backgroundColor: color.surface, paddingHorizontal: 16, paddingVertical: 14 },
-  formRow: { minHeight: 67, paddingHorizontal: 16, paddingVertical: 10 },
+  champion: { marginHorizontal: 16, marginBottom: 16, borderWidth: 1, borderColor: alpha(color.lime, 30), borderRadius: 8, backgroundColor: alpha(color.lime, 7), paddingHorizontal: 12, paddingVertical: 10 },
+  chasing: { marginTop: 13, marginBottom: -6, paddingTop: 6, borderTopWidth: 1, borderColor: color.borderSoft },
+  ppg: { minWidth: 36, alignItems: 'center', borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.badge, paddingHorizontal: 6, paddingVertical: 4 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 5 },
   bar: { minHeight: 2, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
   more: { borderWidth: 1, borderStyle: 'dashed', borderColor: color.borderStrong, borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 14 },

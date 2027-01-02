@@ -47,7 +47,7 @@ export function FullTime({ week, facts, onShare, onShareChampion, onClose }: {
             ))}
           </Panel>
         )}
-        {onShareChampion && <Button kind="outline" title="Share the quarter’s champion" icon={<Icon name="trophy" size={18} tint={color.lime} />} onPress={onShareChampion} />}
+        {onShareChampion && <Button kind="outline" title="Share the quarter’s champion" icon="trophy" onPress={onShareChampion} />}
         <ShareButton kind="primary" small={false} title="Share result" onPress={onShare} />
       </View>
     </View>

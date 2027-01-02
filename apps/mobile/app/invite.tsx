@@ -33,7 +33,7 @@ export default function Invite() {
   const mismatch = !!found?.target_email && !!user?.email && found.target_email.toLowerCase() !== user.email.toLowerCase()
 
   useEffect(() => {
-    // Waits for the log in panel to close, as it may still be asking for a name.
+    // Waits for the log in page to close, as it may still be asking for a name.
     if (!found || !userId || mismatch || !focused) return
     supabase.rpc('accept_game_invite', { invite_token: token }).then(async ({ error: failed }) => {
       if (failed) return setError(/invalid or expired/i.test(failed.message) ? 'This invite has expired.' : 'Could not join. Try again.')
@@ -59,12 +59,13 @@ export default function Invite() {
         {!userId ? (
           <>
             <T tone="muted">Log in or make an account to join.</T>
-            <Button title="Log in or sign up" onPress={() => router.push('/sign-in')} />
+            <Button small title="Create an account" onPress={() => router.push('/sign-in?new=1')} />
+            <Button small kind="outline" title="I already have an account" onPress={() => router.push('/sign-in')} />
           </>
         ) : mismatch ? (
           <>
             <T tone="muted">{`This invite is for ${found.target_email}. You are logged in as ${user?.email}.`}</T>
-            <Button title="Log out and try again" onPress={signOut} />
+            <Button small title="Log out and try again" onPress={signOut} />
           </>
         ) : (
           <T tone="muted">Joining…</T>

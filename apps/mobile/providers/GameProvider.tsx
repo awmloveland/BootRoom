@@ -32,6 +32,8 @@ interface NextGame {
   /** Undefined once it is too late to put the game back on. */
   reactivate?: () => void
   share: () => Promise<void>
+  /** What an admin does next with it, if anything. */
+  action?: { title: string; busy: boolean; onPress: () => void }
 }
 
 const GameContext = createContext<NextGame | null>(null)
@@ -127,6 +129,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       if (lineup) await shareLineup({ id: lineup.id, teamA: lineup.teamA, teamB: lineup.teamB, format: lineup.format, ratingA: lineup.team_a_rating ?? null, ratingB: lineup.team_b_rating ?? null })
     },
   }
+  const act = (title: string, onPress: () => void) => { value.action = { title, busy, onPress } }
+  if (value.state === 'none') act('Pick teams', value.pickTeams)
+  else if (value.state === 'set') act('Edit teams', value.pickTeams)
+  else if (value.state === 'played') act('Enter result', () => value.enterResult())
+  else if (value.reactivate) act('Put it back on', value.reactivate)
 
   return (
     <GameContext.Provider value={value}>

@@ -59,7 +59,7 @@ export function PlayerEditor({ leagueId, player, account, onClose }: {
       </View>
       <Choice label="Plays best" options={MENTALITIES} value={mentality} onChange={setMentality} />
       {account}
-      <Button title={player ? 'Save changes' : 'Add player'} busy={busy} disabled={!name.trim() || !!invalid} onPress={save} />
+      <Button title={player ? 'Save' : 'Add player'} busy={busy} disabled={!name.trim() || !!invalid} onPress={save} />
       {player && <Button kind="danger" title="Delete player" disabled={busy} onPress={remove} />}
       <Notice tone="redLight">{error}</Notice>
     </Sheet>

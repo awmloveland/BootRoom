@@ -7,10 +7,12 @@ import { useNav } from '~/providers/NavProvider'
 import { Button, Field, Notice, Row } from '~/ui'
 
 /** First and last name, saved to the account. */
-export function NameForm({ first: startFirst = '', last: startLast = '', title, fresh, onSaved }: {
+export function NameForm({ first: startFirst = '', last: startLast = '', title, fresh, small, onSaved }: {
   first?: string; last?: string; title: string
   /** Replaces the name a new account got from its email address, which other members see. */
-  fresh?: boolean; onSaved: () => unknown
+  fresh?: boolean
+  /** For inside a card. */
+  small?: boolean; onSaved: () => unknown
 }) {
   const { userId } = useAuth()
   const { reload } = useNav()
@@ -39,7 +41,7 @@ export function NameForm({ first: startFirst = '', last: startLast = '', title, 
         <View style={{ flex: 1 }}><Field label="First name" value={first} onChangeText={setFirst} textContentType="givenName" maxLength={40} /></View>
         <View style={{ flex: 1 }}><Field label="Last name" value={last} onChangeText={setLast} textContentType="familyName" maxLength={40} /></View>
       </Row>
-      <Button title={title} busy={busy} disabled={!first.trim() || !last.trim() || (first === startFirst && last === startLast)} onPress={save} />
+      <Button small={small} title={title} busy={busy} disabled={!first.trim() || !last.trim() || (first === startFirst && last === startLast)} onPress={save} />
       <Notice tone="redLight">{error}</Notice>
     </>
   )

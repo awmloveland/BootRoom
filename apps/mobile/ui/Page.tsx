@@ -9,7 +9,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
-import { H, Icon, type IconName, T } from '~/ui'
+import { H, Icon, type IconName, Row, T } from '~/ui'
 import { DotField } from './Glow'
 import { color } from './theme'
 
@@ -60,6 +60,8 @@ export interface PageProps {
   title: string
   /** A line of its own under a title that sits below a back button. */
   meta?: React.ReactNode
+  /** Beside a title that sits below a back button, such as a player's initials. */
+  lead?: React.ReactNode
   children: React.ReactNode
   /** Shows a back button. Main pages never have one. */
   back?: boolean | (() => void)
@@ -84,7 +86,7 @@ export interface PageProps {
 }
 
 export function Page({
-  title, meta, children, back, close, level, onTitle, titleLabel, right, rightCount = 0, tabs, refreshing, onRefresh, clearance, footer, gap = 14, scrollRef,
+  title, meta, lead, children, back, close, level, onTitle, titleLabel, right, rightCount = 0, tabs, refreshing, onRefresh, clearance, footer, gap = 14, scrollRef,
 }: PageProps) {
   const insets = useSafeAreaInsets()
   const { width, fontScale } = useWindowDimensions()
@@ -148,7 +150,10 @@ export function Page({
         <DotField />
         {under && (
           <Animated.View style={[{ opacity: y.interpolate({ inputRange: [gone * 0.1, gone * 0.5], outputRange: [1, 0], extrapolate: 'clamp' }) }, tabs ? { position: 'absolute', left: 16, right: 16, top: top + BUTTON + 12 } : null]}>
-            <H size={LARGE} maxFontSizeMultiplier={1.3} numberOfLines={tabs ? 1 : 2} style={{ lineHeight: 34 }}>{title}</H>
+            <Row gap={13}>
+              {lead}
+              <H size={LARGE} maxFontSizeMultiplier={1.3} numberOfLines={tabs ? 1 : 2} style={{ lineHeight: 34, flexShrink: 1 }}>{title}</H>
+            </Row>
             {meta ? <View style={{ marginTop: 3 }}>{meta}</View> : null}
           </Animated.View>
         )}

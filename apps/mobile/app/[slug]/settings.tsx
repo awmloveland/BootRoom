@@ -11,7 +11,7 @@ import { Alert, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
 import { useApi } from '~/lib/useApi'
 import { useLeague } from '~/providers/LeagueProvider'
-import { alpha, Avatar, Button, Card, Choice, color, Field, H, Icon, Label, ListRow, Notice, Panel, Pending, Row, ShareButton, T, Tabs } from '~/ui'
+import { Avatar, Button, Card, Choice, color, Field, H, Icon, Label, ListRow, Notice, Panel, Pending, Row, ShareButton, T, Tabs } from '~/ui'
 import { DayTimeFields } from '~/ui/DayTimeFields'
 import { InviteSheet } from '~/ui/InviteSheet'
 import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
@@ -25,7 +25,7 @@ type Tab = 'members' | 'players' | 'details'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'members', label: 'Members' }, { value: 'players', label: 'Players' }, { value: 'details', label: 'Details' },
 ]
-const PLAYS: Record<Mentality, string> = { goalkeeper: 'GK', defensive: 'DEF', balanced: 'BAL', attacking: 'ATT' }
+const PLAYS: Record<Mentality, string> = { goalkeeper: 'Goal', defensive: 'Defence', balanced: 'Balanced', attacking: 'Attack' }
 
 const memberName = (m: LeagueMember) => m.display_name ?? m.email
 
@@ -82,21 +82,25 @@ function Members({ view, data, reload }: Shared) {
   return (
     <>
       {items.length > 0 && (
-        <Panel title={data.requests.length > 0 ? 'Wants to join' : 'Is this them?'} right={`${items.length} waiting`} style={{ borderColor: alpha(color.sky, 45) }}>
+        <Panel title={data.requests.length > 0 ? 'Wants to join' : 'Is this them?'} right={`${items.length} waiting`}>
           {items.map((item, i) => (
             <Review key={item.kind === 'join' ? item.request.id : item.claim.id} item={item} line={i > 0} roster={data.roster} base={`/api/league/${view.league.id}`} reload={reload} />
           ))}
         </Panel>
       )}
       <Row>
-        <Button small title="Invite a player" icon={<Icon name="user-plus" size={18} tint={color.skyInk} stroke={2.1} />} style={{ flex: 1 }} onPress={() => setInviting('member')} />
+        <Button small kind="outline" title="Invite a player" icon="user-plus" style={{ flex: 1 }} onPress={() => setInviting('member')} />
         <Button small kind="outline" title="Invite an admin" style={{ flex: 1 }} onPress={() => setInviting('admin')} />
       </Row>
-      <Panel title="Members" right={`${data.members.length} joined`}>
-        {data.members.map((m, i) => (
+      <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6, marginHorizontal: 4 }}>
+        <H size={17}>Members</H>
+        <Label size={10} tone="faint">{`${data.members.length} joined`}</Label>
+      </Row>
+      <View style={{ gap: 8 }}>
+        {data.members.map((m) => (
           <ListRow
             key={m.user_id}
-            line={i > 0}
+            card
             left={<Avatar name={memberName(m)} size={38} />}
             title={memberName(m)}
             sub={m.linked_player_name ? `Plays as ${m.linked_player_name}` : 'Not linked to a player'}
@@ -104,7 +108,7 @@ function Members({ view, data, reload }: Shared) {
             onPress={() => setOpen(m.user_id)}
           />
         ))}
-      </Panel>
+      </View>
       {member && <MemberSheet key={member.user_id} member={member} view={view} data={data} reload={reload} onClose={() => setOpen(null)} />}
       {inviting && <InviteSheet league={view.league} role={inviting} onClose={() => setInviting(null)} />}
     </>
@@ -220,18 +224,14 @@ function Players({ view, data, reload }: Shared) {
 
   return (
     <>
-      <Card style={{ backgroundColor: alpha(color.sky, 7), borderColor: alpha(color.sky, 35), gap: 4 }}>
-        <H size={15.5} tone="skyLight">These help pick fair teams</H>
-        <T tone="muted" style={{ lineHeight: 20 }}>Set where each person plays, and a strength for anyone new. Only admins see this.</T>
-      </Card>
-      <Button kind="outline" small title="Add a player" icon={<Icon name="user-plus" size={18} tint={color.text3} stroke={2.1} />} onPress={() => setEditing('new')} />
+      <Button title="Add a player" icon="user-plus" onPress={() => setEditing('new')} />
       {roster.length > 0 && (
-        <Panel>
-          {roster.map((p, i) => (
-            <ListRow key={p.name} line={i > 0} left={<Avatar name={p.name} size={38} />} title={p.name} sub={p.linked_user_id ? 'Has an account' : 'No account yet'}
+        <View style={{ gap: 8 }}>
+          {roster.map((p) => (
+            <ListRow key={p.name} card left={<Avatar name={p.name} size={38} />} title={p.name} sub={p.linked_user_id ? 'Has an account' : 'No account yet'}
               right={<Badge>{PLAYS[p.mentality]}</Badge>} onPress={() => setEditing(p.name)} />
           ))}
-        </Panel>
+        </View>
       )}
       {(editing === 'new' || player) && (
         <PlayerEditor
@@ -309,7 +309,7 @@ function Details({ league, weeks, share, reload }: LeagueView) {
         <Field label="Where you play" value={location} onChangeText={setLocation} maxLength={LEAGUE_LOCATION_MAX} />
         <DayTimeFields day={day} onDay={setDay} time={time} onTime={setTime} />
         <Field label="About" value={bio} onChangeText={setBio} maxLength={LEAGUE_BIO_MAX} multiline />
-        <Button title="Save changes" busy={busy} disabled={!name.trim() || (!!time && !HH_MM.test(time))} onPress={submit} />
+        <Button small title="Save changes" busy={busy} disabled={!name.trim() || (!!time && !HH_MM.test(time))} onPress={submit} />
         {saved && <Notice tone="lime">Saved.</Notice>}
         <Notice tone="redLight">{error}</Notice>
       </Card>

@@ -1,24 +1,10 @@
 // The website's stat card and the small marks used inside cards.
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
-import { alpha, cardShadow, color, H, Label, radius, T, type Tone } from '~/ui'
+import { alpha, color, Label, Panel, radius, T, type Tone } from '~/ui'
 
-/** A card with a darker title band. Pass `header` to draw the band's contents yourself. */
-export function Widget({ title, right, header, children, bodyStyle }: {
-  title?: string; right?: React.ReactNode; header?: React.ReactNode; children: React.ReactNode; bodyStyle?: StyleProp<ViewStyle>
-}) {
-  return (
-    <View style={s.widget}>
-      <View style={s.head}>
-        {header ?? (
-          <>
-            <H style={{ flexShrink: 1 }}>{title}</H>
-            {right}
-          </>
-        )}
-      </View>
-      <View style={[s.body, bodyStyle]}>{children}</View>
-    </View>
-  )
+/** A Panel whose contents sit inside its edges. */
+export function Widget({ title, right, children, bodyStyle }: { title: string; right?: React.ReactNode; children: React.ReactNode; bodyStyle?: StyleProp<ViewStyle> }) {
+  return <Panel title={title} right={right}><View style={[s.body, bodyStyle]}>{children}</View></Panel>
 }
 
 type BadgeKind = 'sky' | 'violet' | 'lime' | 'red' | 'warning' | 'plain' | 'dashed'
@@ -44,12 +30,13 @@ export function Badge({ children, kind = 'plain', dot, size = 10.5, style }:
   )
 }
 
-export const AllTime = () => <Label size={10}>All time</Label>
+/** Says a card's numbers are not the quarter's. */
+export const AllTime = () => <Badge kind="sky" size={9.5}>All time</Badge>
 
 /** Shares of a whole as one bar. Empty shares are left out. */
-export function SplitBar({ parts, height = 12, gap = 2 }: { parts: { value: number; tint: string }[]; height?: number; gap?: number }) {
+export function SplitBar({ parts, height = 9, gap = 2 }: { parts: { value: number; tint: string }[]; height?: number; gap?: number }) {
   return (
-    <View style={{ flexDirection: 'row', gap, height, borderRadius: height / 2, overflow: 'hidden' }}>
+    <View style={{ flexDirection: 'row', gap, height, borderRadius: 3, overflow: 'hidden' }}>
       {parts.filter((p) => p.value > 0).map((p, i) => <View key={i} style={{ flex: p.value, backgroundColor: p.tint }} />)}
     </View>
   )
@@ -59,13 +46,22 @@ export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[{ height: 1, backgroundColor: color.borderSoft }, style]} />
 }
 
+/** A label on a thin rule: the month a run of results belongs to. */
+export function RuleLabel({ children }: { children: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 2, paddingVertical: 8 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: color.border }} />
+      <Label accessibilityRole="header" size={11} track={0.18}>{children}</Label>
+      <View style={{ flex: 1, height: 1, backgroundColor: color.border }} />
+    </View>
+  )
+}
+
 export function EmptyState({ message }: { message: string }) {
   return <T tone="faint" center style={{ padding: 20 }}>{message}</T>
 }
 
 const s = StyleSheet.create({
-  widget: { backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: radius.card, overflow: 'hidden', boxShadow: cardShadow },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minHeight: 43, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: color.surface2, borderBottomWidth: 1, borderColor: color.border },
   body: { paddingHorizontal: 16, paddingVertical: 14 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: radius.badge, minHeight: 26, paddingHorizontal: 9, paddingVertical: 3 },
   badgeSmall: { minHeight: 0, paddingHorizontal: 6 },
