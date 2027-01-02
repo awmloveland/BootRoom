@@ -4,7 +4,7 @@ import type { Mentality, Strength } from '@/lib/types'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { api, errorText } from '~/lib/api'
-import { openLeague } from '~/lib/lastLeague'
+import { openNewLeague } from '~/lib/lastLeague'
 import { useApi } from '~/lib/useApi'
 import { NO_SQUAD, SQUAD_KEY, useDraft } from '~/lib/useDraft'
 import { Button, Card, Chips, Field, Label, Notice, Pending, T } from '~/ui'
@@ -18,7 +18,7 @@ export default function NewPlayers() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!league.data) return <Page title="Who plays?" back={() => openLeague(slug)}><Pending error={league.error} onRetry={league.refresh} /></Page>
+  if (!league.data) return <Page title="Who plays?" back={() => openNewLeague(slug)}><Pending error={league.error} onRetry={league.refresh} /></Page>
   const id = league.data.league.id
   const names = splitPastedNames(text).map((n) => n.replace(/^\d+[.):-]?\s*/, '').trim()).filter(Boolean)
 
@@ -38,7 +38,7 @@ export default function NewPlayers() {
   }
 
   return (
-    <Page title="Who plays?" back={() => openLeague(slug)}>
+    <Page title="Who plays?" back={() => openNewLeague(slug)}>
       <Field label="Names" value={text} onChangeText={(v) => setSquad({ text: v, marks })} multiline autoCorrect={false} placeholder="One name per line, or paste from your group chat" style={{ minHeight: 160, textAlignVertical: 'top' }} />
       {names.length > 0 && <Label>{`${names.length} players · set how each one plays`}</Label>}
       {names.map((name) => {
@@ -52,7 +52,7 @@ export default function NewPlayers() {
         )
       })}
       <Button title="Save players" busy={busy} disabled={names.length === 0} onPress={save} />
-      <Button kind="link" title="Do this later" onPress={() => openLeague(slug)} />
+      <Button kind="link" title="Do this later" onPress={() => openNewLeague(slug)} />
       <Notice tone="redLight">{error}</Notice>
     </Page>
   )

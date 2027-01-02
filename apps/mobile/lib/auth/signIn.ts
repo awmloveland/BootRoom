@@ -7,7 +7,7 @@ import * as Crypto from 'expo-crypto'
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '../env'
 import { supabase } from '../supabase'
 
-async function createProfile(): Promise<string | null> {
+export async function claimProfile(): Promise<string | null> {
   const { error } = await supabase.rpc('claim_profile')
   return error ? `Profile setup failed: ${error.message}` : null
 }
@@ -33,12 +33,12 @@ export const WRONG_CODE = 'That code is wrong or has run out. Try it again, or s
 export async function verifyCode(email: string, code: string): Promise<string | null> {
   const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
   if (error) return isAuthRetryableFetchError(error) ? 'No connection. Check your signal and try again.' : WRONG_CODE
-  return createProfile()
+  return claimProfile()
 }
 
 export async function signInWithPassword(email: string, password: string): Promise<string | null> {
   const { error } = await supabase.auth.signInWithPassword({ email, password })
-  return error ? error.message : createProfile()
+  return error ? error.message : claimProfile()
 }
 
 /** Apple's identity token, or null when the person closed the sheet. */
@@ -93,7 +93,7 @@ export async function signInWithApple(link = false): Promise<string | null> {
       await supabase.auth.updateUser({ data: { full_name: full } })
       await supabase.auth.refreshSession()
     }
-    return createProfile()
+    return claimProfile()
   } catch (err) {
     return err instanceof Error ? err.message : 'Apple sign-in failed.'
   }
@@ -106,7 +106,7 @@ export async function signInWithGoogle(link = false): Promise<string | null> {
     const input = { provider: 'google' as const, token }
     const { error } = link ? await supabase.auth.linkIdentity(input) : await supabase.auth.signInWithIdToken(input)
     if (error) return error.message
-    return link ? null : createProfile()
+    return link ? null : claimProfile()
   } catch (err) {
     return err instanceof Error ? err.message : 'Google sign-in failed.'
   }

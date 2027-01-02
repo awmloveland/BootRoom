@@ -27,7 +27,8 @@ const config: ExpoConfig = {
     supportsTablet: false,
     bundleIdentifier: 'com.inactra.craftfootball',
     usesAppleSignIn: true,
-    associatedDomains: [`applinks:${new URL(site).host}`],
+    // webcredentials lets Face ID log in to the same account as the website's address.
+    associatedDomains: [`applinks:${new URL(site).host}`, `webcredentials:${new URL(site).host}`],
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
     privacyManifests: {
       NSPrivacyTracking: false,

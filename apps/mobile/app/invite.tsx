@@ -2,7 +2,7 @@
 // back to it, so the invite is not lost.
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { openHome, openLeague } from '~/lib/lastLeague'
+import { openHome, openNewLeague } from '~/lib/lastLeague'
 import { signOut } from '~/lib/session'
 import { supabase } from '~/lib/supabase'
 import { clearCache } from '~/lib/useApi'
@@ -38,7 +38,7 @@ export default function Invite() {
     supabase.rpc('accept_game_invite', { invite_token: token }).then(async ({ error: failed }) => {
       if (failed) return setError(/invalid or expired/i.test(failed.message) ? 'This invite has expired.' : 'Could not join. Try again.')
       await clearCache()
-      openLeague(found.league_slug)
+      openNewLeague(found.league_slug)
     })
   }, [found?.league_slug, userId, mismatch, attempt, focused])
 

@@ -1,9 +1,10 @@
 import type { AccountData } from '@/lib/appTypes'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Alert, Platform, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
 import { appleAuthorizationCode, signInWithApple, signInWithGoogle } from '~/lib/auth/signIn'
+import { removeFace, savedFaces, turnOn, useFaceKind, type SavedFace } from '~/lib/auth/faceId'
 import { GOOGLE_WEB_CLIENT_ID } from '~/lib/env'
 import { useSignedInOnly } from '~/lib/session'
 import { supabase } from '~/lib/supabase'
@@ -22,6 +23,12 @@ export default function Details() {
   const [error, setError] = useState<string | null>(null)
   useSignedInOnly()
 
+  const kind = useFaceKind()
+  const [faces, setFaces] = useState<SavedFace[]>([])
+  const [faceBusy, setFaceBusy] = useState(false)
+  const loadFaces = useCallback(() => savedFaces().then(setFaces).catch(() => {}), [])
+  useEffect(() => { if (userId) loadFaces() }, [userId, loadFaces])
+
   const providers = user?.identities?.map((i) => i.provider) ?? []
 
   async function link(signIn: (link: boolean) => Promise<string | null>) {
@@ -29,6 +36,26 @@ export default function Details() {
     const failed = await signIn(true)
     if (failed) setError(failed)
     else await supabase.auth.refreshSession()
+  }
+
+  async function changeFace(action: () => Promise<string | null>) {
+    setFaceBusy(true)
+    setError(null)
+    setError(await action())
+    await loadFaces()
+    setFaceBusy(false)
+  }
+
+  const addFace = () => changeFace(async () => {
+    const result = await turnOn(kind!)
+    return result.done ? null : result.error
+  })
+
+  function confirmRemoveFace(face: SavedFace, name: string) {
+    Alert.alert(`Remove ${name}?`, 'You’ll log in with an emailed code instead.', [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => changeFace(() => removeFace(face.id, faces.length === 1)) },
+    ])
   }
 
   async function remove() {
@@ -80,6 +107,14 @@ export default function Details() {
           </Card>
           <Panel title="How you log in">
             <ListRow line={false} title="Emailed code" sub="Always works" right={<Status tone="lime">On</Status>} />
+            {faces.map((face) => {
+              const name = face.name ?? kind?.name ?? 'Face or fingerprint'
+              return <ListRow key={face.id} title={name} sub={`Added ${new Date(face.added).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`}
+                right={<Button small kind="outline" title="Remove" label={`Remove ${name}`} disabled={faceBusy} onPress={() => confirmRemoveFace(face, name)} />} />
+            })}
+            {kind && !faces.some((face) => !face.name || face.name === kind.name) && (
+              <ListRow title={kind.name} right={<Button small kind="outline" title="Turn on" label={`Turn on ${kind.name}`} busy={faceBusy} onPress={addFace} />} />
+            )}
             {provider('Apple', 'apple', Platform.OS === 'ios', signInWithApple)}
             {provider('Google', 'google', !!GOOGLE_WEB_CLIENT_ID, signInWithGoogle)}
           </Panel>

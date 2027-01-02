@@ -48,6 +48,11 @@ export function Row({ children, style, gap = 8, ...props }: ViewProps & { gap?: 
   return <View {...props} style={[s.row, { gap }, style]}>{children}</View>
 }
 
+/** A line across the page with a few words in the middle. */
+export function Rule({ children, style }: { children: string; style?: StyleProp<ViewStyle> }) {
+  return <Row gap={12} style={style}><View style={s.rule} /><T tone="muted">{children}</T><View style={s.rule} /></Row>
+}
+
 export function Card({ children, style, onPress, label }:
   { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; label?: string }) {
   if (!onPress) return <View style={[s.card, s.cardBody, style]}>{children}</View>
@@ -279,6 +284,7 @@ export function NameList({ names, me }: { names: string[]; me: string | null }) 
 }
 
 const s = StyleSheet.create({
+  rule: { flex: 1, height: 1, backgroundColor: color.borderStrong },
   row: { flexDirection: 'row', alignItems: 'center' },
   card: { backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   cardBody: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
