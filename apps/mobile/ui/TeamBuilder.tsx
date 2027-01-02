@@ -16,9 +16,9 @@ import { NameTag } from '~/ui/TeamList'
 import { SplitBar } from '~/ui/Widget'
 
 export const STRENGTHS: { value: Strength; label: string }[] = [
-  { value: 'below', label: 'Below' },
+  { value: 'below', label: 'Below average' },
   { value: 'average', label: 'Average' },
-  { value: 'above', label: 'Above' },
+  { value: 'above', label: 'Above average' },
 ]
 export const MENTALITIES: { value: Mentality; label: string }[] = [
   { value: 'goalkeeper', label: 'Goalkeeper' },
