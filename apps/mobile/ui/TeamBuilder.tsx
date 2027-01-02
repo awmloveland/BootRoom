@@ -9,8 +9,9 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { fullGameDay } from '~/lib/when'
 import { alpha, Button, Choice, color, Field, Icon, Label, Notice, Num, radius, Row, ShareButton, T } from '~/ui'
 import { Glow } from '~/ui/Glow'
-import { Page } from '~/ui/Page'
-import { FullScreen, Sheet } from '~/ui/Sheet'
+import type { IconName } from '~/ui/Icon'
+import { Page, RoundButton } from '~/ui/Page'
+import { FullScreen } from '~/ui/Sheet'
 import { NameTag } from '~/ui/TeamList'
 import { SplitBar } from '~/ui/Widget'
 
@@ -35,16 +36,23 @@ interface Props {
   onClose: () => void
 }
 
+/** Adding someone, a page at a time: who they are, then who brings them or their name, then how they play. */
+type Step = 'kind' | 'host' | 'guest' | 'name' | 'player'
+const BEFORE: Record<Step, Step | null> = { kind: null, host: 'kind', guest: 'host', name: 'kind', player: 'name' }
+
 export function TeamBuilder(props: Props) {
+  const [step, setStep] = useState<Step | null>(null)
+  const back = step ? () => setStep(BEFORE[step]) : props.onClose
   return (
-    <FullScreen onClose={props.onClose}>
-      {props.builder.autoPickResult ? <FairTeams key="teams" {...props} /> : <Squad key="squad" {...props} />}
+    <FullScreen onClose={back}>
+      {step ? <AddSomeone key="add" builder={props.builder} players={props.players} step={step} go={setStep} />
+        : props.builder.autoPickResult ? <FairTeams key="teams" {...props} /> : <Squad key="squad" {...props} onAdd={() => setStep('kind')} />}
     </FullScreen>
   )
 }
 
-function Squad({ builder, players, game, onClose }: Props) {
-  const [adding, setAdding] = useState(false)
+function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void }) {
+  const added = builder.guestEntries.length + builder.newPlayerEntries.length > 0
   const count = builder.squadNames.length
   const missing = MIN_SQUAD - count
 
@@ -53,6 +61,8 @@ function Squad({ builder, players, game, onClose }: Props) {
       title="Who’s playing?"
       close
       back={onClose}
+      right={<RoundButton icon="user-plus" text="Add" label="Add a guest or new player" onPress={onAdd} />}
+      rightWidth={94}
       meta={<Label size={11}>{fullGameDay(game.date, game.kickoff)}</Label>}
       footer={(
         <Row gap={14} style={{ justifyContent: 'space-between' }}>
@@ -65,30 +75,38 @@ function Squad({ builder, players, game, onClose }: Props) {
         </Row>
       )}
     >
-      <View style={s.grid}>
-        {builder.sortedPlayers.map((p) => (
-          <Tick key={p.playerId} name={p.name} on={builder.selectedSet.has(p.name)} onPress={() => builder.togglePlayer(p.name)} />
-        ))}
-        {builder.guestEntries.map((g) => <Tick key={g.name} name={g.name} on onPress={() => builder.removeGuest(g.name)} />)}
-        {builder.newPlayerEntries.map((p) => <Tick key={p.name} name={p.name} on onPress={() => builder.removeNewPlayer(p.name)} />)}
-        <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={({ pressed }) => [s.half, s.add, pressed && { opacity: 0.7 }]}>
-          <Icon name="user-plus" size={19} tint={color.sky} stroke={2.1} />
-          <T weight="medium" size={15} tone="sky">Add a guest</T>
-        </Pressable>
+      {added && (
+        <View style={{ gap: 9 }}>
+          <Label size={11}>Just added</Label>
+          <View style={s.grid}>
+            {builder.guestEntries.map((g) => <Tick key={g.name} name={g.name} sub="Guest, this week" on onPress={() => builder.removeGuest(g.name)} />)}
+            {builder.newPlayerEntries.map((p) => <Tick key={p.name} name={p.name} sub="New player" on onPress={() => builder.removeNewPlayer(p.name)} />)}
+          </View>
+        </View>
+      )}
+      <View style={{ gap: 9 }}>
+        {added && <Label size={11}>Your players</Label>}
+        <View style={s.grid}>
+          {builder.sortedPlayers.map((p) => (
+            <Tick key={p.playerId} name={p.name} on={builder.selectedSet.has(p.name)} onPress={() => builder.togglePlayer(p.name)} />
+          ))}
+        </View>
       </View>
       {game.state === 'set' && <Button kind="danger" title="Cancel this week’s game" disabled={game.busy} onPress={game.cancel} />}
       <Notice tone="redLight">{game.error}</Notice>
-      {adding && <AddSheet onClose={() => setAdding(false)} builder={builder} players={players} />}
     </Page>
   )
 }
 
-function Tick({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
+function Tick({ name, sub, on, onPress }: { name: string; sub?: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={name} onPress={onPress} style={s.half}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={sub ? `${name}. ${sub}` : name} onPress={onPress} style={s.half}>
       <View style={[s.tick, on && s.tickOn]}>
         <View style={[s.circle, on && { borderColor: color.sky, backgroundColor: color.sky }]}>{on && <Icon name="check" size={14} tint={color.skyInk} stroke={3} />}</View>
-        <T weight="medium" size={15} tone={on ? 'text2' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>{name}</T>
+        <View style={{ flex: 1 }}>
+          <T weight="medium" size={15} tone={on ? 'text2' : 'muted'} numberOfLines={1}>{name}</T>
+          {sub ? <T size={12} tone="muted" numberOfLines={1}>{sub}</T> : null}
+        </View>
       </View>
     </Pressable>
   )
@@ -164,8 +182,13 @@ function FairTeams({ builder, game, me, onSave }: Props) {
   )
 }
 
-function AddSheet({ onClose, builder, players }: { onClose: () => void; builder: LineupBuilderState; players: Player[] }) {
-  const [kind, setKind] = useState<'guest' | 'new'>('guest')
+const HOW_GOOD: { value: Strength; label: string; sub: string }[] = [
+  { value: 'below', label: 'Below average', sub: 'Still learning, or a bit rusty' },
+  { value: 'average', label: 'About average', sub: 'Fits in with most of the group' },
+  { value: 'above', label: 'Above average', sub: 'One of the stronger players' },
+]
+
+function AddSomeone({ builder, players, step, go }: { builder: LineupBuilderState; players: Player[]; step: Step; go: (step: Step | null) => void }) {
   const [host, setHost] = useState('')
   const [name, setName] = useState('')
   const [mentality, setMentality] = useState<Mentality>('balanced')
@@ -173,50 +196,119 @@ function AddSheet({ onClose, builder, players }: { onClose: () => void; builder:
   const [goalkeeper, setGoalkeeper] = useState<'yes' | 'no'>('no')
   const [error, setError] = useState<string | null>(null)
   const hosts = [...builder.selectedNames, ...builder.newPlayerEntries.map((p) => p.name)]
+  const trimmed = name.trim()
 
-  function add() {
-    if (kind === 'guest') {
-      builder.addEntry({ type: 'guest', name: nextGuestName(host, builder.guestEntries), associatedPlayer: host, goalkeeper: goalkeeper === 'yes', strength })
-    } else {
-      const trimmed = name.trim()
-      const invalid = validateNameGuestInput(trimmed, [...players.map((p) => p.name), ...builder.newPlayerEntries.map((p) => p.name)])
-      if (invalid) return setError(invalid)
-      builder.addEntry({ type: 'new_player', name: trimmed, mentality, strength })
-    }
-    onClose()
+  const page = (number: number, kind: string | null, title: string, children: React.ReactNode, button?: { title: string; disabled?: boolean; onPress: () => void }) => (
+    <Page
+      key={step}
+      title={title}
+      back={() => go(BEFORE[step])}
+      meta={<Label size={11}>{`${kind ? `${kind} · step` : 'Step'} ${number} of 3`}</Label>}
+      footer={button && <Button {...button} />}
+      gap={18}
+    >
+      <Row gap={5} accessible={false}>
+        {[1, 2, 3].map((n) => <View key={n} style={[s.step, n <= number && { backgroundColor: color.sky }]} />)}
+      </Row>
+      {children}
+    </Page>
+  )
+
+  const howGood = (
+    <View style={{ gap: 9 }}>
+      <Label size={11}>How good are they?</Label>
+      <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+        {HOW_GOOD.map((o) => {
+          const on = o.value === strength
+          return (
+            <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${o.label}. ${o.sub}`} onPress={() => setStrength(o.value)} style={[s.tick, s.option, on && s.tickOn]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T weight="medium" size={15}>{o.label}</T>
+                <T size={13.5} tone="muted">{o.sub}</T>
+              </View>
+              <View style={[s.circle, on && { borderColor: color.sky, backgroundColor: color.sky }]}>{on && <Icon name="check" size={14} tint={color.skyInk} stroke={3} />}</View>
+            </Pressable>
+          )
+        })}
+      </View>
+      <T size={14} tone="muted">Only admins see this.</T>
+    </View>
+  )
+
+  function next() {
+    const invalid = validateNameGuestInput(trimmed, [...players.map((p) => p.name), ...builder.newPlayerEntries.map((p) => p.name)])
+    setError(invalid)
+    if (!invalid) go('player')
   }
 
-  return (
-    <Sheet title="Add someone" meta={kind === 'guest' ? 'A guest plays this week only.' : 'They join your league’s players.'} onClose={onClose}>
-      <Choice options={[{ value: 'guest', label: 'A guest' }, { value: 'new', label: 'A new player' }]} value={kind} onChange={(v) => { setKind(v); setError(null) }} />
-      {kind === 'guest' ? (
-        <>
-          <View style={{ gap: 9 }}>
-            <Label>Who is bringing them?</Label>
-            {hosts.length === 0 && <T tone="muted">Tick who is playing first.</T>}
-            <View style={s.names}>
-              {hosts.map((h) => (
-                <Pressable key={h} accessibilityRole="button" accessibilityState={{ selected: h === host }} onPress={() => setHost(h)}>
-                  <NameTag team={h === host ? 'A' : null} large picked={h === host}>{h}</NameTag>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-          <Choice label="Will they go in goal?" options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} value={goalkeeper} onChange={setGoalkeeper} />
-        </>
-      ) : (
-        <>
-          <Field label="Name" value={name} onChangeText={setName} maxLength={50} />
-          <Choice label="Plays best" options={MENTALITIES} value={mentality} onChange={setMentality} />
-        </>
-      )}
-      <View style={{ gap: 8 }}>
-        <Choice label="Strength" options={STRENGTHS} value={strength} onChange={setStrength} />
-        <T size={14} tone="muted">Only admins see this.</T>
+  if (step === 'kind') {
+    return page(1, null, 'Who are you adding?', (
+      <View style={{ gap: 12 }}>
+        <Kind icon="user-plus" title="A guest" sub={hosts.length ? 'Someone’s plus one, for this week only.' : 'Go back and tick who’s playing first, then add their guest.'} disabled={!hosts.length} onPress={() => go('host')} />
+        <Kind icon="user" title="A new player" sub="Joins your league, so you can pick them again." onPress={() => go('name')} />
       </View>
-      <Button title="Add to this game" disabled={kind === 'guest' ? !host : !name.trim()} onPress={add} />
-      <Notice tone="redLight">{error}</Notice>
-    </Sheet>
+    ))
+  }
+  if (step === 'host') {
+    return page(2, 'Guest', 'Who’s bringing them?', (
+      <View style={s.grid}>
+        {hosts.map((h) => (
+          <Pressable key={h} accessibilityRole="button" onPress={() => { setHost(h); go('guest') }} style={s.half}>
+            <View style={s.tick}>
+              <T weight="medium" size={15} numberOfLines={1} style={{ flex: 1 }}>{h}</T>
+              <Icon name="chevron-right" size={18} tint={color.faint} stroke={2.2} />
+            </View>
+          </Pressable>
+        ))}
+      </View>
+    ))
+  }
+  if (step === 'guest') {
+    return page(3, 'Guest', `${host.split(' ')[0]}’s guest`, (
+      <>
+        {howGood}
+        <Choice label="Will they go in goal?" options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} value={goalkeeper} onChange={setGoalkeeper} />
+      </>
+    ), {
+      title: 'Add to this game',
+      onPress: () => {
+        builder.addEntry({ type: 'guest', name: nextGuestName(host, builder.guestEntries), associatedPlayer: host, goalkeeper: goalkeeper === 'yes', strength })
+        go(null)
+      },
+    })
+  }
+  if (step === 'name') {
+    return page(2, 'New player', 'What’s their name?', (
+      <View style={{ gap: 10 }}>
+        <Field accessibilityLabel="Their name" value={name} onChangeText={(text) => { setName(text); setError(null) }} maxLength={50} autoFocus autoCapitalize="words" autoCorrect={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={next} />
+        <Notice tone="redLight">{error}</Notice>
+      </View>
+    ), { title: 'Next', disabled: !trimmed, onPress: next })
+  }
+  return page(3, 'New player', `How does ${trimmed.split(' ')[0]} play?`, (
+    <>
+      <Choice label="Plays best" options={MENTALITIES} value={mentality} onChange={setMentality} columns={2} height={52} />
+      {howGood}
+    </>
+  ), {
+    title: 'Add to this game',
+    onPress: () => {
+      builder.addEntry({ type: 'new_player', name: trimmed, mentality, strength })
+      go(null)
+    },
+  })
+}
+
+function Kind({ icon, title, sub, disabled, onPress }: { icon: IconName; title: string; sub: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [s.tick, s.kind, pressed && { opacity: 0.7 }]}>
+      <View style={s.kindIcon}><Icon name={icon} size={23} tint={disabled ? color.faint : color.skyLight} stroke={2} /></View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T weight="medium" size={17} tone={disabled ? 'muted' : 'text'}>{title}</T>
+        <T size={14} tone="muted">{sub}</T>
+      </View>
+      {!disabled && <Icon name="chevron-right" size={18} tint={color.faint} stroke={2.2} />}
+    </Pressable>
   )
 }
 
@@ -226,7 +318,10 @@ const s = StyleSheet.create({
   tick: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 11, borderWidth: 1, borderColor: color.border, borderRadius: radius.control, backgroundColor: color.surface },
   tickOn: { borderColor: alpha(color.sky, 55), backgroundColor: '#082032' },
   circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: color.ghost, alignItems: 'center', justifyContent: 'center' },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 62, paddingLeft: 16 },
+  step: { flex: 1, height: 4, borderRadius: 2, backgroundColor: color.border },
+  option: { minHeight: 66, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
+  kind: { minHeight: 96, gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.card },
+  kindIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: alpha(color.sky, 30), backgroundColor: alpha(color.sky, 10) },
   team: { letterSpacing: 0.52, textTransform: 'uppercase' },
   names: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   card: { borderWidth: 1, borderColor: color.borderActive, borderRadius: radius.card, backgroundColor: color.surface3, overflow: 'hidden' },

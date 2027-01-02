@@ -43,13 +43,14 @@ export function Frost({ intensity = 24 }: { intensity?: number }) {
   return Platform.OS === 'android' ? null : <BlurView tint="dark" intensity={intensity} style={StyleSheet.absoluteFill} />
 }
 
-/** The round glass button of every header. */
-export function RoundButton({ icon, initials, label, badge = 0, onPress }: { icon?: IconName; initials?: string; label: string; badge?: number; onPress: () => void }) {
+/** The round glass button of every header. With `text` it widens to hold a word beside its icon. */
+export function RoundButton({ icon, initials, text, label, badge = 0, onPress }: { icon?: IconName; initials?: string; text?: string; label: string; badge?: number; onPress: () => void }) {
   return (
     <View>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.round, pressed && { opacity: 0.7 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.round, text ? s.pill : null, pressed && { opacity: 0.7 }]}>
         <View style={s.roundGlass}><Frost /></View>
         {icon ? <View><Icon name={icon} size={20} tint="#fff" stroke={2.2} /></View> : <T weight="mono" size={14} maxFontSizeMultiplier={1} style={{ color: '#fff' }}>{initials}</T>}
+        {text ? <T weight="medium" size={16} maxFontSizeMultiplier={1.1} style={{ color: '#fff' }}>{text}</T> : null}
       </Pressable>
       {badge > 0 && <View pointerEvents="none" style={s.badge}><T weight="mono" size={11.5} tone="skyInk" maxFontSizeMultiplier={1}>{badge > 9 ? '9+' : badge}</T></View>}
     </View>
@@ -74,6 +75,8 @@ export interface PageProps {
   /** One element of round buttons and how many it holds. */
   right?: React.ReactNode
   rightCount?: number
+  /** In place of `rightCount`, when `right` is a button with a word on it. */
+  rightWidth?: number
   /** A Tabs row, which stays in sight as the page moves. */
   tabs?: React.ReactNode
   refreshing?: boolean
@@ -86,7 +89,7 @@ export interface PageProps {
 }
 
 export function Page({
-  title, meta, lead, children, back, close, level, onTitle, titleLabel, right, rightCount = 0, tabs, refreshing, onRefresh, clearance, footer, gap = 14, scrollRef,
+  title, meta, lead, children, back, close, level, onTitle, titleLabel, right, rightCount = 0, rightWidth, tabs, refreshing, onRefresh, clearance, footer, gap = 14, scrollRef,
 }: PageProps) {
   const insets = useSafeAreaInsets()
   const { width, fontScale } = useWindowDimensions()
@@ -102,11 +105,12 @@ export function Page({
   /** The title sits under the button, scrolls away, and a small one takes its place. */
   const under = leading && !level
   const left = leading ? 16 + BUTTON + 13 : 16
-  const rightWidth = rightCount ? rightCount * (BUTTON + 8) - 8 + 24 : 16
-  const room = width - left - rightWidth
+  const rightRoom = rightWidth ? rightWidth + 24 : rightCount ? rightCount * (BUTTON + 8) - 8 + 24 : 16
+  // A title that sits under the button is only ever seen here at its small size.
+  const room = (width - left - rightRoom) / (under ? SHRUNK : 1)
   const shown = Math.min(titleWidth, room)
   // Centred, unless it is so long that it would run under the buttons.
-  const shift = Math.min(width / 2 - (shown * SHRUNK) / 2, width - rightWidth - shown * SHRUNK) - left
+  const shift = Math.max(Math.min(width / 2 - (shown * SHRUNK) / 2, width - rightRoom - shown * SHRUNK) - left, 0)
 
   const pinned = top + BUTTON + 2
   const titleHeight = Math.ceil(34 * Math.max(1, Math.min(fontScale, 1.3))) + (meta ? 21 : 0)
@@ -235,6 +239,7 @@ const s = StyleSheet.create({
   edge: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   pinned: { position: 'absolute', top: 0, left: 0, right: 0, height: TABS },
   round: { width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 16px rgba(0,0,0,.25)' },
+  pill: { width: 'auto', flexDirection: 'row', gap: 8, paddingLeft: 14, paddingRight: 17 },
   roundGlass: { ...StyleSheet.absoluteFill, borderRadius: BUTTON / 2, overflow: 'hidden', borderWidth: 0.5, borderColor: color.glassLine, backgroundColor: Platform.OS === 'android' ? '#242a38' : color.glass },
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: color.red, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: 16, paddingTop: 10, gap: 8 },
