@@ -19,7 +19,7 @@ export function WhoWon({ teamA, teamB, me, disabled, onPick }: { teamA: string[]
       {(['teamA', 'teamB'] as const).map((side) => {
         const a = side === 'teamA'
         return (
-          <Pressable key={side} accessibilityRole="button" accessibilityLabel={outcomeTitle(side)} disabled={disabled} onPress={() => onPick(side)}
+          <Pressable key={side} accessibilityRole="button" accessibilityLabel={`${outcomeTitle(side)}. ${(a ? teamA : teamB).join(', ')}`} disabled={disabled} onPress={() => onPick(side)}
             style={({ pressed }) => [s.team, a ? s.teamA : s.teamB, (pressed || disabled) && { opacity: 0.7 }]}>
             <View style={{ flex: 1, gap: 8 }}>
               <H header={false} size={22} tone={a ? 'skyLight' : 'violetLight'}>{a ? 'Team A' : 'Team B'}</H>

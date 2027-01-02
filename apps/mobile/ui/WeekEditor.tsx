@@ -77,27 +77,32 @@ export function WeekEditor({ leagueId, week, players, me, onClose }: {
   const kind = `Week ${week.week} · ${longDate(now.date)}`
   const common = { kind, back, error }
 
+  const ask = (title: string, text: string | undefined, yes: string, patch: Partial<Recorded>, style: 'default' | 'destructive' = 'destructive') => Alert.alert(title, text, [
+    { text: 'Keep', style: 'cancel' },
+    { text: yes, style, onPress: () => save(patch) },
+  ])
+  /** Asks before one tap replaces a result that is already there. */
+  function change(patch: Partial<Recorded>) {
+    if (!wasPlayed(now)) return save(patch)
+    ask('Change the result?', `From “${resultOf(now).title}” to “${resultOf({ ...now, ...patch }).title}”.`, 'Change', patch, 'default')
+  }
+
   const pick = (outcome: Outcome) => {
     if (outcome === 'teamA' || outcome === 'teamB') go({ page: 'by', side: outcome })
-    else save(outcome === 'dnf' ? { status: 'dnf' } : { status: 'played', winner: 'draw', margin: 0 })
+    else change(outcome === 'dnf' ? { status: 'dnf', winner: null } : { status: 'played', winner: 'draw', margin: 0 })
   }
-  const by = (margin: number) => 'side' in at && save({ status: 'played', winner: at.side, margin })
-
-  const ask = (title: string, text: string, yes: string, patch: Partial<Recorded>) => Alert.alert(title, text, [
-    { text: 'Keep', style: 'cancel' },
-    { text: yes, style: 'destructive', onPress: () => save(patch) },
-  ])
+  const byPatch = (margin: number): Partial<Recorded> => ('side' in at ? { status: 'played', winner: at.side, margin } : {})
 
   function page() {
     switch (at.page) {
       case 'who': return <StepPage key="who" title="Who won?" {...common}><WhoWon teamA={now.teamA} teamB={now.teamB} me={me} disabled={busy} onPick={pick} /></StepPage>
       case 'by': return (
         <StepPage key="by" title="By how many?" {...common}>
-          <ByHowMany outcome={at.side} disabled={busy} onPick={by} onMore={() => { setExact(''); go({ page: 'exact', side: at.side }) }} />
+          <ByHowMany outcome={at.side} disabled={busy} onPick={(margin) => change(byPatch(margin))} onMore={() => { setExact(''); go({ page: 'exact', side: at.side }) }} />
         </StepPage>
       )
       case 'exact': return (
-        <StepPage key="exact" title="By how many?" {...common} button={{ title: 'Save result', busy, disabled: !exact, onPress: () => by(marginOf(exact)) }}>
+        <StepPage key="exact" title="By how many?" {...common} button={{ title: 'Save result', busy, disabled: !exact, onPress: () => save(byPatch(marginOf(exact))) }}>
           <ExactMargin outcome={at.side} value={exact} onChange={setExact} />
         </StepPage>
       )
@@ -107,17 +112,17 @@ export function WeekEditor({ leagueId, week, players, me, onClose }: {
     }
     const result = resultOf(now)
     const played = wasPlayed(now)
-    const row = (title: string, body: React.ReactNode, next: At, line = true) => (
-      <ListRow line={line} minHeight={74} label={`Change ${title.toLowerCase()}`} title={<T size={14} tone="muted">{title}</T>} sub={body} onPress={busy ? undefined : () => go(next)} chevron />
+    const row = (title: string, spoken: string, body: React.ReactNode, next: At, line = true) => (
+      <ListRow line={line} minHeight={74} label={`${title}: ${spoken}. Change`} title={<T size={14} tone="muted">{title}</T>} sub={body} onPress={busy ? undefined : () => go(next)} chevron />
     )
     const text = (value: string, tone: Tone = 'text') => <T weight="medium" size={16} tone={tone}>{value}</T>
     return (
       <StepPage key="match" title="Edit match" {...common}>
         <Panel>
-          {row('Result', text(result.title, result.tone), { page: 'who' }, false)}
-          {played && row('Line-ups', now.teamA.length + now.teamB.length ? <View style={{ marginVertical: -4 }}><TeamLines bare teamA={now.teamA} teamB={now.teamB} me={me} /></View> : text('Nobody added yet', 'muted'), { page: 'lineups' })}
-          {row('Date', text(`${longDate(now.date)} ${now.date.slice(-4)}`), { page: 'date' })}
-          {row('Note', now.notes.trim() ? text(now.notes.trim()) : text('Add a note', 'muted'), { page: 'note' })}
+          {row('Result', result.title, text(result.title, result.tone), { page: 'who' }, false)}
+          {played && row('Line-ups', `Team A, ${now.teamA.join(', ') || 'nobody'}. Team B, ${now.teamB.join(', ') || 'nobody'}`, now.teamA.length + now.teamB.length ? <View style={{ marginVertical: -4 }}><TeamLines bare teamA={now.teamA} teamB={now.teamB} me={me} /></View> : text('Nobody added yet', 'muted'), { page: 'lineups' })}
+          {row('Date', longDate(now.date), text(`${longDate(now.date)} ${now.date.slice(-4)}`), { page: 'date' })}
+          {row('Note', now.notes.trim() || 'none', now.notes.trim() ? text(now.notes.trim()) : text('Add a note', 'muted'), { page: 'note' })}
         </Panel>
         <View style={{ gap: 10 }}>
           {now.status !== 'cancelled' && (

@@ -11,13 +11,14 @@ import { compareStandings, computeStandings, getMarginBarWidth } from '@/lib/sta
 import { strengthToRating } from '@/lib/strength'
 import type { Mentality, Player, ScheduledWeek, Strength, Week } from '@/lib/types'
 import { router } from 'expo-router'
-import { useEffect, useState } from 'react'
-import { Alert, Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Alert, Keyboard, Pressable, StyleSheet, View } from 'react-native'
 import { api, errorText } from '~/lib/api'
 import type { LeagueView } from '~/providers/LeagueProvider'
 import { alpha, Button, Choice, color, Field, H, Icon, Label, ListRow, Notice, Num, Panel, radius, Row, shortName, T } from '~/ui'
 import { FullTime, type Fact } from '~/ui/FullTime'
 import { ByHowMany, ExactMargin, marginOf, type Outcome, outcomeTitle, outcomeTone, WhoWon } from '~/ui/Outcome'
+import type { ScrollHandle } from '~/ui/Page'
 import { FullScreen } from '~/ui/Sheet'
 import { send, sendWithLink } from '~/ui/share'
 import { StepPage } from '~/ui/StepPage'
@@ -99,6 +100,15 @@ export function ResultSheet({ league, game, onClose }: { league: LeagueView; gam
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<{ week: Week; facts: Fact[]; share: () => Promise<void>; quarter: number | null; wrap: string | null } | null>(null)
   const [fee, setFee] = useState<number | null>(null)
+
+  // The note is the last thing on its page, where the keyboard would cover it.
+  const scroll = useRef<ScrollHandle>(null)
+  const checking = at.page === 'check'
+  useEffect(() => {
+    if (!checking) return
+    const shown = Keyboard.addListener('keyboardDidShow', () => scroll.current?.scrollToEnd({ animated: true }))
+    return () => shown.remove()
+  }, [checking])
 
   // Only for a line on the full time page, so a failure just leaves it out.
   useEffect(() => {
@@ -305,9 +315,10 @@ export function ResultSheet({ league, game, onClose }: { league: LeagueView; gam
       )
     }
 
+    const named = (team: string[]) => team.map((n) => guests.find((g) => g.name === n)?.rosterName ?? n)
     const width = outcome && outcome !== 'dnf' ? getMarginBarWidth(outcome, won ? margin : 0) : 0
     return (
-      <StepPage key="check" title="Check and save" kind={week} at={total} of={total} back={back} error={error} button={{ title: 'Save result', busy, onPress: save }}>
+      <StepPage key="check" scrollRef={scroll} title="Check and save" kind={week} at={total} of={total} back={back} error={error} button={{ title: 'Save result', busy, onPress: save }}>
         <View style={s.result}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Label>Result</Label>
@@ -318,7 +329,7 @@ export function ResultSheet({ league, game, onClose }: { league: LeagueView; gam
             {won && <Num size={30} tone="lime">{`+${margin}`}</Num>}
           </Row>
           {width > 0 && <View style={{ marginTop: 8 }}><SplitBar parts={[{ value: width, tint: color.sky }, { value: 100 - width, tint: color.violet }]} /></View>}
-          <View style={{ marginTop: 6, marginBottom: -8 }}><TeamLines teamA={game.teamA} teamB={game.teamB} me={me} /></View>
+          <View style={{ marginTop: 6, marginBottom: -8 }}><TeamLines teamA={named(game.teamA)} teamB={named(game.teamB)} me={me} /></View>
         </View>
         {news.length + guests.length > 0 && (
           <View style={{ gap: 9 }}>

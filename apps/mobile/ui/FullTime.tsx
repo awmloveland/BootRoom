@@ -37,6 +37,8 @@ export function FullTime({ week, facts, quarter, onShare, onShareChampion, onClo
   const [rows] = useState(() => facts.map(() => new Animated.Value(animated ? 0 : 1)))
   const fall = useAnimatedValue(0)
   const [confetti, setConfetti] = useState(false)
+  /** The middle of the number, which the confetti bursts from behind. */
+  const [burst, setBurst] = useState<number | null>(null)
 
   useEffect(() => {
     if (!animated) return
@@ -76,7 +78,7 @@ export function FullTime({ week, facts, quarter, onShare, onShareChampion, onClo
       <View style={{ position: 'absolute', top, left: 16, zIndex: 2 }}><RoundButton icon="x" label="Close" onPress={onClose} /></View>
       <View accessible accessibilityLiveRegion="polite" style={s.middle}>
         <Label size={13} track={0.14}>{`Full time · Week ${week.week}`}</Label>
-        {decided && <Animated.View style={slam}><Num size={124} tone="lime" maxFontSizeMultiplier={1} style={{ lineHeight: 140, letterSpacing: -11, paddingRight: 11 }}>{`+${margin}`}</Num></Animated.View>}
+        {decided && <Animated.View onLayout={({ nativeEvent: { layout } }) => setBurst(layout.y + layout.height / 2)} style={slam}><Num size={124} tone="lime" maxFontSizeMultiplier={1} style={{ lineHeight: 140, letterSpacing: -11, paddingRight: 11 }}>{`+${margin}`}</Num></Animated.View>}
         <Animated.View style={rise(title)}>
           <H size={decided ? 28 : 40} tone={week.winner === 'teamA' ? 'skyLight' : week.winner === 'teamB' ? 'violetLight' : 'text'}>{headline}</H>
         </Animated.View>
@@ -107,7 +109,7 @@ export function FullTime({ week, facts, quarter, onShare, onShareChampion, onClo
         {onShareChampion && <Button kind="outline" title={`Share the Q${quarter} champion`} icon="trophy" onPress={onShareChampion} />}
         <ShareButton kind="primary" small={false} title="Share result" onPress={onShare} />
       </View>
-      {confetti && <Confetti fall={fall} big={quarter !== null} tints={quarter !== null ? [color.lime, color.sky, color.violet, color.text] : week.winner === 'teamA' ? [color.sky, color.skyLight, color.lime, color.text] : [color.violet, color.violetLight, color.lime, color.text]} />}
+      {confetti && burst !== null && <Confetti fall={fall} burst={burst} big={quarter !== null} tints={quarter !== null ? [color.lime, color.sky, color.violet, color.text] : week.winner === 'teamA' ? [color.sky, color.skyLight, color.lime, color.text] : [color.violet, color.violetLight, color.lime, color.text]} />}
     </View>
   )
 }
@@ -115,13 +117,13 @@ export function FullTime({ week, facts, quarter, onShare, onShareChampion, onClo
 const between = (from: number, to: number) => from + Math.random() * (to - from)
 
 /** Bursts from behind the number, and for a champion from both sides too, then drifts down and fades. */
-function Confetti({ fall, tints, big }: { fall: Animated.Value; tints: string[]; big: boolean }) {
+function Confetti({ fall, burst, tints, big }: { fall: Animated.Value; burst: number; tints: string[]; big: boolean }) {
   const { width, height } = useWindowDimensions()
   const [pieces] = useState(() => Array.from({ length: big ? 90 : 54 }, (_, i) => {
     const from = big ? i % 3 : 2
     return {
       left: from === 0 ? 0 : from === 1 ? width : width / 2,
-      top: from === 2 ? height * 0.31 : height * 0.55,
+      top: from === 2 ? burst : height * 0.55,
       // Sides fire inwards, the middle fires all round.
       x: from === 0 ? between(20, width * 0.85) : from === 1 ? -between(20, width * 0.85) : between(-width * 0.5, width * 0.5),
       y: from === 2 ? between(-200, 80) : between(-height * 0.5, -40),

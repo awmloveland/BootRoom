@@ -1,22 +1,23 @@
 // One page of something done a step at a time: adding someone, entering a result.
 import { View } from 'react-native'
 import { Button, color, Label, Notice, Row } from '~/ui'
-import { Page } from '~/ui/Page'
+import { Page, type ScrollHandle } from '~/ui/Page'
 
 export interface StepButton { title: string; disabled?: boolean; busy?: boolean; onPress: () => void }
 
-export function StepPage({ title, kind, at, of, back, close, button, error, children }: {
+export function StepPage({ title, kind, at, of, back, close, button, error, scrollRef, children }: {
   title: string
   /** What the steps are for, such as 'Guest' or 'Week 24'. */
   kind: string | null
   /** Leave out `at` and `of` for a page on its own. */
-  at?: number; of?: number; back: () => void; close?: boolean; button?: StepButton; error?: string | null; children: React.ReactNode
+  at?: number; of?: number; back: () => void; close?: boolean; button?: StepButton; error?: string | null; scrollRef?: React.RefObject<ScrollHandle | null>; children: React.ReactNode
 }) {
   return (
     <Page
       title={title}
       back={back}
       close={close}
+      scrollRef={scrollRef}
       meta={<Label size={11}>{at ? `${kind ? `${kind} · step` : 'Step'} ${at} of ${of}` : kind}</Label>}
       footer={(button || error) && (
         <>
