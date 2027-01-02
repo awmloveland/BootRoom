@@ -6,7 +6,7 @@ import type { AdminMoneyData, FeeEntry, PlayerBalance, Week, WeekFeeRow } from '
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Clipboard from 'expo-clipboard'
 import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { api, saveFailed } from '~/lib/api'
 import { haptic } from '~/lib/haptics'
 import { useApi } from '~/lib/useApi'
@@ -20,6 +20,8 @@ export default function Fees() {
   return <LeaguePage title="Fees" bar={false}>{(view) => (view.isAdmin ? <Body {...view} /> : <T tone="muted" center>Only admins can see this.</T>)}</LeaguePage>
 }
 
+/** What the website calls a custom range. */
+const rangeLabel = (data: AdminMoneyData) => (data.range.preset === 'custom' ? 'Your own dates' : data.range.label)
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 /** '4 Jun', with the year when it is not this one. */
 const gameDate = (date: string) => (date.endsWith(String(leagueNow().getFullYear())) ? shortWeekDate(date) : longWeekDate(date))
@@ -68,10 +70,10 @@ function Body({ league, weeks }: LeagueView) {
 
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${data.range.label}, ${data.span}. Change the dates`} onPress={() => setSheet('dates')} style={({ pressed }) => [s.dates, pressed && { borderColor: color.borderActive }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${rangeLabel(data)}, ${data.span}. Change the dates`} onPress={() => setSheet('dates')} style={({ pressed }) => [s.dates, pressed && { borderColor: color.borderActive }]}>
         <Icon name="calendar" size={18} tint={color.sky} />
         <View style={s.datesText}>
-          <H header={false}>{data.range.label}</H>
+          <H header={false}>{rangeLabel(data)}</H>
           <Label track={0.04} numberOfLines={1}>{data.span.replace(/ \d{4}$/, '')}</Label>
         </View>
         <Icon name="chevron-down" size={18} tint={color.muted} stroke={2.2} />
@@ -277,6 +279,13 @@ function DatesSheet({ weeks, data, onChange, onClose }: { weeks: Week[]; data: A
   const dates = { from: data.range.from || (oldest ? isoDate(parseWeekDate(oldest.date)) : isoDate(today)), to: data.range.to || isoDate(today) }
   const written = (iso: string) => formatWeekDate(fromIsoDate(iso))
 
+  /** A day past the other end brings that end with it, so the day picked is always kept. */
+  function pick(which: 'from' | 'to', day: string) {
+    const next = { ...dates, [which]: day }
+    if (next.from > next.to) next[which === 'from' ? 'to' : 'from'] = day
+    onChange({ preset: 'custom', ...next })
+  }
+
   function open(which: 'from' | 'to') {
     setEnd(end === which ? null : which)
     if (!custom) onChange({ preset: 'custom', ...dates })
@@ -313,7 +322,7 @@ function DatesSheet({ weeks, data, onChange, onClose }: { weeks: Week[]; data: A
           </Row>
         </View>
       </Panel>
-      {end && <Calendar key={end} value={written(dates[end])} onPick={(date) => onChange({ preset: 'custom', ...dates, [end]: isoDate(parseWeekDate(date)) })} />}
+      {end && <Calendar key={end} value={written(dates[end])} onPick={(date) => pick(end, isoDate(parseWeekDate(date)))} />}
       {custom && <Button title={data.totals.playedGames ? `Show ${plural(data.totals.playedGames, 'game')}` : 'No games on these dates'} disabled={!data.totals.playedGames} onPress={onClose} />}
     </Sheet>
   )
@@ -324,9 +333,11 @@ const Ring = ({ on }: { on: boolean }) => <View style={[s.ring, on && { borderCo
 /** The message before it goes to the group chat. */
 function ShareSheet({ text, onClose }: { text: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
+  const { height } = useWindowDimensions()
   return (
     <Sheet title="Share breakdown" meta="What the group chat will see." onClose={onClose}>
-      <View style={s.message}><T weight="monoRegular" size={13} style={{ lineHeight: 20 }}>{text}</T></View>
+      {/* A long list scrolls in its own box, so Copy and Share stay in sight. */}
+      <ScrollView nestedScrollEnabled style={[s.message, { maxHeight: height * 0.45 }]} contentContainerStyle={{ padding: 16 }}><T weight="monoRegular" size={13} style={{ lineHeight: 20 }}>{text}</T></ScrollView>
       <Row>
         <Button kind="outline" title={copied ? 'Copied' : 'Copy'} onPress={() => Clipboard.setStringAsync(text).then(() => setCopied(true), () => {})} style={{ flex: 1 }} />
         <ShareButton kind="primary" small={false} onPress={() => send(text)} style={{ flex: 1.6 }} />
@@ -390,5 +401,5 @@ const s = StyleSheet.create({
   ring: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: color.ghost, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.sky },
   date: { height: 46, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.control, backgroundColor: color.surface },
-  message: { padding: 16, borderWidth: 1, borderColor: color.border, borderRadius: radius.tile, backgroundColor: color.surface2 },
+  message: { flexGrow: 0, borderWidth: 1, borderColor: color.border, borderRadius: radius.tile, backgroundColor: color.surface2 },
 })
