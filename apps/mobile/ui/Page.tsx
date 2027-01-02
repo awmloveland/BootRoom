@@ -84,12 +84,14 @@ export interface PageProps {
   /** Room at the end, for what floats over the bottom of the page. */
   clearance?: number
   footer?: React.ReactNode
+  /** Floats over the end of the page, which scrolls beneath it: how much room it takes. */
+  floating?: { bar: React.ReactNode; height: number }
   gap?: number
   scrollRef?: React.RefObject<ScrollHandle | null>
 }
 
 export function Page({
-  title, meta, lead, children, back, close, level, onTitle, titleLabel, right, rightCount = 0, rightWidth, tabs, refreshing, onRefresh, clearance, footer, gap = 14, scrollRef,
+  title, meta, lead, children, back, close, level, onTitle, titleLabel, right, rightCount = 0, rightWidth, tabs, refreshing, onRefresh, clearance, footer, floating, gap = 14, scrollRef,
 }: PageProps) {
   const insets = useSafeAreaInsets()
   const { width, fontScale } = useWindowDimensions()
@@ -101,6 +103,7 @@ export function Page({
   useScrollToTop(scroll)
 
   const top = useHeaderTop()
+  const floatBottom = Math.max(insets.bottom - 4, 12)
   const leading = !!back || !!close
   /** The title sits under the button, scrolls away, and a small one takes its place. */
   const under = leading && !level
@@ -145,7 +148,7 @@ export function Page({
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={{ top: top + BUTTON - insets.top }}
-        contentContainerStyle={{ paddingTop: contentTop, paddingHorizontal: 16, paddingBottom: footer ? 16 : clearance ?? insets.bottom + 24, gap }}
+        contentContainerStyle={{ paddingTop: contentTop, paddingHorizontal: 16, paddingBottom: footer ? 16 : floating ? floatBottom + floating.height + 20 : clearance ?? insets.bottom + 24, gap }}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? (
           <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} progressViewOffset={top + BUTTON} tintColor={color.sky} colors={[color.sky]} progressBackgroundColor={color.surface2} />
@@ -200,6 +203,12 @@ export function Page({
         {right ? <View style={s.trailing}>{right}</View> : null}
       </View>
 
+      {floating && (
+        <View pointerEvents="box-none" style={[s.floating, { paddingBottom: floatBottom }]}>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}><Fade up height={floatBottom + floating.height + 46} from={0.65} /></View>
+          {floating.bar}
+        </View>
+      )}
       {footer ? <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>{footer}</View> : null}
     </KeyboardAvoidingView>
   )
@@ -243,4 +252,5 @@ const s = StyleSheet.create({
   roundGlass: { ...StyleSheet.absoluteFill, borderRadius: BUTTON / 2, overflow: 'hidden', borderWidth: 0.5, borderColor: color.glassLine, backgroundColor: Platform.OS === 'android' ? '#242a38' : color.glass },
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: color.red, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: 16, paddingTop: 10, gap: 8 },
+  floating: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
 })

@@ -108,7 +108,7 @@ Expo app with its own `package.json` and lockfile; run `npm ci` and `npx expo ..
 - Changing a page's behaviour on the web usually means changing its app screen too
 - The app has its own look, agreed on a storyboard: it shares the website's palette, fonts and words, not its layout. Every page is a `Page` (`ui/Page.tsx`), or a `LeaguePage` inside a league; both own the title that shrinks as you scroll and the blur beneath it. Forms and pickers open in a `Sheet`
 - The header only ever holds a back button, league settings (admins) and the account initials. Share, edit, search and add go in the content they act on
-- Main pages are the five tabs in `app/[slug]/(tabs)` and have no back button. Seasons and Records share a tab. `GameProvider` owns the next game, so Overview and the bar above the tabs agree
+- Main pages are the five tabs in `app/[slug]/(tabs)` and have no back button. Seasons and Records share a tab. `GameProvider` owns the next game, so Home (the `overview` route) and the bar above the tabs agree
 - The team picker and Line-up Lab still open from links but nothing in the app points to them
 - Haptics go through `lib/haptics.ts`, and only where a buzz means something: full time, fair teams landing, marking paid, picking and swapping players, the winning margin, and errors (`saveFailed()` in `lib/api.ts`). Never on tabs, scrolling, opening pages or ordinary buttons
 - Results are entered and fixed a step at a time (`ui/ResultSheet.tsx`, `ui/WeekEditor.tsx`), sharing the questions in `ui/Outcome.tsx` and the page in `ui/StepPage.tsx`

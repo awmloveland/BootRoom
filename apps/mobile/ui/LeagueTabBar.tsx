@@ -1,15 +1,16 @@
 // The floating glass bar at the bottom of a league, and above it the next game for admins.
 import { type Tabs, useSegments } from 'expo-router'
 import type { ComponentProps } from 'react'
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { shortGameDay } from '~/lib/when'
 import { useNextGame } from '~/providers/GameProvider'
 import { useLeague } from '~/providers/LeagueProvider'
-import { color, H, Icon, type IconName, T } from '~/ui'
+import { color, H, T } from '~/ui'
 import { NextGameAction } from '~/ui/NextGameCard'
-import { Fade, Frost } from '~/ui/Page'
+import { Glass } from '~/ui/Glass'
+import { Fade } from '~/ui/Page'
+import { TabIcon, type TabIconName } from '~/ui/TabIcon'
 
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
@@ -17,14 +18,14 @@ const HEIGHT = 62
 const NEXT = 48
 const GAP = 8
 
-const TABS: { route: string; title: string; icon: IconName; admin?: boolean; also?: string }[] = [
-  { route: 'overview', title: 'Overview', icon: 'layout-grid' },
+const TABS: { route: string; title: string; icon: TabIconName; admin?: boolean; also?: string }[] = [
+  { route: 'overview', title: 'Home', icon: 'house' },
   { route: 'results', title: 'Results', icon: 'clipboard-list' },
   { route: 'players', title: 'Players', icon: 'users' },
   { route: 'honours', title: 'Seasons', icon: 'calendar', also: 'records' },
   { route: 'admin', title: 'Fees', icon: 'wallet', admin: true },
 ]
-/** Overview has the full card instead, Fees is about money, and a match page is about that match. */
+/** Home has the full card instead, Fees is about money, and a match page is about that match. */
 const NO_NEXT_GAME = ['overview', 'admin']
 
 const useBarBottom = () => Math.max(useSafeAreaInsets().bottom - 4, 12)
@@ -67,31 +68,12 @@ export function LeagueTabBar({ state, emitter, navigateToTab }: BarProps) {
               }}
               style={[s.tab, on && { backgroundColor: 'rgba(120,120,128,.24)' }]}
             >
-              <Icon name={tab.icon} size={22} tint={on ? color.sky : color.text3} stroke={2} />
+              <TabIcon name={tab.icon} filled={on} tint={on ? color.sky : color.text3} />
               <T weight={on ? 'medium' : 'bodyMedium'} size={fontScale > 1.3 ? 9 : 11} tone={on ? 'sky' : 'text3'} numberOfLines={1} maxFontSizeMultiplier={1.15}>{tab.title}</T>
             </Pressable>
           )
         })}
       </View>
-    </View>
-  )
-}
-
-/** See-through glass: what scrolls beneath shows, blurred, with light along the top edge. */
-function Glass({ radius }: { radius: number }) {
-  return (
-    <View pointerEvents="none" style={[s.glass, { borderRadius: radius }]}>
-      <Frost intensity={30} />
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#fff" stopOpacity={0.1} />
-            <Stop offset="1" stopColor="#fff" stopOpacity={0.03} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#sheen)" />
-      </Svg>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, boxShadow: 'inset 0 1px 0 rgba(255,255,255,.13)' }]} />
     </View>
   )
 }
@@ -112,8 +94,6 @@ function NextGameBar() {
 const s = StyleSheet.create({
   holder: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
   bar: { height: HEIGHT, flexDirection: 'row', padding: 4, borderRadius: HEIGHT / 2, boxShadow: '0 10px 30px rgba(0,0,0,.34)' },
-  /** Android has no blur, so its bars are nearly solid. */
-  glass: { ...StyleSheet.absoluteFill, overflow: 'hidden', backgroundColor: Platform.OS === 'android' ? 'rgba(22,33,52,.96)' : 'rgba(22,33,52,.2)' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: (HEIGHT - 8) / 2 },
   next: { height: NEXT, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: GAP, paddingLeft: 17, paddingRight: 18, borderRadius: NEXT / 2, boxShadow: '0 10px 30px rgba(0,0,0,.34)' },
 })

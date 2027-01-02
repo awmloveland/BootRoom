@@ -5,10 +5,11 @@ import { ewptScore, manAdvantage, winCopy, winProbability } from '@/lib/rating'
 import type { Mentality, Player, Strength } from '@/lib/types'
 import { MIN_SQUAD, type LineupBuilderState } from '@/lib/useLineupBuilder'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { haptic } from '~/lib/haptics'
 import { fullGameDay } from '~/lib/when'
-import { alpha, Button, Choice, color, Field, Icon, Label, Notice, Num, radius, Row, ShareButton, T, Tip } from '~/ui'
+import { alpha, Button, Choice, color, Field, H, Icon, Label, Notice, Num, radius, Row, ShareButton, T, Tip } from '~/ui'
+import { Glass } from '~/ui/Glass'
 import { Glow } from '~/ui/Glow'
 import type { IconName } from '~/ui/Icon'
 import { Page, RoundButton } from '~/ui/Page'
@@ -63,10 +64,20 @@ export function TeamBuilder(props: Props) {
   )
 }
 
+/** The bar under the list, on one line. */
+const BAR = 68
+
 function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void }) {
   const added = builder.guestEntries.length + builder.newPlayerEntries.length > 0
   const count = builder.squadNames.length
   const missing = MIN_SQUAD - count
+  // Until the teams are made nobody knows which side gets an odd player, so the smaller goes first.
+  const size = [Math.floor(count / 2), Math.ceil(count / 2)]
+
+  // Large text would squeeze the button, so it drops to its own line.
+  const { width, fontScale } = useWindowDimensions()
+  const large = fontScale > 1.15
+  const [barHeight, setBarHeight] = useState(BAR)
 
   function pick(name: string) {
     // Firmer as the last one needed goes in.
@@ -83,16 +94,19 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
       right={<RoundButton icon="user-plus" text="Add" label="Add a guest or new player" onPress={onAdd} />}
       rightWidth={94}
       meta={<Label size={11}>{fullGameDay(game.date, game.kickoff)}</Label>}
-      footer={(
-        <Row gap={14} style={{ justifyContent: 'space-between' }}>
-          <View accessible accessibilityLiveRegion="polite" style={{ flexShrink: 1, paddingLeft: 6 }}>
-            <Row gap={9}><Num size={30}>{count}</Num><Label size={11}>playing</Label></Row>
-            {missing > 0 && <T size={13} tone="muted">{`${missing} more needed`}</T>}
-          </View>
-          <Button title="Make fair teams" disabled={missing > 0} onPress={() => { builder.runAutoPick(); haptic.soft() }} style={{ width: 230 }}
-            icon="shuffle" />
-        </Row>
-      )}
+      floating={{ height: barHeight, bar: (
+        <View style={[s.squadBar, large ? s.squadBarLarge : { height: barHeight }]} onLayout={(e) => setBarHeight(Math.max(BAR, Math.round(e.nativeEvent.layout.height)))}>
+          <Glass radius={22} strong />
+          <Row gap={10} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${count} playing, ${missing > 0 ? `${missing} more needed` : size.join(' against ')}`} style={large && { paddingHorizontal: 12 }}>
+            <H header={false} size={32} maxFontSizeMultiplier={1.3} style={{ fontVariant: ['tabular-nums'] }}>{count}</H>
+            <View>
+              <Label size={11} track={0.06} tone="text">playing</Label>
+              <Label size={11} track={0.06}>{missing > 0 ? `${missing} more needed` : size.join(' v ')}</Label>
+            </View>
+          </Row>
+          <Button title="Make fair teams" icon={large || width >= 400 ? 'shuffle' : undefined} disabled={missing > 0} onPress={() => { builder.runAutoPick(); haptic.soft() }} style={!large && { paddingHorizontal: 16 }} />
+        </View>
+      ) }}
     >
       {added && (
         <View style={{ gap: 9 }}>
@@ -320,6 +334,8 @@ function Kind({ icon, title, sub, disabled, onPress }: { icon: IconName; title: 
 }
 
 const s = StyleSheet.create({
+  squadBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingRight: 8, paddingLeft: 18, borderRadius: 22, boxShadow: '0 10px 30px rgba(0,0,0,.34)' },
+  squadBarLarge: { flexDirection: 'column', alignItems: 'stretch', gap: 12, paddingTop: 14, paddingLeft: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -4 },
   half: { width: '50%', padding: 4 },
   tick: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 11, borderWidth: 1, borderColor: color.border, borderRadius: radius.control, backgroundColor: color.surface },

@@ -16,7 +16,7 @@ export function SignInPrompt({ tab, signedIn }: { tab: keyof typeof COPY; signed
       </View>
       <View style={{ gap: 5, maxWidth: 300 }}>
         <H size={20} style={{ textAlign: 'center' }}>{signedIn ? `${tab} is for members` : `Log in to see ${tab}`}</H>
-        <T size={15} tone="muted" center style={{ lineHeight: 21 }}>{signedIn ? 'Ask to join from Overview.' : COPY[tab]}</T>
+        <T size={15} tone="muted" center style={{ lineHeight: 21 }}>{signedIn ? 'Ask to join from Home.' : COPY[tab]}</T>
       </View>
       {!signedIn && <Button title="Log in" onPress={() => router.push('/sign-in')} style={{ minWidth: 160 }} />}
     </View>
