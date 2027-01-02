@@ -8,11 +8,10 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { fullGameDay } from '~/lib/when'
 import { alpha, Button, Choice, color, Field, Icon, Label, Notice, Num, radius, Row, ShareButton, T } from '~/ui'
-import { FormLetters } from '~/ui/FormDots'
 import { Glow } from '~/ui/Glow'
 import { Page } from '~/ui/Page'
 import { FullScreen, Sheet } from '~/ui/Sheet'
-import { NameTag, TeamTitle } from '~/ui/TeamList'
+import { NameTag } from '~/ui/TeamList'
 import { SplitBar } from '~/ui/Widget'
 
 export const STRENGTHS: { value: Strength; label: string }[] = [
@@ -109,24 +108,24 @@ function FairTeams({ builder, game, me, onSave }: Props) {
   const probA = winProbability(ratings.A, ratings.B, manAdvantage(teamA.length, teamB.length))
   const percentA = Math.round(probA * 100)
 
-  const rows = Math.max(teamA.length, teamB.length)
-  // Bigger teams close up, so seven a side still fits on one screen.
-  const size = rows < 6 ? { minHeight: 52, gap: 8 } : rows === 6 ? { minHeight: 48, gap: 7 } : { minHeight: 44, gap: 5 }
-
-  const player = (team: 'A' | 'B', index: number) => {
-    const p = (team === 'A' ? teamA : teamB)[index]
-    if (!p) return <View style={[s.player, { borderColor: 'transparent' }]} />
-    const picked = drag.picked?.team === team && drag.picked.index === index
-    const end = team === 'A' ? 'flex-end' : 'flex-start'
-    return (
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: picked }} accessibilityLabel={`${p.name === me ? 'You' : p.name}, Team ${team}`}
-        accessibilityHint="Tap two players to swap them" onPress={() => drag.tap(team, index)}
-        style={[s.player, team === 'A' ? s.playerA : s.playerB, { minHeight: size.minHeight, alignItems: end }, picked && s.playerPicked]}>
-        <T weight="medium" size={15} tone={team === 'A' ? 'text2' : 'violetText'} numberOfLines={1} style={{ lineHeight: 19 }}>{p.name === me ? 'You' : p.name}</T>
-        {/[WDL]/.test(p.recentForm) && <FormLetters form={p.recentForm} size={11} />}
-      </Pressable>
-    )
-  }
+  const side = (team: 'A' | 'B', list: Player[]) => (
+    <View style={{ gap: 9 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T weight="heading" size={13} tone={team === 'A' ? 'skyLight' : 'violetLight'} style={s.team}>{`Team ${team}`}</T>
+        <Num size={16} tone={team === 'A' ? 'skyLight' : 'violetLight'}>{ratings[team].toFixed(1)}</Num>
+      </Row>
+      <View style={s.names}>
+        {list.map((p, i) => {
+          const picked = drag.picked?.team === team && drag.picked.index === i
+          return (
+            <Pressable key={p.playerId} accessibilityRole="button" accessibilityState={{ selected: picked }} accessibilityHint="Tap two players to swap them" onPress={() => drag.tap(team, i)}>
+              <NameTag team={team} large picked={picked}>{p.name === me ? 'You' : p.name}</NameTag>
+            </Pressable>
+          )
+        })}
+      </View>
+    </View>
+  )
 
   return (
     <Page
@@ -140,34 +139,26 @@ function FairTeams({ builder, game, me, onSave }: Props) {
         </>
       )}
     >
-      <Glow spots={[{ tint: color.sky, opacity: 0.17, x: '0%', y: '52%', r: '48%' }, { tint: color.violet, opacity: 0.17, x: '100%', y: '55%', r: '45%' }]} />
-      <View style={{ marginTop: 10, gap: size.gap }}>
-        <Row gap={6} style={{ paddingBottom: 2 }}>
-          <Row style={s.head}><TeamTitle team="A" /><Num size={16} tone="skyLight">{ratings.A.toFixed(1)}</Num></Row>
-          <View style={s.index} />
-          <Row style={s.head}><Num size={16} tone="violetLight">{ratings.B.toFixed(1)}</Num><TeamTitle team="B" /></Row>
-        </Row>
-        {Array.from({ length: rows }, (_, i) => (
-          <Row key={i} gap={6} style={{ alignItems: 'stretch' }}>
-            {player('A', i)}
-            <T weight="monoRegular" size={11} tone="muted" center accessible={false} style={[s.index, { alignSelf: 'center' }]}>{i + 1}</T>
-            {player('B', i)}
-          </Row>
-        ))}
-      </View>
-      <View accessible accessibilityLabel={`${evenness(probA)}. Team A ${percentA}%, Team B ${100 - percentA}%`} style={{ gap: 9, marginTop: 4 }}>
-        <SplitBar parts={[{ value: percentA, tint: color.sky }, { value: 100 - percentA, tint: color.violet }]} />
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Num size={14} tone="skyLight">{`${percentA}%`}</Num>
-          <Label size={11} tone="lime">{evenness(probA)}</Label>
-          <Num size={14} tone="violetLight">{`${100 - percentA}%`}</Num>
+      <View style={s.card}>
+        <Glow spots={[{ tint: color.sky, opacity: 0.15, x: '0%', y: '0%', r: '60%' }, { tint: color.violet, opacity: 0.16, x: '100%', y: '80%', r: '60%' }]} />
+        <View style={{ padding: 16, gap: 18 }}>
+          {side('A', teamA)}
+          {side('B', teamB)}
+          <View accessible accessibilityLabel={`${evenness(probA)}. Team A ${percentA}%, Team B ${100 - percentA}%`} style={{ gap: 9 }}>
+            <SplitBar parts={[{ value: percentA, tint: color.sky }, { value: 100 - percentA, tint: color.violet }]} />
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Num size={14} tone="skyLight">{`${percentA}%`}</Num>
+              <Label size={11} tone="lime">{evenness(probA)}</Label>
+              <Num size={14} tone="violetLight">{`${100 - percentA}%`}</Num>
+            </Row>
+          </View>
+        </View>
+        <Row style={s.actions}>
+          <Button small kind="outline" title={`Shuffle teams (${builder.suggestionIndex + 1}/${autoPickResult!.suggestions.length})`} style={{ flex: 1 }} onPress={builder.shuffle}
+            disabled={autoPickResult!.suggestions.length < 2} icon="shuffle" />
+          {builder.isManuallyEdited && <Button small kind="outline" title="Undo swaps" onPress={builder.rebalance} />}
         </Row>
       </View>
-      <Row>
-        <Button small kind="outline" title={`Shuffle teams (${builder.suggestionIndex + 1}/${autoPickResult!.suggestions.length})`} style={{ flex: 1 }} onPress={builder.shuffle}
-          disabled={autoPickResult!.suggestions.length < 2} icon="shuffle" />
-        {builder.isManuallyEdited && <Button small kind="outline" title="Undo swaps" onPress={builder.rebalance} />}
-      </Row>
       <Notice tone="redLight">{game.error}</Notice>
     </Page>
   )
@@ -236,11 +227,8 @@ const s = StyleSheet.create({
   tickOn: { borderColor: alpha(color.sky, 55), backgroundColor: '#082032' },
   circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: color.ghost, alignItems: 'center', justifyContent: 'center' },
   add: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 62, paddingLeft: 16 },
+  team: { letterSpacing: 0.52, textTransform: 'uppercase' },
   names: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  head: { flex: 1, justifyContent: 'space-between' },
-  index: { width: 14 },
-  player: { flex: 1, justifyContent: 'center', gap: 2, paddingHorizontal: 12, borderWidth: 1, borderRadius: 9 },
-  playerA: { borderColor: alpha(color.sky, 45), backgroundColor: color.teamA },
-  playerB: { borderColor: alpha(color.violet, 40), backgroundColor: color.teamB },
-  playerPicked: { borderWidth: 2, paddingHorizontal: 11, borderColor: '#fff' },
+  card: { borderWidth: 1, borderColor: color.borderActive, borderRadius: radius.card, backgroundColor: color.surface3, overflow: 'hidden' },
+  actions: { borderTopWidth: 1, borderColor: color.border, backgroundColor: alpha(color.sky, 6), paddingHorizontal: 16, paddingVertical: 11 },
 })
