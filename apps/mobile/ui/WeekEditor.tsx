@@ -1,14 +1,13 @@
 // Put a past week right. A card of what was recorded, each row opening a page
 // of its own, which saves as soon as it is done.
-import { DAY_SHORT, formatMonthYear, formatWeekDate, leagueNow, parseWeekDate } from '@/lib/dates'
 import type { Player, Week } from '@/lib/types'
 import { useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native'
 import { api, saveFailed } from '~/lib/api'
 import { longDate } from '~/lib/when'
-import { alpha, Button, color, Field, H, Icon, Label, ListRow, Notice, Panel, radius, Row, T, type Tone } from '~/ui'
+import { alpha, Button, color, Field, Icon, ListRow, Notice, Panel, radius, Row, T, type Tone } from '~/ui'
 import { ByHowMany, ExactMargin, marginOf, type Outcome, outcomeTitle, outcomeTone, WhoWon } from '~/ui/Outcome'
-import { RoundButton } from '~/ui/Page'
+import { Calendar } from '~/ui/Calendar'
 import { FullScreen } from '~/ui/Sheet'
 import { StepPage } from '~/ui/StepPage'
 import { NameTag, TeamLines, TeamTitle } from '~/ui/TeamList'
@@ -204,41 +203,11 @@ function Lineups({ now, players, me, busy, onSave, ...common }: Common & { now: 
   )
 }
 
-/** A month at a time. A past week cannot move into the future. */
 function DatePage({ date, busy, onSave, ...common }: Common & { date: string; onSave: (date: string) => void }) {
   const [picked, setPicked] = useState(date)
-  const [month, setMonth] = useState(() => { const d = parseWeekDate(date); return new Date(d.getFullYear(), d.getMonth(), 1) })
-  const today = leagueNow()
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-  const blanks = (month.getDay() + 6) % 7
-  const turn = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1))
-  const last = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()
   return (
     <StepPage title="Date" {...common} button={{ title: 'Save date', busy, disabled: picked === date, onPress: () => onSave(picked) }}>
-      <Panel>
-        <Row style={s.month}>
-          <RoundButton icon="chevron-left" label="Month before" onPress={() => turn(-1)} />
-          <H size={18}>{formatMonthYear(formatWeekDate(month))}</H>
-          <View style={{ width: 44 }}>{!last && <RoundButton icon="chevron-right" label="Month after" onPress={() => turn(1)} />}</View>
-        </Row>
-        <View style={s.days}>
-          {[...DAY_SHORT.slice(1), DAY_SHORT[0]].map((d) => <View key={d} style={s.day}><Label size={10}>{d}</Label></View>)}
-          {Array.from({ length: blanks }, (_, i) => <View key={`b${i}`} style={s.day} />)}
-          {Array.from({ length: days }, (_, i) => {
-            const day = new Date(month.getFullYear(), month.getMonth(), i + 1)
-            const value = formatWeekDate(day)
-            const on = value === picked
-            const future = day > today
-            return (
-              <Pressable key={value} accessibilityRole="button" accessibilityLabel={longDate(value)} accessibilityState={{ selected: on, disabled: future }} disabled={future || busy} onPress={() => setPicked(value)} style={s.day}>
-                <View style={[s.dayDot, on && { backgroundColor: color.sky }]}>
-                  <T weight={on ? 'bold' : 'medium'} size={16} tone={on ? 'skyInk' : future ? 'ghost' : 'text'} maxFontSizeMultiplier={1.2}>{i + 1}</T>
-                </View>
-              </Pressable>
-            )
-          })}
-        </View>
-      </Panel>
+      <Calendar value={picked} disabled={busy} onPick={setPicked} />
       <Notice>{longDate(picked)}</Notice>
     </StepPage>
   )
@@ -259,8 +228,4 @@ const s = StyleSheet.create({
   place: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.tile, backgroundColor: color.surface },
   placeA: { borderColor: alpha(color.sky, 50), backgroundColor: color.teamA },
   placeB: { borderColor: alpha(color.violet, 50), backgroundColor: color.teamB },
-  month: { justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: color.borderSoft },
-  days: { flexDirection: 'row', flexWrap: 'wrap', padding: 8 },
-  day: { width: `${100 / 7}%`, height: 46, alignItems: 'center', justifyContent: 'center' },
-  dayDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 })
