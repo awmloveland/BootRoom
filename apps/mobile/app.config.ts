@@ -42,6 +42,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.inactra.craftfootball',
+    // The project template asks for these and the app uses none of them.
+    blockedPermissions: ['SYSTEM_ALERT_WINDOW', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].map((name) => `android.permission.${name}`),
     // Without this, Android shrinks the square icon onto a white circle.
     adaptiveIcon: {
       foregroundImage: './assets/icon-android.png',
