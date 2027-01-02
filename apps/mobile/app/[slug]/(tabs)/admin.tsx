@@ -4,7 +4,8 @@ import { buildShareText, computeFees, formatMoney, isChargeable, type PaymentMap
 import type { FeePreset, PlayerBalance, WeekFeeRow } from '@/lib/types'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
+import { haptic } from '~/lib/haptics'
 import { useApi } from '~/lib/useApi'
 import { Avatar, Button, color, Field, H, Icon, Label, ListRow, Notice, Panel, Pending, Row, ShareButton, T } from '~/ui'
 import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
@@ -40,13 +41,14 @@ function Body({ league, weeks }: LeagueView) {
   const base = `/api/league/${league.id}`
 
   async function tick(keys: string[], paid: boolean, save: () => Promise<unknown>) {
+    if (paid) haptic.crisp()
     setError(null)
     setTicks((old) => ({ ...old, ...Object.fromEntries(keys.map((k) => [k, paid])) }))
     try {
       await save()
       await money.reload()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setTicks((old) => Object.fromEntries(Object.entries(old).filter(([k]) => !keys.includes(k))))
   }
@@ -169,7 +171,7 @@ function PriceSheet({ game, price, usual, base, onSaved, onClose }: { game: Week
       await onSaved()
       onClose()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
     }
   }

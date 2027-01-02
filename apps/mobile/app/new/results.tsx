@@ -4,7 +4,7 @@ import { dayNameToIndex, getPlayedWeeks } from '@/lib/dates'
 import type { Winner } from '@/lib/types'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { openLeague } from '~/lib/lastLeague'
 import { useApi } from '~/lib/useApi'
 import { useDraft } from '~/lib/useDraft'
@@ -40,7 +40,7 @@ export default function NewResults() {
       await clear()
       done()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       league.refresh()
       setBusy(false)
     }

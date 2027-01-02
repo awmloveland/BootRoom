@@ -4,7 +4,7 @@ import { LEAGUE_BIO_MAX, LEAGUE_LOCATION_MAX, LEAGUE_NAME_MAX, HH_MM } from '@/l
 import { slugCode } from '@/lib/utils'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { useAuth } from '~/providers/AuthProvider'
 import { Button, Field, Notice, T } from '~/ui'
 import { Page } from '~/ui/Page'
@@ -41,7 +41,8 @@ export default function NewLeague() {
       })
       router.replace(`/new/players?slug=${slug}`)
     } catch (err) {
-      setError(errorText(err) === 'slug_taken' ? 'That league address is taken. Try a different name.' : errorText(err))
+      const problem = saveFailed(err)
+      setError(problem === 'slug_taken' ? 'That league address is taken. Try a different name.' : problem)
       setBusy(false)
     }
   }

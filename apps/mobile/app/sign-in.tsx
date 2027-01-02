@@ -9,6 +9,7 @@ import { api } from '~/lib/api'
 import { closePrompt, justLoggedOut, logInWithFace, loggedIn, savedHere, shouldOffer, useFaceKind } from '~/lib/auth/faceId'
 import { claimProfile, sendCode, signInWithPassword, verifyCode, WRONG_CODE } from '~/lib/auth/signIn'
 import { REVIEW_EMAIL, SITE_URL } from '~/lib/env'
+import { haptic } from '~/lib/haptics'
 import { supabase } from '~/lib/supabase'
 import { useAuth } from '~/providers/AuthProvider'
 import { Button, Field, Row, Rule, T } from '~/ui'
@@ -114,8 +115,10 @@ export default function SignIn() {
     setBusy(true)
     setError(null)
     const failed = await action()
-    if (failed) setError(failed)
-    else await then()
+    if (failed) {
+      haptic.error()
+      setError(failed)
+    } else await then()
     setBusy(false)
   }
 

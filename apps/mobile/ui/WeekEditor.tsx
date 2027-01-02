@@ -4,7 +4,7 @@ import { DAY_SHORT, formatMonthYear, formatWeekDate, leagueNow, parseWeekDate } 
 import type { Player, Week } from '@/lib/types'
 import { useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { longDate } from '~/lib/when'
 import { alpha, Button, color, Field, H, Icon, Label, ListRow, Notice, Panel, radius, Row, T, type Tone } from '~/ui'
 import { ByHowMany, ExactMargin, marginOf, type Outcome, outcomeTitle, outcomeTone, WhoWon } from '~/ui/Outcome'
@@ -63,7 +63,7 @@ export function WeekEditor({ leagueId, week, players, me, onClose }: {
       setChanged(true)
       setAt({ page: 'match' })
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

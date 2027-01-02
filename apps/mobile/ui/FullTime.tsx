@@ -5,6 +5,7 @@ import type { Week } from '@/lib/types'
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useAnimatedValue, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { haptic } from '~/lib/haptics'
 import { Button, color, H, Icon, type IconName, Label, Num, Panel, Row, ShareButton, T } from '~/ui'
 import { DotField, Glow } from '~/ui/Glow'
 import { RoundButton, useHeaderTop } from '~/ui/Page'
@@ -45,11 +46,18 @@ export function FullTime({ week, facts, quarter, onShare, onShareChampion, onClo
     const all = [number, title, bar, panel, ...rows]
     let running: Animated.CompositeAnimation | null = null
     let left = false
+    const taps: ReturnType<typeof setTimeout>[] = []
+    const tap = (delay: number, play: () => void) => { taps.push(setTimeout(play, delay)) }
     const move = (value: Animated.Value, delay: number, duration = 380, easing = Easing.out(Easing.cubic)) =>
       Animated.timing(value, { toValue: 1, delay, duration, easing, useNativeDriver: native })
     AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((reduce) => {
       if (left) return
-      if (reduce) return all.forEach((value) => value.setValue(1))
+      if (reduce) {
+        all.forEach((value) => value.setValue(1))
+        if (decided) haptic.heavy()
+        else haptic.soft()
+        return
+      }
       setConfetti(decided)
       running = Animated.parallel([
         move(number, 0, BEAT.lands + 160, Easing.linear),
@@ -60,9 +68,12 @@ export function FullTime({ week, facts, quarter, onShare, onShareChampion, onClo
         move(fall, BEAT.lands - 40, 3400, Easing.linear),
       ])
       running.start(() => setConfetti(false))
+      if (!decided) return tap(300, haptic.soft)
+      tap(BEAT.lands, haptic.heavy)
+      rows.forEach((_, i) => tap(BEAT.fact + i * BEAT.apart, i === 0 && quarter !== null ? haptic.champion : haptic.light))
     })
-    return () => { left = true; running?.stop() }
-  }, [animated, decided, number, title, bar, panel, rows, fall])
+    return () => { left = true; taps.forEach(clearTimeout); running?.stop() }
+  }, [animated, decided, quarter, number, title, bar, panel, rows, fall])
 
   const rise = (value: Animated.Value) => ({ opacity: value, transform: [{ translateY: value.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }] })
   // Falls in from twice its size, lands a touch too small, and settles.

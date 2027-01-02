@@ -4,7 +4,7 @@ import { LEARNING_GAMES } from '@/lib/rating'
 import type { Mentality, Player, Strength } from '@/lib/types'
 import { useState } from 'react'
 import { Alert, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { Button, Choice, Field, Notice, T } from '~/ui'
 import { Sheet } from '~/ui/Sheet'
 import { MentalityChoice, STRENGTHS } from '~/ui/TeamBuilder'
@@ -30,7 +30,7 @@ export function PlayerEditor({ leagueId, player, account, onClose }: {
       await action()
       onClose()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
     }
   }

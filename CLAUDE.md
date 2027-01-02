@@ -110,6 +110,8 @@ Expo app with its own `package.json` and lockfile; run `npm ci` and `npx expo ..
 - The header only ever holds a back button, league settings (admins) and the account initials. Share, edit, search and add go in the content they act on
 - Main pages are the five tabs in `app/[slug]/(tabs)` and have no back button. Seasons and Records share a tab. `GameProvider` owns the next game, so Overview and the bar above the tabs agree
 - The team picker and Line-up Lab still open from links but nothing in the app points to them
+- Haptics go through `lib/haptics.ts`, and only where a buzz means something: full time, fair teams landing, marking paid, picking and swapping players, the winning margin, and errors (`saveFailed()` in `lib/api.ts`). Never on tabs, scrolling, opening pages or ordinary buttons
+- Results are entered and fixed a step at a time (`ui/ResultSheet.tsx`, `ui/WeekEditor.tsx`), sharing the questions in `ui/Outcome.tsx` and the page in `ui/StepPage.tsx`
 - App Store details are in `docs/app-store-listing.md`
 
 ---

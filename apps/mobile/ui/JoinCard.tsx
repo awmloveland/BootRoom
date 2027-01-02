@@ -1,6 +1,6 @@
 import { MAX_JOIN_MESSAGE } from '@/lib/review'
 import { useState } from 'react'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import type { LeagueView } from '~/ui/LeaguePage'
 import { Button, Choice, Field, Notice } from '~/ui'
 import { Sheet } from '~/ui/Sheet'
@@ -25,7 +25,7 @@ export function JoinSheet({ view: { league, reload }, visible, onClose }: { view
       onClose()
       await reload()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

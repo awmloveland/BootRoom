@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { supabase } from '~/lib/supabase'
 import { useAuth } from '~/providers/AuthProvider'
 import { useNav } from '~/providers/NavProvider'
@@ -30,7 +30,7 @@ export function NameForm({ first: startFirst = '', last: startLast = '', title, 
       reload()
       await onSaved()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

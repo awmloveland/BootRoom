@@ -1,6 +1,7 @@
 // The questions behind a result, shared by entering one and fixing one later.
 import type { Winner } from '@/lib/types'
 import { Pressable, StyleSheet, View } from 'react-native'
+import { haptic } from '~/lib/haptics'
 import { alpha, Button, color, Field, font, H, Icon, NameList, Num, radius, Row, T } from '~/ui'
 
 export type Outcome = NonNullable<Winner> | 'dnf'
@@ -49,7 +50,7 @@ export function ByHowMany({ outcome, disabled, onPick, onMore }: { outcome: Outc
       <View style={s.grid}>
         {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => (
           <View key={n} style={s.cell}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Won by ${n}`} disabled={disabled} onPress={() => onPick(n)}
+            <Pressable accessibilityRole="button" accessibilityLabel={`Won by ${n}`} disabled={disabled} onPress={() => { haptic.tick(); onPick(n) }}
               style={({ pressed }) => [s.number, pressed && { borderColor: color.sky, backgroundColor: '#102d40' }, disabled && { opacity: 0.6 }]}>
               <Num size={34}>{n}</Num>
             </Pressable>

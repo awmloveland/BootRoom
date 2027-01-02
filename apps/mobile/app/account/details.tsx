@@ -2,7 +2,7 @@ import type { AccountData } from '@/lib/appTypes'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Platform, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { appleAuthorizationCode, signInWithApple, signInWithGoogle } from '~/lib/auth/signIn'
 import { removeFace, savedFaces, turnOn, useFaceKind, type SavedFace } from '~/lib/auth/faceId'
 import { GOOGLE_WEB_CLIENT_ID } from '~/lib/env'
@@ -72,7 +72,7 @@ export default function Details() {
       await AsyncStorage.clear()
       await supabase.auth.signOut({ scope: 'local' })
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

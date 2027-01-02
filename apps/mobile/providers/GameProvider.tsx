@@ -8,7 +8,7 @@ import { useLineupBuilder } from '@/lib/useLineupBuilder'
 import { getNextMatchSeed, getNextWeekNumber, seasonOfDate } from '@/lib/utils'
 import { createContext, useContext, useState } from 'react'
 import { Alert } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { ResultSheet } from '~/ui/ResultSheet'
 import { send } from '~/ui/share'
 import { TeamBuilder } from '~/ui/TeamBuilder'
@@ -73,7 +73,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       await reload()
       return true
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       return false
     } finally {
       setBusy(false)
@@ -105,7 +105,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       if (thenShare) await shareLineup({ id: saved?.weekId ?? lineup?.id ?? null, teamA: next.teamA, teamB: next.teamB, format, ratingA: next.teamARating, ratingB: next.teamBRating })
       setBuilding(false)
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

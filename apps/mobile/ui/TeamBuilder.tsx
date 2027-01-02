@@ -6,6 +6,7 @@ import type { Mentality, Player, Strength } from '@/lib/types'
 import { MIN_SQUAD, type LineupBuilderState } from '@/lib/useLineupBuilder'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
+import { haptic } from '~/lib/haptics'
 import { fullGameDay } from '~/lib/when'
 import { alpha, Button, Choice, color, Field, Icon, Label, Notice, Num, radius, Row, ShareButton, T, Tip } from '~/ui'
 import { Glow } from '~/ui/Glow'
@@ -67,6 +68,13 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
   const count = builder.squadNames.length
   const missing = MIN_SQUAD - count
 
+  function pick(name: string) {
+    // Firmer as the last one needed goes in.
+    if (!builder.selectedSet.has(name) && missing === 1) haptic.firm()
+    else haptic.tick()
+    builder.togglePlayer(name)
+  }
+
   return (
     <Page
       title="Who’s playing?"
@@ -81,7 +89,7 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
             <Row gap={9}><Num size={30}>{count}</Num><Label size={11}>playing</Label></Row>
             {missing > 0 && <T size={13} tone="muted">{`${missing} more needed`}</T>}
           </View>
-          <Button title="Make fair teams" disabled={missing > 0} onPress={builder.runAutoPick} style={{ width: 230 }}
+          <Button title="Make fair teams" disabled={missing > 0} onPress={() => { builder.runAutoPick(); haptic.soft() }} style={{ width: 230 }}
             icon="shuffle" />
         </Row>
       )}
@@ -99,7 +107,7 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
         {added && <Label size={11}>Existing players</Label>}
         <View style={s.grid}>
           {builder.sortedPlayers.map((p) => (
-            <Tick key={p.playerId} name={p.name} on={builder.selectedSet.has(p.name)} onPress={() => builder.togglePlayer(p.name)} />
+            <Tick key={p.playerId} name={p.name} on={builder.selectedSet.has(p.name)} onPress={() => pick(p.name)} />
           ))}
         </View>
       </View>
@@ -158,7 +166,7 @@ function FairTeams({ builder, game, me, onSave }: Props) {
         {list.map((p, i) => {
           const picked = drag.picked?.team === team && drag.picked.index === i
           return (
-            <Pressable key={p.playerId} accessibilityRole="button" accessibilityState={{ selected: picked }} accessibilityHint="Tap two players to swap them" onPress={() => drag.tap(team, i)}>
+            <Pressable key={p.playerId} accessibilityRole="button" accessibilityState={{ selected: picked }} accessibilityHint="Tap two players to swap them" onPress={() => { if (drag.picked && !picked) haptic.light(); drag.tap(team, i) }}>
               <NameTag team={team} large picked={picked}>{p.name === me ? 'You' : p.name}</NameTag>
             </Pressable>
           )
@@ -194,7 +202,7 @@ function FairTeams({ builder, game, me, onSave }: Props) {
           </View>
         </View>
         <Row style={s.actions}>
-          <Button small kind="outline" title={`Shuffle teams (${builder.suggestionIndex + 1}/${autoPickResult!.suggestions.length})`} style={{ flex: 1 }} onPress={builder.shuffle}
+          <Button small kind="outline" title={`Shuffle teams (${builder.suggestionIndex + 1}/${autoPickResult!.suggestions.length})`} style={{ flex: 1 }} onPress={() => { builder.shuffle(); haptic.soft() }}
             disabled={autoPickResult!.suggestions.length < 2} icon="shuffle" />
           {builder.isManuallyEdited && <Button small kind="outline" title="Undo swaps" onPress={builder.rebalance} />}
         </Row>

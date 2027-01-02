@@ -3,7 +3,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { SITE_URL } from '~/lib/env'
 import { supabase } from '~/lib/supabase'
 import { Button, color, Label, Notice, Pending, radius, Row, ShareButton, T, Tabs } from '~/ui'
@@ -36,7 +36,7 @@ export function InviteSheet({ league, role: first, onClose }: { league: { id: st
       const found = (!fresh && await unusedInvite(league.id, as)) || await api<Invite>('/api/invites', 'POST', { gameId: league.id, role: as })
       setInvites((all) => ({ ...all, [as]: found }))
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }, [league.id])

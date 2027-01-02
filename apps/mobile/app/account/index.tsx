@@ -7,7 +7,7 @@ import { router } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { SITE_URL } from '~/lib/env'
 import { lastLeague, openLeague } from '~/lib/lastLeague'
 import { signOut, useSignedInOnly } from '~/lib/session'
@@ -128,7 +128,7 @@ function PlayerLink({ leagueId, claim, reload }: { leagueId: string; claim: Play
       await api(`/api/league/${leagueId}/player-claims${path}`, method, body)
       await reload()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

@@ -2,7 +2,7 @@ import type { PlatformLeagueDetail } from '@/lib/appTypes'
 import { formatDay, leagueStatus } from '@/lib/platform'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { useApi } from '~/lib/useApi'
 import { Button, Card, Field, Label, Notice, Pending, Row, T } from '~/ui'
 import { Page } from '~/ui/Page'
@@ -22,7 +22,7 @@ export default function PlatformLeaguePage() {
       await api(`/api/platform/leagues/${league.id}`, 'DELETE', { confirm })
       router.back()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
     }
   }

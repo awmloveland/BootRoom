@@ -8,7 +8,7 @@ import { dayNameToIndex, nextOccurrenceAfterToday } from '@/lib/utils'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Alert, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { useApi } from '~/lib/useApi'
 import { useLeague } from '~/providers/LeagueProvider'
 import { Avatar, Button, Card, Choice, color, Field, H, Icon, Label, ListRow, Notice, Panel, Pending, Row, ShareButton, T, Tabs } from '~/ui'
@@ -52,7 +52,7 @@ function useWrite(after: () => unknown) {
       setBusy(false)
       return true
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
       return false
     }
@@ -285,7 +285,7 @@ function Details({ league, weeks, share, reload }: LeagueView) {
       await reload()
       setSaved(true)
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

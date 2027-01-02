@@ -1,7 +1,7 @@
 import { MAX_CONTACT_MESSAGE } from '@/lib/contact'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { useAuth } from '~/providers/AuthProvider'
 import { Button, Field, Notice, T } from '~/ui'
 import { Page } from '~/ui/Page'
@@ -23,7 +23,7 @@ export default function Contact() {
       await api('/api/contact', 'POST', { email: email.trim(), message: message.trim() })
       setSent(true)
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }

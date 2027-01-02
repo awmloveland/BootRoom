@@ -13,7 +13,7 @@ import type { Mentality, Player, ScheduledWeek, Strength, Week } from '@/lib/typ
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Keyboard, Pressable, StyleSheet, View } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import type { LeagueView } from '~/providers/LeagueProvider'
 import { alpha, Button, Choice, color, Field, H, Icon, Label, ListRow, Notice, Num, Panel, radius, Row, shortName, T } from '~/ui'
 import { FullTime, type Fact } from '~/ui/FullTime'
@@ -165,7 +165,8 @@ export function ResultSheet({ league, game, onClose }: { league: LeagueView; gam
         newPlayers: news.map((p) => ({ name: p.name, rating: strengthToRating(p.strength), mentality: p.mentality, goalkeeper: p.mentality === 'goalkeeper' })),
       })
     } catch (err) {
-      setError(errorText(err) === 'name_already_exists' ? 'A player with that name already exists.' : errorText(err))
+      const problem = saveFailed(err)
+      setError(problem === 'name_already_exists' ? 'A player with that name already exists.' : problem)
       setBusy(false)
       return
     }

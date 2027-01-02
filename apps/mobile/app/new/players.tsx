@@ -3,7 +3,7 @@ import { splitPastedNames } from '@/lib/playerUtils'
 import type { Mentality, Strength } from '@/lib/types'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
 import { openNewLeague } from '~/lib/lastLeague'
 import { useApi } from '~/lib/useApi'
 import { NO_SQUAD, SQUAD_KEY, useDraft } from '~/lib/useDraft'
@@ -32,7 +32,7 @@ export default function NewPlayers() {
       await clear()
       router.replace(`/new/results?slug=${slug}`)
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
     }
   }
