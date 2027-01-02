@@ -63,7 +63,8 @@ function Body({ view }: { view: LeagueView }) {
     }
     blocks.push({
       key: matchKey(week), month: `${monthOf(week.date)} ${week.date.slice(-4)}`, weeks: [week],
-      divide: i > 0 && getMonthKey(week.date) !== getMonthKey(list[i - 1].date),
+      // Only the latest results go without their month, when nothing sits between them and the years.
+      divide: i > 0 || !!crowned || !!quarter || !!lastSeason,
       before: (
         <>
           {crowned && <YearCelebration annual={crowned} onOpen={seasonsTab(String(crowned.year))} />}
@@ -94,10 +95,10 @@ function Body({ view }: { view: LeagueView }) {
             </View>
           </Row>
       ) : list.length === 0 && <T tone="muted" center style={{ paddingVertical: 20 }}>No results yet.</T>}
-      {blocks.map((block, i) => (
+      {blocks.map((block) => (
         <Fragment key={block.key}>
           {block.before}
-          {i > 0 && block.divide && <RuleLabel>{block.month}</RuleLabel>}
+          {block.divide && <RuleLabel>{block.month}</RuleLabel>}
           {block.weeks.map((w) => <MatchCard key={w.id ?? matchKey(w)} week={w} onPress={openable(w) ? () => router.push(matchPath(league.slug, w)) : undefined} />)}
         </Fragment>
       ))}
