@@ -89,8 +89,8 @@ function Squad({ builder, game, onClose, onAdd }: Props & { onAdd: () => void })
         <View style={{ gap: 9 }}>
           <Label size={11}>Just added</Label>
           <View style={s.grid}>
-            {builder.guestEntries.map((g) => <Added key={g.name} name={g.name} sub="Guest, this week" onRemove={() => builder.removeGuest(g.name)} />)}
-            {builder.newPlayerEntries.map((p) => <Added key={p.name} name={p.name} sub="New player" onRemove={() => builder.removeNewPlayer(p.name)} />)}
+            {builder.guestEntries.map((g) => <Added key={g.name} name={g.name} onRemove={() => builder.removeGuest(g.name)} />)}
+            {builder.newPlayerEntries.map((p) => <Added key={p.name} name={p.name} onRemove={() => builder.removeNewPlayer(p.name)} />)}
           </View>
         </View>
       )}
@@ -120,14 +120,11 @@ function Tick({ name, on, onPress }: { name: string; on: boolean; onPress: () =>
 }
 
 /** Someone added to this game only. They go by the cross, never by a tap on their name. */
-function Added({ name, sub, onRemove }: { name: string; sub: string; onRemove: () => void }) {
+function Added({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
     <View style={s.half}>
       <View style={[s.tick, s.tickOn, s.added]}>
-        <View style={{ flex: 1 }}>
-          <T weight="medium" size={15} tone="text2" numberOfLines={1}>{name}</T>
-          <T size={12} tone="muted" numberOfLines={1}>{sub}</T>
-        </View>
+        <T weight="medium" size={15} tone="text2" numberOfLines={1} style={{ flex: 1 }}>{name}</T>
         <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${name}`} onPress={onRemove} style={({ pressed }) => [s.remove, pressed && { opacity: 0.6 }]}>
           <View style={s.cross}><Icon name="x" size={15} tint={color.text2} stroke={2.4} /></View>
         </Pressable>
