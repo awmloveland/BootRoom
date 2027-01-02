@@ -240,12 +240,13 @@ export function Notice({ children, tone = 'muted' }: { children: React.ReactNode
   return children ? <T accessibilityLiveRegion="polite" tone={tone} size={14} center>{children}</T> : null
 }
 
-/** A line of help in a soft band with an (i), so it never floats loose under a control. */
-export function Tip({ children }: { children: string }) {
+/** A line of help in a soft band with an (i), so it never floats loose under a control. With `onClose` it has a cross. */
+export function Tip({ children, onClose }: { children: string; onClose?: () => void }) {
   return (
-    <Row gap={10} style={s.tip}>
+    <Row gap={10} style={[s.tip, onClose && { paddingVertical: 8, paddingRight: 2 }]}>
       <Icon name="info" size={17} tint={color.skyLight} stroke={2} />
       <T size={14} tone="text3" style={{ flex: 1 }}>{children}</T>
+      {onClose && <Pressable accessibilityRole="button" accessibilityLabel="Close this tip" onPress={onClose} style={s.tipClose}><Icon name="x" size={17} tint={color.muted} stroke={2.4} /></Pressable>}
     </Row>
   )
 }
@@ -310,6 +311,7 @@ const s = StyleSheet.create({
   chip: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 17, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface, paddingHorizontal: 14 },
   chipOn: { borderColor: alpha(color.sky, 50), backgroundColor: '#0c2133' },
   tip: { paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: alpha(color.sky, 20), borderRadius: radius.control, backgroundColor: alpha(color.sky, 7) },
+  tipClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', margin: -4 },
   choice: { padding: 4, minWidth: 0 },
   choiceBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: color.borderStrong, borderRadius: radius.control, backgroundColor: color.surface2 },
