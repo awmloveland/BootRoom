@@ -3,10 +3,12 @@ import { splitPastedNames } from '@/lib/playerUtils'
 import type { Mentality, Strength } from '@/lib/types'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { api, errorText } from '~/lib/api'
+import { api, saveFailed } from '~/lib/api'
+import { openNewLeague } from '~/lib/lastLeague'
 import { useApi } from '~/lib/useApi'
 import { NO_SQUAD, SQUAD_KEY, useDraft } from '~/lib/useDraft'
-import { Button, Card, Chips, Field, Label, Notice, Pending, Screen, T } from '~/ui'
+import { Button, Card, Chips, Field, Label, Notice, Pending, T } from '~/ui'
+import { Page } from '~/ui/Page'
 import { MENTALITIES, STRENGTHS } from '~/ui/TeamBuilder'
 
 export default function NewPlayers() {
@@ -16,7 +18,7 @@ export default function NewPlayers() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!league.data) return <Pending error={league.error} onRetry={league.refresh} />
+  if (!league.data) return <Page title="Who plays?" back={() => openNewLeague(slug)}><Pending error={league.error} onRetry={league.refresh} /></Page>
   const id = league.data.league.id
   const names = splitPastedNames(text).map((n) => n.replace(/^\d+[.):-]?\s*/, '').trim()).filter(Boolean)
 
@@ -30,14 +32,14 @@ export default function NewPlayers() {
       await clear()
       router.replace(`/new/results?slug=${slug}`)
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
     }
   }
 
   return (
-    <Screen>
-      <Field label="Who plays?" value={text} onChangeText={(v) => setSquad({ text: v, marks })} multiline autoCorrect={false} placeholder="One name per line, or paste from your group chat" style={{ minHeight: 160, textAlignVertical: 'top' }} />
+    <Page title="Who plays?" back={() => openNewLeague(slug)}>
+      <Field label="Names" value={text} onChangeText={(v) => setSquad({ text: v, marks })} multiline autoCorrect={false} placeholder="One name per line, or paste from your group chat" style={{ minHeight: 160, textAlignVertical: 'top' }} />
       {names.length > 0 && <Label>{`${names.length} players · set how each one plays`}</Label>}
       {names.map((name) => {
         const set = (m: { strength?: Strength; mentality?: Mentality }) => setSquad({ text, marks: { ...marks, [name]: { ...marks[name], ...m } } })
@@ -50,8 +52,8 @@ export default function NewPlayers() {
         )
       })}
       <Button title="Save players" busy={busy} disabled={names.length === 0} onPress={save} />
-      <Button kind="quiet" title="Do this later" onPress={() => router.replace(`/${slug}/overview`)} />
-      <Notice tone="red">{error}</Notice>
-    </Screen>
+      <Button kind="link" title="Do this later" onPress={() => openNewLeague(slug)} />
+      <Notice tone="redLight">{error}</Notice>
+    </Page>
   )
 }

@@ -1,40 +1,44 @@
 // The three ways in. Each returns an error to show, or null on success. A
 // cancelled Apple or Google sheet is not an error worth showing.
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import * as AppleAuthentication from 'expo-apple-authentication'
 import * as Crypto from 'expo-crypto'
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '../env'
 import { supabase } from '../supabase'
 
-const NO_ACCOUNT = /user.not.found|no user|signups not allowed/i
-
-async function createProfile(): Promise<string | null> {
+export async function claimProfile(): Promise<string | null> {
   const { error } = await supabase.rpc('claim_profile')
   return error ? `Profile setup failed: ${error.message}` : null
 }
 
-/** Answers an unknown email exactly as a sent code, so nobody can test who has an account. */
-export async function sendSignInCode(email: string): Promise<string | null> {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-  return error && !NO_ACCOUNT.test(error.message) ? error.message : null
-}
+const NO_ACCOUNT = /user.not.found|no user|signups not allowed/i
 
-export async function sendSignUpCode(first: string, last: string, email: string): Promise<string | null> {
+/**
+ * Sends a code to log in with, or with a name to make an account with. Like the
+ * website (lib/supabase/otp.ts), logging in never says that an email has no account.
+ */
+export async function sendCode(email: string, name?: { first: string; last: string }): Promise<string | null> {
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: true, data: { first_name: first, last_name: last, display_name: `${first} ${last}`.trim() } },
+    options: name
+      ? { shouldCreateUser: true, data: { first_name: name.first, last_name: name.last, display_name: `${name.first} ${name.last}`.trim() } }
+      : { shouldCreateUser: false },
   })
-  return error?.message ?? null
+  return error && (name || !NO_ACCOUNT.test(error.message)) ? error.message : null
 }
+
+export const WRONG_CODE = 'That code is wrong or has run out. Try it again, or send a new one.'
 
 export async function verifyCode(email: string, code: string): Promise<string | null> {
   const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
-  return error ? 'Invalid or expired code. Try sending a new one.' : createProfile()
+  if (error) return isAuthRetryableFetchError(error) ? 'No connection. Check your signal and try again.' : WRONG_CODE
+  return claimProfile()
 }
 
 export async function signInWithPassword(email: string, password: string): Promise<string | null> {
   const { error } = await supabase.auth.signInWithPassword({ email, password })
-  return error ? error.message : createProfile()
+  return error ? error.message : claimProfile()
 }
 
 /** Apple's identity token, or null when the person closed the sheet. */
@@ -89,7 +93,7 @@ export async function signInWithApple(link = false): Promise<string | null> {
       await supabase.auth.updateUser({ data: { full_name: full } })
       await supabase.auth.refreshSession()
     }
-    return createProfile()
+    return claimProfile()
   } catch (err) {
     return err instanceof Error ? err.message : 'Apple sign-in failed.'
   }
@@ -102,7 +106,7 @@ export async function signInWithGoogle(link = false): Promise<string | null> {
     const input = { provider: 'google' as const, token }
     const { error } = link ? await supabase.auth.linkIdentity(input) : await supabase.auth.signInWithIdToken(input)
     if (error) return error.message
-    return link ? null : createProfile()
+    return link ? null : claimProfile()
   } catch (err) {
     return err instanceof Error ? err.message : 'Google sign-in failed.'
   }

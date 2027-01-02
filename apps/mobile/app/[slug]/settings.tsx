@@ -1,22 +1,42 @@
-// League settings: join requests, members and invites, and the league's details.
-// Players are added and edited on the Players tab.
+// League settings: who is in the league, its players, and its details.
 import type { AppLeagueSettings } from '@/lib/appTypes'
+import { timeAgo } from '@/lib/dates'
 import { HH_MM, LEAGUE_BIO_MAX, LEAGUE_LOCATION_MAX, LEAGUE_NAME_MAX } from '@/lib/leagueDetails'
-import { buildReviewItems, findRosterPlayer, initialPlaysAs, reviewProblem } from '@/lib/review'
-import type { LeagueMember, PlayerAttribute, PlaysAs, ReviewItem } from '@/lib/types'
+import { buildReviewItems, findRosterPlayer, gamesLabel, initialPlaysAs, reviewProblem } from '@/lib/review'
+import type { LeagueMember, Mentality, PlayerAttribute, PlaysAs, ReviewItem } from '@/lib/types'
 import { dayNameToIndex, nextOccurrenceAfterToday } from '@/lib/utils'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Alert } from 'react-native'
-import { api, errorText } from '~/lib/api'
+import { Alert, View } from 'react-native'
+import { api, saveFailed } from '~/lib/api'
 import { useApi } from '~/lib/useApi'
+import { useLeague } from '~/providers/LeagueProvider'
+import { Avatar, Button, Card, Choice, color, Field, H, Icon, Label, ListRow, Notice, Panel, Pending, Row, ShareButton, T, Tabs } from '~/ui'
 import { DayTimeFields } from '~/ui/DayTimeFields'
-import { LeagueScreen, type LeagueView } from '~/ui/LeagueScreen'
-import { Button, Card, Chips, Field, Label, Notice, Pending, Row, Sheet, T } from '~/ui'
-import { send } from '~/ui/share'
+import { InviteSheet } from '~/ui/InviteSheet'
+import { LeaguePage, type LeagueView } from '~/ui/LeaguePage'
+import { PickSheet } from '~/ui/PickSheet'
+import { PlayerEditor } from '~/ui/PlayerEditor'
+import { leagueUrl, send } from '~/ui/share'
+import { Sheet } from '~/ui/Sheet'
+import { Badge } from '~/ui/Widget'
+
+type Tab = 'members' | 'players' | 'details'
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'members', label: 'Members' }, { value: 'players', label: 'Players' }, { value: 'details', label: 'Details' },
+]
+const PLAYS: Record<Mentality, string> = { goalkeeper: 'Goalkeeper', defensive: 'Defensive', balanced: 'Balanced', attacking: 'Attacking' }
+
+const memberName = (m: LeagueMember) => m.display_name ?? m.email
 
 export default function Settings() {
-  return <LeagueScreen title="League settings">{(view) => (view.isAdmin ? <Body {...view} /> : <T tone="muted" center>Admins only.</T>)}</LeagueScreen>
+  const { view } = useLeague()
+  const [tab, setTab] = useState<Tab>('members')
+  return (
+    <LeaguePage title="League settings" back bar={false} tabs={view?.isAdmin ? <Tabs options={TABS} value={tab} onChange={setTab} /> : undefined}>
+      {(league) => (league.isAdmin ? <Body view={league} tab={tab} /> : <T tone="muted" center>Only admins can change these.</T>)}
+    </LeaguePage>
+  )
 }
 
 /** Runs one write at a time and shows what went wrong. */
@@ -32,7 +52,7 @@ function useWrite(after: () => unknown) {
       setBusy(false)
       return true
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
       return false
     }
@@ -40,134 +60,209 @@ function useWrite(after: () => unknown) {
   return { busy, error, write }
 }
 
-function Body(view: LeagueView) {
+interface Shared { view: LeagueView; data: AppLeagueSettings; reload: () => Promise<unknown> }
+
+function Body({ view, tab }: { view: LeagueView; tab: Tab }) {
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const settings = useApi<AppLeagueSettings>(`/api/app/league/${slug}/settings`)
-  const [tab, setTab] = useState<'members' | 'details'>('members')
+  if (tab === 'details') return <Details {...view} />
+  if (!settings.data) return <Pending error={settings.error} onRetry={settings.refresh} />
+  const shared = { view, data: settings.data, reload: async () => { await settings.reload(); await view.reload() } }
+  return tab === 'members' ? <Members {...shared} /> : <Players {...shared} />
+}
+
+// ── Members ──────────────────────────────────────────────────────────────────
+
+function Members({ view, data, reload }: Shared) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [inviting, setInviting] = useState<'member' | 'admin' | null>(null)
+  const items = buildReviewItems(data.requests, data.claims)
+  const member = data.members.find((m) => m.user_id === open)
 
   return (
     <>
-      <Chips options={[{ value: 'members', label: 'Members' }, { value: 'details', label: 'League details' }]} value={tab} onChange={setTab} />
-      {tab === 'details' ? <Details {...view} />
-        : settings.data ? <Members view={view} data={settings.data} reload={async () => { await settings.reload(); await view.reload() }} />
-        : <Pending error={settings.error} onRetry={settings.refresh} />}
+      {items.length > 0 && (
+        <Panel title={data.requests.length > 0 ? 'Wants to join' : 'Is this them?'} right={`${items.length} waiting`}>
+          {items.map((item, i) => (
+            <Review key={item.kind === 'join' ? item.request.id : item.claim.id} item={item} line={i > 0} roster={data.roster} base={`/api/league/${view.league.id}`} reload={reload} />
+          ))}
+        </Panel>
+      )}
+      <Row>
+        <Button small kind="outline" title="Invite a player" icon="user-plus" style={{ flex: 1 }} onPress={() => setInviting('member')} />
+        <Button small kind="outline" title="Invite an admin" style={{ flex: 1 }} onPress={() => setInviting('admin')} />
+      </Row>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6, marginHorizontal: 4 }}>
+        <H size={17}>Members</H>
+        <Label size={10} tone="faint">{`${data.members.length} joined`}</Label>
+      </Row>
+      <View style={{ gap: 8 }}>
+        {data.members.map((m) => (
+          <ListRow
+            key={m.user_id}
+            card
+            left={<Avatar name={memberName(m)} size={38} />}
+            title={memberName(m)}
+            sub={m.linked_player_name ? `Plays as ${m.linked_player_name}` : 'Not linked to a player'}
+            right={m.role === 'member' ? undefined : <Badge kind={m.role === 'creator' ? 'sky' : 'plain'}>{m.role}</Badge>}
+            onPress={() => setOpen(m.user_id)}
+          />
+        ))}
+      </View>
+      {member && <MemberSheet key={member.user_id} member={member} view={view} data={data} reload={reload} onClose={() => setOpen(null)} />}
+      {inviting && <InviteSheet league={view.league} role={inviting} onClose={() => setInviting(null)} />}
     </>
   )
 }
 
-function Members({ view, data, reload }: { view: LeagueView; data: AppLeagueSettings; reload: () => Promise<unknown> }) {
+function MemberSheet({ member, view, data, reload, onClose }: Shared & { member: LeagueMember; onClose: () => void }) {
   const base = `/api/league/${view.league.id}`
   const { busy, error, write } = useWrite(reload)
-  const [member, setMember] = useState<LeagueMember | null>(null)
-  const [inviteError, setInviteError] = useState<string | null>(null)
-  const items = buildReviewItems(data.requests, data.claims)
+  const [picking, setPicking] = useState(false)
+  const player = data.roster.find((p) => p.name === member.linked_player_name)
+  const creator = member.role === 'creator'
+  const free = data.roster.filter((p) => !p.linked_user_id)
 
-  async function invite(role: 'member' | 'admin') {
-    setInviteError(null)
-    try {
-      const { link } = await api<{ link: string }>('/api/invites', 'POST', { gameId: view.league.id, role })
-      await send(`Join ${view.league.name} on Craft Football: ${link}`)
-    } catch (err) {
-      setInviteError(errorText(err))
-    }
-  }
-
-  const act = async (body: Record<string, unknown>) => {
-    if (await write(`${base}/members`, 'PATCH', body)) setMember(null)
-  }
+  const remove = () => Alert.alert(`Remove ${memberName(member)}?`, 'They leave the league. Their past results stay.', [
+    { text: 'Keep', style: 'cancel' },
+    { text: 'Remove', style: 'destructive', onPress: async () => { if (await write(`${base}/members`, 'PATCH', { action: 'remove', user_id: member.user_id })) onClose() } },
+  ])
 
   return (
-    <>
-      {items.length > 0 && <Label tone="amber">Waiting for you</Label>}
-      {items.map((item) => (
-        <Review key={item.kind === 'join' ? item.request.id : item.claim.id} item={item} roster={data.roster} base={base} reload={reload} />
-      ))}
-      <Row>
-        <Button small title="Invite a player" style={{ flex: 1 }} onPress={() => invite('member')} />
-        <Button small kind="outline" title="Invite an admin" style={{ flex: 1 }} onPress={() => invite('admin')} />
-      </Row>
-      <Notice tone="red">{inviteError}</Notice>
-      <Label>{`${data.members.length} members`}</Label>
-      {data.members.map((m) => (
-        <Card key={m.user_id} label={m.display_name ?? m.email} onPress={() => setMember(m)}>
-          <Row>
-            <T weight="bold" style={{ flex: 1 }}>{m.display_name ?? m.email}</T>
-            <Label tone={m.role === 'member' ? 'faint' : 'sky'}>{m.role}</Label>
-          </Row>
-          <T tone="faint" size={12}>{m.linked_player_name ? `Plays as ${m.linked_player_name}` : 'No player linked'}</T>
-        </Card>
-      ))}
-      {member && (
-        <Sheet visible title={member.display_name ?? member.email} onClose={() => setMember(null)}>
-          <T tone="muted">{member.email}</T>
-          {member.role !== 'creator' && (
-            <>
-              <Button kind="outline" title={member.role === 'admin' ? 'Make a member' : 'Make an admin'} disabled={busy}
-                onPress={() => act({ action: 'set_role', user_id: member.user_id, role: member.role === 'admin' ? 'member' : 'admin' })} />
-              <Button kind="danger" title="Remove from league" disabled={busy} onPress={() => Alert.alert('Remove this member?', member.email, [
-                { text: 'Keep', style: 'cancel' },
-                { text: 'Remove', style: 'destructive', onPress: () => act({ action: 'remove', user_id: member.user_id }) },
-              ])} />
-            </>
-          )}
-          {!member.linked_player_name && (
-            <>
-              <Label>Link to a player</Label>
-              <Row style={{ flexWrap: 'wrap' }}>
-                {data.roster.filter((p) => !p.linked_user_id).map((p) => (
-                  <Button key={p.name} small kind="outline" title={p.name} disabled={busy}
-                    onPress={async () => { if (await write(`${base}/player-claims/assign`, 'POST', { user_id: member.user_id, player_name: p.name })) setMember(null) }} />
-                ))}
-              </Row>
-            </>
-          )}
-          <Notice tone="red">{error}</Notice>
-        </Sheet>
+    <Sheet title={memberName(member)} meta={member.display_name ? member.email : undefined} onClose={onClose}>
+      {creator ? <T tone="muted">Created this league, and is always an admin.</T> : (
+        <View style={{ gap: 8 }}>
+          <Choice
+            label="Role"
+            options={[{ value: 'member', label: 'Player', disabled: busy }, { value: 'admin', label: 'Admin', disabled: busy }]}
+            value={member.role}
+            onChange={(role) => { if (role !== member.role) write(`${base}/members`, 'PATCH', { action: 'set_role', user_id: member.user_id, role }) }}
+          />
+          <T tone="muted" style={{ lineHeight: 20 }}>Admins can pick teams, enter results, track fees and change these settings.</T>
+        </View>
       )}
-    </>
+      <View style={{ gap: 7 }}>
+        <Label style={{ marginLeft: 2 }}>Plays as</Label>
+        <Panel>
+          {member.linked_player_name
+            ? <ListRow line={false} left={<Avatar name={member.linked_player_name} size={42} />} title={member.linked_player_name} sub={player?.played === undefined ? undefined : sentence(gamesLabel(player.played))} onPress={() => setPicking(true)} />
+            : <ListRow line={false} left={<Icon name="link" size={20} tint={color.sky} />} title="Link to a player" sub="So they see their own stats" onPress={() => setPicking(true)} />}
+        </Panel>
+      </View>
+      {!creator && <Button kind="danger" title="Remove from league" busy={busy} onPress={remove} />}
+      <Notice tone="redLight">{error}</Notice>
+      {picking && (
+        <PickSheet title="Plays as" meta={memberName(member)} people onClose={() => setPicking(false)}
+          items={free.map((p) => ({ value: p.name, label: p.name, sub: sentence(gamesLabel(p.played ?? 0)) }))} empty="Every player already has an account."
+          onPick={(name) => { setPicking(false); write(`${base}/player-claims/assign`, 'POST', { user_id: member.user_id, player_name: name }) }} />
+      )}
+    </Sheet>
   )
 }
 
-function Review({ item, roster, base, reload }: { item: ReviewItem; roster: PlayerAttribute[]; base: string; reload: () => Promise<unknown> }) {
+const sentence = (text: string) => text[0].toUpperCase() + text.slice(1)
+
+function Review({ item, line, roster, base, reload }: { item: ReviewItem; line: boolean; roster: PlayerAttribute[]; base: string; reload: () => Promise<unknown> }) {
   const { busy, error, write } = useWrite(reload)
   const [playsAs, setPlaysAs] = useState<PlaysAs>(() => initialPlaysAs(item))
+  const [picking, setPicking] = useState(false)
   const person = item.kind === 'join' ? item.request : item.claim
   const name = person.display_name ?? person.email ?? 'Someone'
   const path = item.kind === 'join' ? `${base}/join-requests/${person.id}` : `${base}/player-claims/${person.id}`
   const problem = reviewProblem(playsAs, roster, person.user_id)
+  // A new player's name only needs typing when theirs is taken.
+  const naming = playsAs.mode === 'new' && (problem !== null || playsAs.name !== name)
+  const note = item.kind === 'claim' ? `Says they are ${item.claim.player_name}` : item.request.message ? `“${item.request.message}”` : null
 
   return (
-    <Card>
-      <T weight="bold">{name}</T>
-      {item.kind === 'join' && item.request.message ? <T tone="muted">{item.request.message}</T> : null}
-      <Chips options={[{ value: 'existing', label: 'Existing player' }, { value: 'new', label: 'New player' }]}
-        value={playsAs.mode === 'new' ? 'new' : 'existing'}
-        onChange={(v) => setPlaysAs(v === 'new' ? { mode: 'new', name } : { mode: 'list' })} />
-      {playsAs.mode === 'new' ? (
-        <Field label="Plays as" value={playsAs.name} onChangeText={(n) => setPlaysAs({ mode: 'new', name: n })} maxLength={50} />
-      ) : (
-        <Row style={{ flexWrap: 'wrap' }}>
-          {roster.map((p) => (
-            <Button key={p.name} small title={p.name}
-              kind={playsAs.mode === 'existing' && findRosterPlayer([p], playsAs.name) ? 'primary' : 'outline'}
-              onPress={() => setPlaysAs({ mode: 'existing', name: p.name })} />
-          ))}
-        </Row>
-      )}
-      {problem?.kind === 'clash' && <Notice tone="amber">A player with that name already exists.</Notice>}
-      {problem?.kind === 'linked' && <Notice tone="amber">That player is already linked to someone else.</Notice>}
-      <Row>
-        <Button small title="Approve" style={{ flex: 1 }} busy={busy} disabled={!!problem}
-          onPress={() => playsAs.mode !== 'list' && write(`${path}/approve`, 'POST', { player_name: playsAs.name.trim(), create_player: playsAs.mode === 'new' })} />
-        <Button small kind="danger" title="Decline" disabled={busy}
-          onPress={() => write(`${path}/review`, 'POST', { action: item.kind === 'join' ? 'declined' : 'rejected' })} />
+    <View style={[{ paddingHorizontal: 16, paddingVertical: 14, gap: 12 }, line && { borderTopWidth: 1, borderColor: color.borderSoft }]}>
+      <Row gap={12}>
+        <Avatar name={name} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <H header={false}>{name}</H>
+          {note && <T tone="muted">{note}</T>}
+        </View>
+        <Label size={10}>{timeAgo(person.created_at)}</Label>
       </Row>
-      <Notice tone="red">{error}</Notice>
-    </Card>
+      <View style={{ borderWidth: 1, borderColor: color.border, borderRadius: 10, overflow: 'hidden' }}>
+        <ListRow line={false} minHeight={48} onPress={() => setPicking(true)}
+          title={<Row gap={8}><Label>Plays as</Label><T weight="medium" size={15} tone={playsAs.mode === 'list' ? 'sky' : 'text'} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{playsAs.mode === 'list' ? 'Choose a player' : playsAs.mode === 'new' ? `${playsAs.name || name} (new)` : playsAs.name}</T></Row>} />
+      </View>
+      {naming && <Field label="New player’s name" value={playsAs.name} onChangeText={(n) => setPlaysAs({ mode: 'new', name: n })} maxLength={50} />}
+      {problem?.kind === 'clash' && <Notice tone="warning">There is already a player with that name.</Notice>}
+      {problem?.kind === 'linked' && <Notice tone="warning">That player already has an account.</Notice>}
+      <Row>
+        <Button small kind="outline" title="Decline" disabled={busy} style={{ flex: 1 }} label={`Decline ${name}`}
+          onPress={() => write(`${path}/review`, 'POST', { action: item.kind === 'join' ? 'declined' : 'rejected' })} />
+        <Button small title="Approve" busy={busy} disabled={!!problem} style={{ flex: 1 }} label={`Approve ${name}`}
+          onPress={() => playsAs.mode !== 'list' && write(`${path}/approve`, 'POST', { player_name: playsAs.name.trim(), create_player: playsAs.mode === 'new' })} />
+      </Row>
+      <Notice tone="redLight">{error}</Notice>
+      {picking && (
+        <PickSheet title="Who do they play as?" meta={name} people onClose={() => setPicking(false)}
+          items={[
+            ...(findRosterPlayer(roster, name) ? [] : [{ value: '', label: 'A new player', sub: `Adds ${name}`, left: <View style={{ width: 38, alignItems: 'center' }}><Icon name="user-plus" size={20} tint={color.sky} /></View> }]),
+            ...roster.map((p) => ({ value: p.name, label: p.name, sub: p.linked_user_id && p.linked_user_id !== person.user_id ? 'Has an account' : sentence(gamesLabel(p.played ?? 0)) })),
+          ]}
+          onPick={(picked) => { setPlaysAs(picked ? { mode: 'existing', name: picked } : { mode: 'new', name }); setPicking(false) }} />
+      )}
+    </View>
   )
 }
 
-function Details({ league, weeks, reload }: LeagueView) {
+// ── Players ──────────────────────────────────────────────────────────────────
+
+function Players({ view, data, reload }: Shared) {
+  const [editing, setEditing] = useState<string | 'new' | null>(null)
+  const [linking, setLinking] = useState(false)
+  const { busy, error, write } = useWrite(reload)
+  const roster = [...data.roster].sort((a, b) => a.name.localeCompare(b.name))
+  const entry = roster.find((p) => p.name === editing)
+  const player = view.players.find((p) => p.name === editing)
+  const unlinked = data.members.filter((m) => !m.linked_player_name)
+  const close = () => { setEditing(null); setLinking(false) }
+
+  return (
+    <>
+      <Button title="Add a player" icon="user-plus" onPress={() => setEditing('new')} />
+      {roster.length > 0 && (
+        <View style={{ gap: 8 }}>
+          {roster.map((p) => (
+            <ListRow key={p.name} card left={<Avatar name={p.name} size={38} />} title={p.name} sub={p.linked_user_id ? 'Has an account' : 'No account yet'}
+              right={<Badge>{PLAYS[p.mentality]}</Badge>} onPress={() => setEditing(p.name)} />
+          ))}
+        </View>
+      )}
+      {(editing === 'new' || player) && (
+        <PlayerEditor
+          leagueId={view.league.id}
+          player={player ?? null}
+          onClose={() => { close(); reload() }}
+          account={entry && (
+            <View style={{ gap: 7 }}>
+              <Label style={{ marginLeft: 2 }}>Account</Label>
+              <Panel>
+                {entry.linked_user_id
+                  ? <ListRow line={false} left={<Icon name="link" size={20} tint={color.sky} />} title={entry.linked_display_name ?? 'Has an account'} sub="Sees their own stats" />
+                  : <ListRow line={false} left={<Icon name="link" size={20} tint={color.sky} />} title="Link to a member" sub="So they see their own stats" onPress={busy ? undefined : () => setLinking(true)} />}
+              </Panel>
+              <Notice tone="redLight">{error}</Notice>
+              {linking && (
+                <PickSheet title="Link to a member" meta={entry.name} people items={unlinked.map((m) => ({ value: m.user_id, label: memberName(m), sub: m.display_name ? m.email : undefined }))}
+                  empty="Every member is already linked to a player." onClose={() => setLinking(false)}
+                  onPick={(id) => { setLinking(false); write(`/api/league/${view.league.id}/player-claims/assign`, 'POST', { user_id: id, player_name: entry.name }) }} />
+              )}
+            </View>
+          )}
+        />
+      )}
+    </>
+  )
+}
+
+// ── Details ──────────────────────────────────────────────────────────────────
+
+function Details({ league, weeks, share, reload }: LeagueView) {
   const [name, setName] = useState(league.name)
   const [location, setLocation] = useState(league.location ?? '')
   const [day, setDay] = useState(league.day ?? '')
@@ -190,7 +285,7 @@ function Details({ league, weeks, reload }: LeagueView) {
       await reload()
       setSaved(true)
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
     }
     setBusy(false)
   }
@@ -209,13 +304,19 @@ function Details({ league, weeks, reload }: LeagueView) {
 
   return (
     <>
-      <Field label="League name" value={name} onChangeText={setName} maxLength={LEAGUE_NAME_MAX} />
-      <Field label="Where you play" value={location} onChangeText={setLocation} maxLength={LEAGUE_LOCATION_MAX} />
-      <DayTimeFields day={day} onDay={setDay} time={time} onTime={setTime} />
-      <Field label="About" value={bio} onChangeText={setBio} maxLength={LEAGUE_BIO_MAX} multiline />
-      <Button title="Save" busy={busy} disabled={!name.trim() || (!!time && !HH_MM.test(time))} onPress={submit} />
-      {saved && <Notice tone="lime">Saved.</Notice>}
-      <Notice tone="red">{error}</Notice>
+      <Card style={{ gap: 14 }}>
+        <Field label="League name" value={name} onChangeText={setName} maxLength={LEAGUE_NAME_MAX} />
+        <Field label="Where you play" value={location} onChangeText={setLocation} maxLength={LEAGUE_LOCATION_MAX} />
+        <DayTimeFields day={day} onDay={setDay} time={time} onTime={setTime} />
+        <Field label="About" value={bio} onChangeText={setBio} maxLength={LEAGUE_BIO_MAX} multiline />
+        <Button small title="Save changes" busy={busy} disabled={!name.trim() || (!!time && !HH_MM.test(time))} onPress={submit} />
+        {saved && <Notice tone="lime">Saved.</Notice>}
+        <Notice tone="redLight">{error}</Notice>
+      </Card>
+      <Panel>
+        <ListRow line={false} minHeight={72} title="Share this league" sub="Send its page to anyone"
+          right={<ShareButton onPress={() => send(`${league.name} on Craft Football\n${leagueUrl(league.slug, share.leagueToken)}`)} />} />
+      </Panel>
     </>
   )
 }

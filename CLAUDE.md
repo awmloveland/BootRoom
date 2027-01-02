@@ -106,6 +106,12 @@ Expo app with its own `package.json` and lockfile; run `npm ci` and `npx expo ..
 - Screens mirror the web paths, so universal links work (`app/.well-known/apple-app-site-association`). A new web-only page goes in that file's exclude list
 - `components/guides/{ui,CopyMessage,TeamDraft}` have native versions in `apps/mobile/guides/`, swapped in by `metro.config.js`. Guide articles may only use those blocks and `Link`, never raw HTML tags, which crash the app
 - Changing a page's behaviour on the web usually means changing its app screen too
+- The app has its own look, agreed on a storyboard: it shares the website's palette, fonts and words, not its layout. Every page is a `Page` (`ui/Page.tsx`), or a `LeaguePage` inside a league; both own the title that shrinks as you scroll and the blur beneath it. Forms and pickers open in a `Sheet`
+- The header only ever holds a back button, league settings (admins) and the account initials. Share, edit, search and add go in the content they act on
+- Main pages are the five tabs in `app/[slug]/(tabs)` and have no back button. Seasons and Records share a tab. `GameProvider` owns the next game, so Home (the `overview` route) and the bar above the tabs agree
+- The team picker and Line-up Lab still open from links but nothing in the app points to them
+- Haptics go through `lib/haptics.ts`, and only where a buzz means something: full time, fair teams landing, marking paid, picking and swapping players, the winning margin, and errors (`saveFailed()` in `lib/api.ts`). Never on tabs, scrolling, opening pages or ordinary buttons
+- Results are entered and fixed a step at a time (`ui/ResultSheet.tsx`, `ui/WeekEditor.tsx`), sharing the questions in `ui/Outcome.tsx` and the page in `ui/StepPage.tsx`
 - App Store details are in `docs/app-store-listing.md`
 
 ---

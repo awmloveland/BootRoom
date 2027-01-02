@@ -1,13 +1,20 @@
 // Add a player, or edit, rename and delete one.
 import { validateNameGuestInput } from '@/lib/guestName'
+import { LEARNING_GAMES } from '@/lib/rating'
 import type { Mentality, Player, Strength } from '@/lib/types'
 import { useState } from 'react'
-import { Alert } from 'react-native'
-import { api, errorText } from '~/lib/api'
-import { Button, Chips, Field, Label, Notice, Sheet } from '~/ui'
-import { MENTALITIES, STRENGTHS } from '~/ui/TeamBuilder'
+import { Alert, View } from 'react-native'
+import { api, saveFailed } from '~/lib/api'
+import { Button, Choice, Field, Notice, T } from '~/ui'
+import { Sheet } from '~/ui/Sheet'
+import { MentalityChoice, STRENGTHS } from '~/ui/TeamBuilder'
 
-export function PlayerEditor({ leagueId, player, onClose }: { leagueId: string; player: Player | null; onClose: () => void }) {
+export function PlayerEditor({ leagueId, player, account, onClose }: {
+  leagueId: string; player: Player | null
+  /** A row about the member this player belongs to. */
+  account?: React.ReactNode; onClose: () => void
+}) {
+  const learning = LEARNING_GAMES - (player?.played ?? 0)
   const [name, setName] = useState(player?.name ?? '')
   const [mentality, setMentality] = useState<Mentality>(player?.mentality ?? 'balanced')
   const [strength, setStrength] = useState<Strength>(player?.strength ?? 'average')
@@ -23,7 +30,7 @@ export function PlayerEditor({ leagueId, player, onClose }: { leagueId: string; 
       await action()
       onClose()
     } catch (err) {
-      setError(errorText(err))
+      setError(saveFailed(err))
       setBusy(false)
     }
   }
@@ -44,15 +51,17 @@ export function PlayerEditor({ leagueId, player, onClose }: { leagueId: string; 
   const invalid = player && name.trim() === player.name ? null : validateNameGuestInput(name.trim(), [])
 
   return (
-    <Sheet visible title={player ? 'Edit player' : 'Add player'} onClose={onClose}>
+    <Sheet title={player ? 'Edit player' : 'Add a player'} onClose={onClose}>
       <Field label="Name" value={name} onChangeText={setName} maxLength={50} />
-      <Label>Plays</Label>
-      <Chips options={MENTALITIES} value={mentality} onChange={setMentality} />
-      <Label>Strength (admins only)</Label>
-      <Chips options={STRENGTHS} value={strength} onChange={setStrength} />
+      <View style={{ gap: 8 }}>
+        <Choice label="Strength" options={STRENGTHS} value={strength} onChange={setStrength} />
+        <T tone="muted">{learning > 0 ? `Only admins see it. Not used after ${learning} more ${learning === 1 ? 'game' : 'games'}.` : 'Only admins see it. Their results are used now instead.'}</T>
+      </View>
+      <MentalityChoice value={mentality} onChange={setMentality} />
+      {account}
       <Button title={player ? 'Save' : 'Add player'} busy={busy} disabled={!name.trim() || !!invalid} onPress={save} />
       {player && <Button kind="danger" title="Delete player" disabled={busy} onPress={remove} />}
-      <Notice tone="red">{error}</Notice>
+      <Notice tone="redLight">{error}</Notice>
     </Sheet>
   )
 }

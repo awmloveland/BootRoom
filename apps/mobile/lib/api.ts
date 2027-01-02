@@ -1,6 +1,7 @@
 // Every read and write goes to the website, with the session's access token.
 // The website's checks, cache clearing and emails then apply to the app too.
 import { SITE_URL } from './env'
+import { haptic } from './haptics'
 import { supabase } from './supabase'
 
 export class ApiError extends Error {
@@ -24,6 +25,12 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
   const json = await res.json().catch(() => null)
   if (!res.ok) throw new ApiError((json as { error?: string } | null)?.error ?? 'Something went wrong. Try again.', res.status)
   return json as T
+}
+
+/** What to say when something someone did has failed, with a buzz so it is not missed. */
+export function saveFailed(err: unknown): string {
+  haptic.error()
+  return errorText(err)
 }
 
 export function errorText(err: unknown): string {
