@@ -32,7 +32,7 @@ export default function PrivacyPage() {
     <>
       <main className={cn(CONTAINER, 'pb-16 pt-10 sm:pt-[76px]')}>
         <div className="mx-auto max-w-2xl">
-          <Label className="text-[#bef264]">Last updated 24 December 2026</Label>
+          <Label className="text-[#bef264]">Last updated 2 January 2027</Label>
           <h1 className="mt-4 text-[42px] font-bold leading-[.98] tracking-[-.035em] text-[#f4f9ff] sm:text-[60px]">Privacy</h1>
           <p className="mt-5 text-pretty font-inter-body text-lg leading-[1.6] text-[#cfe0f4]">
             What Craft Football keeps about you, who helps store it, and how to stop your visits being counted.
@@ -78,11 +78,11 @@ export default function PrivacyPage() {
               <UsageOptOut />
             </Block>
 
-            <Block title="The iPhone app">
+            <Block title="The iPhone and Android apps">
               <p className={TEXT}>
-                The app uses the same account and leagues as the site. It keeps you signed in using your iPhone&apos;s
-                secure storage, and keeps a copy of the pages you have opened on the phone so they load quickly. Signing
-                out removes that copy. The app does not count your visits or track you.
+                The apps use the same account and leagues as the site. They keep you signed in using your phone&apos;s
+                secure storage, and keep a copy of the pages you have opened on the phone so they load quickly. Signing
+                out removes that copy. The apps do not count your visits or track you.
               </p>
               <p className={TEXT}>
                 If you sign in with Apple or Google, they tell us your name and email address. With Apple you can hide
