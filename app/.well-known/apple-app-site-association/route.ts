@@ -1,4 +1,5 @@
 // Universal links: tells iOS which pages open in the app when it is installed.
+// webcredentials lets the app log in with Face ID using a passkey saved for this site.
 // Served from a route so it goes out as JSON, which the file has no extension to say.
 
 const APP_ID = 'V3D4KAUCT8.com.inactra.craftfootball'
@@ -18,5 +19,6 @@ export function GET() {
         },
       ],
     },
+    webcredentials: { apps: [APP_ID] },
   })
 }

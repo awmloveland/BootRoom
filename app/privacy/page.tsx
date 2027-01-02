@@ -32,7 +32,7 @@ export default function PrivacyPage() {
     <>
       <main className={cn(CONTAINER, 'pb-16 pt-10 sm:pt-[76px]')}>
         <div className="mx-auto max-w-2xl">
-          <Label className="text-[#bef264]">Last updated 24 December 2026</Label>
+          <Label className="text-[#bef264]">Last updated 2 January 2027</Label>
           <h1 className="mt-4 text-[42px] font-bold leading-[.98] tracking-[-.035em] text-[#f4f9ff] sm:text-[60px]">Privacy</h1>
           <p className="mt-5 text-pretty font-inter-body text-lg leading-[1.6] text-[#cfe0f4]">
             What Craft Football keeps about you, who helps store it, and how to stop your visits being counted.
@@ -87,6 +87,10 @@ export default function PrivacyPage() {
               <p className={TEXT}>
                 If you sign in with Apple or Google, they tell us your name and email address. With Apple you can hide
                 your email, and we are then given a private forwarding address instead.
+              </p>
+              <p className={TEXT}>
+                If you turn on Face ID or fingerprint log in, your phone makes a key and we keep the half that lets us
+                recognise it. Your face and fingerprint never leave your phone. Remove it any time in Your details.
               </p>
             </Block>
 
